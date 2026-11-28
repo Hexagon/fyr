@@ -13,7 +13,8 @@
     "tagline": "Innehållsplattform för offlinebruk",
     "documentTitle": "Fyr – innehållsplattform för offlinebruk",
     "more": "Mer",
-    "bottomNav": "Huvudsektioner"
+    "bottomNav": "Huvudsektioner",
+    "mainNav": "Huvudmeny"
   },
   "nav": {
     "home": "Översikt",
@@ -166,7 +167,7 @@
     "daylight": "Dagsljus",
     "daylightLeftHours": "{hours} h {minutes} min kvar",
     "daylightLeftMinutes": "{minutes} min kvar",
-    "sunDown": "Solen har gått ner",
+    "sunDown": "Solen är nere",
     "quickAccess": "Snabbval",
     "tiles": {
       "maps": "{count} karta | {count} kartor",

@@ -643,8 +643,8 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 
 .model-sidebar,
 .chat-panel {
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
@@ -664,7 +664,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   justify-content: space-between;
   align-items: center;
   padding: 1rem;
-  border-bottom: 1px solid #3a3a3a;
+  border-bottom: 1px solid var(--border);
 }
 
 .sidebar-header h3 {
@@ -672,9 +672,9 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 }
 
 .icon-btn {
-  background: #1a1a1a;
-  color: #d9d9d9;
-  border: 1px solid #4a4a4a;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   width: 32px;
   height: 32px;
@@ -690,7 +690,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 
 .hint-text {
   margin: 0;
-  color: #b0b0b0;
+  color: var(--text-muted);
   font-size: 0.82rem;
 }
 
@@ -715,15 +715,15 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   align-items: flex-start;
   padding: 0.65rem;
   border-radius: 6px;
-  border: 1px solid #3f3f3f;
-  background: #1a1a1a;
-  color: #e0e0e0;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
   cursor: pointer;
 }
 
 .model-item.active {
-  border-color: #77b255;
-  background: #253025;
+  border-color: var(--success);
+  background: var(--surface);
 }
 
 .model-name {
@@ -733,7 +733,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 }
 
 .model-meta {
-  color: #b0b0b0;
+  color: var(--text-muted);
   font-size: 0.8rem;
 }
 
@@ -753,28 +753,28 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 
 .assistant-gate-card {
   width: min(620px, 100%);
-  border: 1px solid #3a3a3a;
+  border: 1px solid var(--border);
   border-radius: 12px;
-  background: linear-gradient(180deg, #262626 0%, #1a1a1a 100%);
+  background: var(--surface);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
   padding: 1.25rem 1.3rem;
 }
 
 .assistant-gate-card h3 {
   margin: 0;
-  color: #f2f2f2;
+  color: var(--text);
   font-size: 1.25rem;
 }
 
 .assistant-gate-body {
   margin: 0.5rem 0 0;
-  color: #c9c9c9;
+  color: var(--text-muted);
   line-height: 1.55;
 }
 
 .assistant-gate-note {
   margin: 0.75rem 0 0;
-  color: #a9a9a9;
+  color: var(--text-muted);
   font-size: 0.9rem;
 }
 
@@ -787,11 +787,11 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 
 .status-model {
   margin: 0;
-  color: #d0d0d0;
+  color: var(--text);
 }
 
 .status-model.loaded {
-  color: #8fd28f;
+  color: var(--success);
 }
 
 .chat-history {
@@ -799,8 +799,8 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   min-height: 280px;
   max-height: calc(100vh - 420px);
   overflow: auto;
-  background: #1a1a1a;
-  border: 1px solid #383838;
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 1rem;
   display: flex;
@@ -864,23 +864,23 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 }
 
 .markdown-content :deep(a) {
-  color: #9ec3ff;
+  color: var(--accent-text);
 }
 
 .markdown-content :deep(blockquote) {
   padding-left: 0.75rem;
   border-left: 3px solid rgba(255, 255, 255, 0.25);
-  color: #d0d8d0;
+  color: var(--text);
 }
 
 .bubble.user {
   align-self: flex-end;
-  background: #36445d;
+  background: var(--surface-3);
 }
 
 .bubble.assistant {
   align-self: flex-start;
-  background: #304031;
+  background: var(--success-soft);
 }
 
 .controls {
@@ -891,9 +891,9 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 
 .prompt-input {
   width: 100%;
-  background: #151515;
-  color: #e0e0e0;
-  border: 1px solid #3a3a3a;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.75rem;
   resize: vertical;
@@ -906,7 +906,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 }
 
 .preset-label {
-  color: #b0b0b0;
+  color: var(--text-muted);
   font-size: 0.85rem;
   white-space: nowrap;
 }
@@ -917,9 +917,9 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 }
 
 .preset-btn {
-  background: #1a1a1a;
-  color: #c0c0c0;
-  border: 1px solid #4a4a4a;
+  background: var(--bg);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   padding: 0.3rem 0.75rem;
   font-size: 0.85rem;
@@ -927,9 +927,9 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 }
 
 .preset-btn.active {
-  background: #253025;
-  border-color: #77b255;
-  color: #8fd28f;
+  background: var(--surface);
+  border-color: var(--success);
+  color: var(--success);
   font-weight: 600;
 }
 
@@ -938,7 +938,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   align-items: center;
   gap: 0.4rem;
   margin-left: auto;
-  color: #c0c0c0;
+  color: var(--text-muted);
   font-size: 0.85rem;
   cursor: pointer;
   user-select: none;
@@ -946,7 +946,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 
 .bubble-error {
   margin: 0.5rem 0 0;
-  color: #ffb4a8;
+  color: var(--danger);
   font-size: 0.85rem;
 }
 
@@ -961,7 +961,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 }
 
 .sources-label {
-  color: #a9c4a9;
+  color: var(--text-muted);
   font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -969,7 +969,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 }
 
 .sources-empty {
-  color: #a0a0a0;
+  color: var(--text-muted);
   font-size: 0.82rem;
   font-style: italic;
 }
@@ -980,32 +980,32 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   gap: 0.3rem;
   max-width: 100%;
   padding: 0.2rem 0.55rem;
-  border: 1px solid #4a5f4a;
+  border: 1px solid var(--border-strong);
   border-radius: 999px;
-  background: #1f2a1f;
-  color: #dfe9df;
+  background: var(--surface);
+  color: var(--text);
   font-size: 0.8rem;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
 a.source-chip:hover {
-  border-color: #77b255;
-  background: #253025;
+  border-color: var(--success);
+  background: var(--surface);
 }
 
 .source-num {
-  color: #8fd28f;
+  color: var(--success);
   font-weight: 600;
 }
 
 .source-file {
-  color: #9aa89a;
+  color: var(--text-muted);
   font-size: 0.75rem;
 }
 
 .markdown-content :deep(.citation) {
-  color: #8fd28f;
+  color: var(--success);
   font-size: 0.85em;
   font-weight: 600;
   text-decoration: none;
@@ -1032,29 +1032,29 @@ a.source-chip:hover {
 }
 
 .btn-primary {
-  background: #6291ff;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn-secondary {
-  background: #424242;
-  color: #f1f1f1;
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 .btn-danger {
-  background: #914848;
+  background: var(--danger);
   color: #fff;
 }
 
 .empty-state {
-  color: #9a9a9a;
+  color: var(--text-muted);
   font-style: italic;
   margin: 0;
 }
 
 .think-block {
   margin-bottom: 0.6rem;
-  border: 1px solid #3a4a3a;
+  border: 1px solid var(--success);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -1062,10 +1062,10 @@ a.source-chip:hover {
 .think-summary {
   padding: 0.35rem 0.6rem;
   font-size: 0.82rem;
-  color: #8fb08f;
+  color: var(--text-muted);
   cursor: pointer;
   user-select: none;
-  background: #1e2e1e;
+  background: var(--success-soft);
   list-style: none;
 }
 
@@ -1085,12 +1085,12 @@ details.think-block[open] .think-summary::before {
 .think-content {
   padding: 0.5rem 0.75rem;
   font-size: 0.82rem;
-  color: #8a9e8a;
+  color: var(--text-muted);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   max-height: 12rem;
   overflow-y: auto;
-  background: #171f17;
+  background: var(--bg);
 }
 
 .think-cursor {

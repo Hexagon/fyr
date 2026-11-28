@@ -63,23 +63,30 @@ const onChange = async (event) => {
 }
 
 .language-select {
-  background: rgba(255, 255, 255, 0.07);
-  color: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 0.4rem;
-  padding: 0.35rem 0.5rem;
+  height: 2.2rem;
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 0.6rem;
   font-size: 0.9rem;
   cursor: pointer;
 }
 
+.language-select:hover {
+  border-color: var(--border-strong);
+}
+
 .compact .language-select {
-  padding: 0.3rem 0.35rem;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
 }
 
 .language-select option {
-  color: #111;
+  background: var(--surface-2);
+  color: var(--text);
 }
 </style>

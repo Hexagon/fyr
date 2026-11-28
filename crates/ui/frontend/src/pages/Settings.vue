@@ -435,15 +435,15 @@ const handleSaveDownloadTimeout = async () => {
 }
 
 .panel {
-  background: #22242b;
-  border: 1px solid #343844;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 14px;
   padding: 1.25rem;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
 }
 
 .hero {
-  background: linear-gradient(135deg, rgba(102, 126, 234, 0.2), rgba(118, 75, 162, 0.12));
+  background: var(--accent-soft);
 }
 
 .eyebrow {
@@ -451,13 +451,13 @@ const handleSaveDownloadTimeout = async () => {
   text-transform: uppercase;
   letter-spacing: 0.14em;
   font-size: 0.75rem;
-  color: #9ea7ff;
+  color: var(--accent-text);
 }
 
 .lead,
 .body-copy {
   margin: 0.5rem 0 0;
-  color: #b8bfd0;
+  color: var(--text-muted);
 }
 
 .module-list {
@@ -469,7 +469,7 @@ const handleSaveDownloadTimeout = async () => {
   padding: 0.9rem;
   border-radius: 12px;
   background: rgba(18, 20, 26, 0.6);
-  border: 1px solid #323745;
+  border: 1px solid var(--border);
 }
 
 .module-item-header {
@@ -483,27 +483,27 @@ const handleSaveDownloadTimeout = async () => {
 .module-item pre {
   margin: 0;
   white-space: pre-wrap;
-  color: #d9def2;
+  color: var(--text);
   font-size: 0.85rem;
 }
 
 .module-editor {
   margin-top: 1rem;
   padding-top: 1rem;
-  border-top: 1px solid #343844;
+  border-top: 1px solid var(--border);
   display: grid;
   gap: 0.75rem;
 }
 
 .module-editor h4 {
   margin: 0;
-  color: #e9ecf7;
+  color: var(--text);
 }
 
 .link-button {
   border: 0;
   background: transparent;
-  color: #9ea7ff;
+  color: var(--accent-text);
   cursor: pointer;
   padding: 0;
 }
@@ -525,19 +525,19 @@ const handleSaveDownloadTimeout = async () => {
 
 .badge.active {
   background: rgba(45, 90, 45, 0.75);
-  color: #b9f7b9;
+  color: var(--success);
 }
 
 .badge.inactive {
   background: rgba(90, 78, 45, 0.75);
-  color: #f4de9a;
+  color: var(--accent-text);
 }
 
 .location-summary {
   display: grid;
   gap: 0.25rem;
   margin-bottom: 1rem;
-  color: #d7dbe8;
+  color: var(--text);
 }
 
 .settings-form {
@@ -548,20 +548,20 @@ const handleSaveDownloadTimeout = async () => {
 label {
   display: grid;
   gap: 0.45rem;
-  color: #d7dbe8;
+  color: var(--text);
 }
 
 input {
   width: 100%;
-  border: 1px solid #3a3f4d;
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
-  background: #171a20;
-  color: #edf0f7;
+  background: var(--bg);
+  color: var(--text);
   padding: 0.8rem 0.9rem;
 }
 
 input:focus {
-  outline: 2px solid rgba(102, 126, 234, 0.55);
+  outline: 2px solid rgba(245, 165, 36, 0.55);
   outline-offset: 1px;
 }
 
@@ -586,13 +586,13 @@ input:focus {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #667eea, #7b5cff);
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn-secondary {
-  background: #2f3440;
-  color: #e8ebf4;
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 .btn:disabled {
@@ -602,17 +602,17 @@ input:focus {
 
 .status-message {
   margin: 1rem 0 0;
-  color: #b7e7bc;
+  color: var(--success);
 }
 
 .error-message {
   margin: 1rem 0 0;
-  color: #ff8a8a;
+  color: var(--danger);
 }
 
 .geo-note {
   margin: 0.5rem 0 0;
-  color: #b8bfd0;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
@@ -631,7 +631,7 @@ input:focus {
   padding: 0.6rem 0.8rem;
   border-radius: 10px;
   background: rgba(90, 78, 45, 0.55);
-  color: #f4de9a;
+  color: var(--accent-text);
 }
 
 input[type="file"] {

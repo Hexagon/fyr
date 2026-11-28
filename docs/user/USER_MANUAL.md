@@ -148,8 +148,9 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 - Guests on an empty server see a short note asking them to contact whoever runs it.
 
 ### Header and navigation
-- **Desktop:** the top bar holds the menu, the search box, the language selector and a clock (time only on narrower screens).
-- **Phones:** a compact top bar shows the page name, search box and language selector. A bar at the bottom of the screen gives one-tap access to **Overview**, **Maps**, **Library** and **Messages** (or **Search** when messaging is off), with an unread badge on Messages. **More** opens every other section; tap outside it or press <kbd>Esc</kbd> to close it.
+- **Desktop:** the top bar holds the sections, the search box (press <kbd>/</kbd>), the language selector and a clock (hidden on narrower screens). For admins, **Content Manager** and **Settings** are the two icons right of the sections (hover for the name). On tablets the sections show as icons only.
+- **Phones:** a single compact top row with the Fyr icon, the search box and the language selector. A bar at the bottom of the screen gives one-tap access to **Overview**, **Maps**, **Library** and **Messages** (or **Search** when messaging is off), with an unread badge on Messages. **More** opens a panel with every section; tap outside it or press <kbd>Esc</kbd> to close it.
+- On phones the Content Manager folders are a scrollable row of chips above the files, and **Tools** uses the tabs at the top instead of the side list.
 
 ## 3b. Using the AI Assistant
 - Open the Assistant tab from the top navigation.

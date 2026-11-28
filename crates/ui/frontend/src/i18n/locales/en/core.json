@@ -13,7 +13,8 @@
     "tagline": "Offline-first content platform",
     "documentTitle": "Fyr - Off-Grid Content Platform",
     "more": "More",
-    "bottomNav": "Main sections"
+    "bottomNav": "Main sections",
+    "mainNav": "Main navigation"
   },
   "nav": {
     "home": "Overview",

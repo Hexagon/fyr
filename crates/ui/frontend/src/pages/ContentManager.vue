@@ -18,7 +18,7 @@
             :title="entry.hint"
             @click="activeCategory = entry.key"
           >
-            <span>{{ entry.icon }} {{ entry.label }}</span>
+            <span class="folder-name"><Icon :name="FOLDER_ICONS[entry.key] || 'folder'" :size="16" />{{ entry.label }}</span>
             <span class="count">{{ entry.count }}</span>
           </button>
         </div>
@@ -345,6 +345,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatBytes, formatNumber } from '../i18n/index.js'
 import { useRoute } from 'vue-router'
+import Icon from '../components/Icon.vue'
 import { apiService } from '../services/api'
 import { isAdminLocked } from '../services/auth'
 import {
@@ -370,6 +371,7 @@ import {
 } from '../services/downloadResume'
 
 const sidebarCollapsed = ref(false)
+const FOLDER_ICONS = Object.freeze({ maps: 'map', books: 'book', poi: 'pin', models: 'bot', misc: 'folder' })
 const fileInput = ref(null)
 const dragActive = ref(false)
 const route = useRoute()
@@ -1086,14 +1088,14 @@ onUnmounted(() => {
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   font-size: 0.75rem;
-  border: 1px solid #4a4a4a;
-  color: #cfcfcf;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
 }
 
-.index-ok { border-color: #2f6f3e; color: #9be3ad; }
-.index-busy { border-color: #3d5a8a; color: #a9c4ff; }
-.index-warn { border-color: #8a6d2f; color: #f3d48a; }
-.index-error { border-color: #7f1d1d; color: #fca5a5; }
+.index-ok { border-color: var(--success); color: var(--success); }
+.index-busy { border-color: var(--border-strong); color: var(--accent-text); }
+.index-warn { border-color: var(--accent); color: var(--accent-text); }
+.index-error { border-color: var(--danger); color: var(--danger); }
 
 .index-progress {
   width: 5rem;
@@ -1121,8 +1123,8 @@ onUnmounted(() => {
 
 .folder-sidebar,
 .manager-main {
-  background: #2a2a2a;
-  border: 1px solid #3a3a3a;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
 }
@@ -1153,9 +1155,9 @@ onUnmounted(() => {
   width: 32px;
   height: 32px;
   border-radius: 6px;
-  border: 1px solid #4a4a4a;
-  background: #1a1a1a;
-  color: #d8d8d8;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -1169,21 +1171,35 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border: 1px solid #444;
-  background: #1a1a1a;
-  color: #dcdcdc;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
   border-radius: 6px;
   padding: 0.55rem 0.6rem;
   cursor: pointer;
 }
 
 .folder-item.active {
-  border-color: #77b255;
-  background: #253025;
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+}
+
+.folder-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.folder-name .icon {
+  color: var(--text-muted);
+}
+
+.folder-item.active .folder-name .icon {
+  color: var(--accent);
 }
 
 .folder-item .count {
-  color: #a8a8a8;
+  color: var(--text-muted);
   font-size: 0.85rem;
 }
 
@@ -1213,9 +1229,9 @@ onUnmounted(() => {
 .search-input,
 .sort-select,
 .download-create input {
-  background: #1a1a1a;
-  color: #e0e0e0;
-  border: 1px solid #3a3a3a;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 0.55rem 0.65rem;
 }
@@ -1236,10 +1252,10 @@ onUnmounted(() => {
 
 .imports-panel,
 .downloads-panel {
-  border: 1px solid #3a3a3a;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.85rem;
-  background: #1f1f1f;
+  background: var(--bg);
 }
 
 .panel-header,
@@ -1264,16 +1280,16 @@ onUnmounted(() => {
 }
 
 .drop-zone {
-  border: 1px dashed #5a5a5a;
+  border: 1px dashed var(--border-strong);
   border-radius: 8px;
   padding: 0.85rem;
-  color: #b8b8b8;
+  color: var(--text-muted);
   text-align: center;
 }
 
 .drop-zone.active {
-  border-color: #77b255;
-  color: #cbf5cb;
+  border-color: var(--success);
+  color: var(--success);
   background: rgba(77, 122, 77, 0.2);
 }
 
@@ -1285,10 +1301,10 @@ onUnmounted(() => {
   /* Containing block for the absolutely positioned visually-hidden header
      text, so it scrolls with the table instead of widening the page. */
   position: relative;
-  border: 1px solid #3a3a3a;
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: auto;
-  background: #1a1a1a;
+  background: var(--bg);
 }
 
 .empty-panel {
@@ -1303,18 +1319,18 @@ onUnmounted(() => {
 .file-table th,
 .file-table td {
   padding: 0.65rem;
-  border-bottom: 1px solid #343434;
+  border-bottom: 1px solid var(--border);
   text-align: left;
 }
 
 .file-table th {
-  background: #202020;
-  color: #cfcfcf;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .pill {
   border-radius: 999px;
-  border: 1px solid #4d4d4d;
+  border: 1px solid var(--border-strong);
   padding: 0.2rem 0.5rem;
   font-size: 0.8rem;
 }
@@ -1327,8 +1343,8 @@ onUnmounted(() => {
 }
 
 .download-item {
-  background: #151515;
-  border: 1px solid #343434;
+  background: var(--bg);
+  border: 1px solid var(--border);
   border-radius: 6px;
   padding: 0.55rem;
 }
@@ -1353,8 +1369,8 @@ onUnmounted(() => {
 }
 
 .badge.queued {
-  background: #3d3a2a;
-  color: #d4a94a;
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .badge.uploading,
@@ -1362,23 +1378,23 @@ onUnmounted(() => {
 .badge.validating,
 .badge.verifying,
 .badge.routing {
-  background: #2a3d3d;
-  color: #5cadc4;
+  background: var(--surface-2);
+  color: var(--accent);
 }
 
 .badge.completed {
-  background: #2d5a2d;
-  color: #90ee90;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .badge.failed {
-  background: #3d2a2a;
-  color: #ff6b6b;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .badge.cancelled {
-  background: #3a3a3a;
-  color: #b0b0b0;
+  background: var(--surface-3);
+  color: var(--text-muted);
 }
 
 .download-create {
@@ -1393,10 +1409,10 @@ onUnmounted(() => {
 }
 
 .curated-panel {
-  border: 1px solid #3a3a3a;
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 0.85rem;
-  background: #1f1f1f;
+  background: var(--bg);
 }
 
 .curated-panel-primary {
@@ -1428,9 +1444,9 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 1rem;
   padding: 0.75rem;
-  border: 1px solid #343434;
+  border: 1px solid var(--border);
   border-radius: 6px;
-  background: #151515;
+  background: var(--bg);
 }
 
 .curated-copy {
@@ -1441,7 +1457,7 @@ onUnmounted(() => {
 
 .curated-description {
   margin: 0;
-  color: #cfcfcf;
+  color: var(--text);
   line-height: 1.45;
 }
 
@@ -1453,10 +1469,10 @@ onUnmounted(() => {
 
 .curated-chip {
   border-radius: 999px;
-  border: 1px solid #4d4d4d;
+  border: 1px solid var(--border-strong);
   padding: 0.2rem 0.5rem;
   font-size: 0.75rem;
-  color: #d8d8d8;
+  color: var(--text);
 }
 
 .curated-actions {
@@ -1475,28 +1491,28 @@ onUnmounted(() => {
 }
 
 .btn-primary {
-  background: #6291ff;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn-secondary {
-  background: #414141;
-  color: #f0f0f0;
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 .status-text {
-  color: #cfcfcf;
+  color: var(--text);
   font-size: 0.85rem;
 }
 
 .error-text {
-  color: #ff8e8e;
+  color: var(--danger);
   font-size: 0.85rem;
 }
 
 .empty-state,
 .loading {
-  color: #9d9d9d;
+  color: var(--text-muted);
   font-style: italic;
   margin: 0;
 }
@@ -1514,7 +1530,7 @@ onUnmounted(() => {
 
 .progress-bar-wrap {
   height: 4px;
-  background: #2a2a2a;
+  background: var(--surface);
   border-radius: 2px;
   overflow: hidden;
   margin: 3px 0 2px;
@@ -1524,15 +1540,15 @@ onUnmounted(() => {
   height: 100%;
   border-radius: 2px;
   transition: width 0.4s ease;
-  background: #5cadc4;
+  background: var(--accent);
 }
 
 .progress-bar-fill.completed {
-  background: #90ee90;
+  background: var(--success);
 }
 
 .progress-bar-fill.failed {
-  background: #ff6b6b;
+  background: var(--danger);
 }
 
 .progress-bar-fill.cancelled {
@@ -1540,12 +1556,12 @@ onUnmounted(() => {
 }
 
 .btn-danger {
-  background: #7a2020;
-  color: #ffdada;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .btn-danger:hover {
-  background: #9e2a2a;
+  background: var(--danger);
 }
 
 .actions-cell {
@@ -1572,8 +1588,8 @@ onUnmounted(() => {
 }
 
 .confirm-dialog {
-  background: #2a2a2a;
-  border: 1px solid #5a3a3a;
+  background: var(--surface);
+  border: 1px solid var(--danger);
   border-radius: 10px;
   padding: 1.5rem;
   max-width: 420px;
@@ -1582,12 +1598,12 @@ onUnmounted(() => {
 
 .confirm-warning {
   font-weight: 700;
-  color: #ff8e8e;
+  color: var(--danger);
   margin: 0 0 0.5rem;
 }
 
 .confirm-message {
-  color: #cfcfcf;
+  color: var(--text);
   margin: 0 0 1.25rem;
   font-size: 0.95rem;
   line-height: 1.5;
@@ -1628,6 +1644,36 @@ onUnmounted(() => {
 
   .curated-item {
     flex-direction: column;
+  }
+}
+
+/* Phones: folders become one scrollable row of chips above the files. */
+@media (max-width: 768px) {
+  .folder-sidebar,
+  .folder-sidebar.collapsed {
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  .folder-header {
+    display: none;
+  }
+
+  .folder-list {
+    display: flex;
+    flex-direction: row;
+    gap: 0.4rem;
+    overflow-x: auto;
+    padding-bottom: 0.15rem;
+    scrollbar-width: none;
+  }
+
+  .folder-item {
+    flex: none;
+    gap: 0.5rem;
+    padding: 0.45rem 0.75rem;
+    border-radius: var(--radius-pill);
   }
 }
 .download-resume {

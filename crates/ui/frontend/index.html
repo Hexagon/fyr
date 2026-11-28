@@ -7,20 +7,15 @@
     <link rel="icon" type="image/svg+xml" href="/assets/fyr-icon.svg">
     <link rel="manifest" href="/manifest.webmanifest">
     <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
-    <meta name="theme-color" content="#1a1a1a">
+    <meta name="theme-color" content="#0d1015">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Fyr">
     <meta name="description" content="Offline maps, books, knowledge archives and a local assistant.">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
-            background: #1a1a1a;
-            color: #e0e0e0;
-        }
-        #app { min-height: 100vh; }
+        /* First paint before the app CSS loads; tokens live in src/styles/theme.css. */
+        html, body { margin: 0; background: #0d1015; color: #e9ecf1; }
     </style>
 </head>
 <body>

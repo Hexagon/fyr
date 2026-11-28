@@ -136,13 +136,13 @@ const handleLogin = async () => {
 
 .password-input:focus {
   outline: none;
-  border-color: #667eea;
+  border-color: var(--accent);
 }
 
 .error-text {
   margin: 0;
   font-size: 0.875rem;
-  color: #f87171;
+  color: var(--danger);
 }
 
 .status-text {
@@ -167,12 +167,12 @@ const handleLogin = async () => {
 }
 
 .btn-primary {
-  background: #667eea;
-  color: white;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #5a6fd6;
+  background: var(--accent);
 }
 
 .back-hint {
@@ -183,7 +183,7 @@ const handleLogin = async () => {
 }
 
 .back-hint a {
-  color: #667eea;
+  color: var(--accent-text);
   text-decoration: none;
 }
 
