@@ -487,10 +487,10 @@
                                 <tbody>
                                     <tr class="border-b border-gray-700/50">
                                         <td class="py-2 pr-4 font-mono text-brand-400">Tag</td>
-                                        <td class="py-2 pr-4"><code class="text-brand-400">latest</code> / <code class="text-brand-400">dev</code> / <code class="text-brand-400">v1.2.3</code> / <code class="text-brand-400">legacy</code> / <code class="text-brand-400">pc-legacy</code> / <code class="text-brand-400">rpi-legacy</code></td>
+                                        <td class="py-2 pr-4"><code class="text-brand-400">latest</code> / <code class="text-brand-400">next</code> / <code class="text-brand-400">dev</code> / <code class="text-brand-400">v1.2.3</code> / <code class="text-brand-400">v1.2.3-beta.0</code> / <code class="text-brand-400">legacy</code> / <code class="text-brand-400">pc-legacy</code> / <code class="text-brand-400">rpi-legacy</code></td>
                                         <td class="py-2 pr-4"><code class="text-brand-400">-Tag</code></td>
                                         <td class="py-2 pr-4"><code class="text-gray-500">latest</code></td>
-                                        <td class="py-2">Docker image tag. Default tags are optimized.</td>
+                                        <td class="py-2">Docker image tag. Default tags are optimized. <code class="text-brand-400">next</code> follows the newest pre-release; the tag is remembered for later updates.</td>
                                     </tr>
                                     <tr class="border-b border-gray-700/50">
                                         <td class="py-2 pr-4 font-mono text-brand-400">Update</td>
@@ -587,6 +587,13 @@
                         <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">curl -fsSL https://fyr.guide/install.sh | sh -s -- --legacy</pre>
                         <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Legacy</pre>
                         <p class="text-sm text-gray-300 mt-3">Use <code class="text-brand-400">--pc-legacy</code> / <code class="text-brand-400">-PcLegacy</code> or <code class="text-brand-400">--rpi-legacy</code> / <code class="text-brand-400">-RpiLegacy</code> when you want to force a specific legacy image family.</p>
+                    </div>
+
+                    <div class="bg-gray-800/50 border border-gray-700 p-4 rounded-lg mt-4 not-prose">
+                        <p class="text-sm text-white font-semibold mb-2">🧪 Try a pre-release</p>
+                        <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">curl -fsSL https://fyr.guide/install.sh | sh -s -- next</pre>
+                        <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Tag next</pre>
+                        <p class="text-sm text-gray-300 mt-3"><code class="text-brand-400">next</code> follows the newest beta or release candidate; name an exact version such as <code class="text-brand-400">v1.0.0-beta.0</code> to pin one. Later <code class="text-brand-400">update</code> runs stay on the chosen tag, and the legacy shortcuts work with it (<code class="text-brand-400">next-legacy</code>). Switch back to stable with <code class="text-brand-400">latest</code> / <code class="text-brand-400">-Tag latest</code>.</p>
                     </div>
                 </div>
 

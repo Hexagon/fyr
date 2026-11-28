@@ -975,7 +975,7 @@ git push origin v1.0.0
 </tr>
 </tbody></table>
 </div>
-<p>Pre-releases never move <code>latest</code>/<code>legacy</code>/<code>pc-legacy</code>/<code>rpi-legacy</code>.</p>
+<p>Pre-releases never move <code>latest</code>/<code>legacy</code>/<code>pc-legacy</code>/<code>rpi-legacy</code>. The installers (<code>docs/site/install.sh</code>, <code>install.ps1</code>) accept <code>next</code>, <code>dev</code> and exact tags; their legacy mapping (<code>apply_legacy_tag</code> / <code>Resolve-LegacyTag</code>) turns <code>next</code> into <code>next-legacy</code>/<code>next-pc-legacy</code>/<code>next-rpi-legacy</code> and <code>vX.Y.Z[-pre]</code> into <code>&lt;tag&gt;-legacy</code>/<code>-pc-legacy</code>/<code>-rpi-legacy</code>, so keep it in step with these tag names.</p>
 </li>
 <li><p>Creates the GitHub release with generated notes. Pre-releases are marked <em>pre-release</em> and never <em>Latest</em>; <code>v0.*</code> stable tags are also marked pre-release (pre-1.0), as before.</p>
 </li>

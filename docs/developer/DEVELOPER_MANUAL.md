@@ -639,7 +639,7 @@ git push origin v1.0.0
     | Legacy multi-arch | `<tag>-legacy`, `legacy` | `<tag>-legacy`, `next-legacy` |
     | Per legacy variant | `pc-legacy`, `rpi-legacy` | `next-pc-legacy`, `next-rpi-legacy` |
 
-    Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`.
+    Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`. The installers (`docs/site/install.sh`, `install.ps1`) accept `next`, `dev` and exact tags; their legacy mapping (`apply_legacy_tag` / `Resolve-LegacyTag`) turns `next` into `next-legacy`/`next-pc-legacy`/`next-rpi-legacy` and `vX.Y.Z[-pre]` into `<tag>-legacy`/`-pc-legacy`/`-rpi-legacy`, so keep it in step with these tag names.
   - Creates the GitHub release with generated notes. Pre-releases are marked *pre-release* and never *Latest*; `v0.*` stable tags are also marked pre-release (pre-1.0), as before.
 - `.github/workflows/release-dev.yml` (**Dev Release**)
   - Trigger: merged PR into `dev` (or manual dispatch). Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check.

@@ -47,6 +47,12 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- --legacy
 irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Legacy
 ```
 
+To try the newest pre-release (beta/rc), pass `next` (or an exact tag such as `v1.0.0-beta.0`); later `update` runs stay on it until you switch back with `latest`:
+
+```bash
+curl -fsSL https://fyr.guide/install.sh | sh -s -- next
+```
+
 To serve HTTPS (needed for GPS / My Location on phones over the LAN) with a self-signed certificate, add `--https` (`-Https` on Windows), or set `FYR_TLS=self-signed` yourself; see the [User Manual §2a](/docs/user/USER_MANUAL.md#2a-https-and-trusting-this-server).
 
 ```bash
