@@ -32,7 +32,7 @@ impl ContentType {
 
     pub fn from_extension(ext: &str) -> Option<Self> {
         match ext.to_lowercase().as_str() {
-            "pmtiles" => Some(ContentType::Map),
+            "pmtiles" | "mbtiles" => Some(ContentType::Map),
             "epub" | "pdf" | "mobi" | "md" | "zim" => Some(ContentType::Book),
             "fgb" | "geojson" | "json" => Some(ContentType::Poi),
             "gguf" => Some(ContentType::Model),
@@ -103,6 +103,9 @@ pub enum DownloadStatus {
     Queued,
     Downloading,
     Validating,
+    /// Streaming the finished file through SHA-256 to compare it with the
+    /// checksum supplied when the task was created.
+    Verifying,
     Routing,
     Completed,
     Failed,
@@ -122,6 +125,25 @@ pub struct DownloadTask {
     pub content_type: Option<ContentType>,
     pub created_at: String,
     pub updated_at: String,
+    /// Expected SHA-256 (lowercase hex) of the finished file, if supplied.
+    #[serde(default)]
+    pub sha256: Option<String>,
+    /// Strong `ETag` of the remote file from the response that started the
+    /// partial file; sent as `If-Range` when resuming.
+    #[serde(default)]
+    pub etag: Option<String>,
+    /// `Last-Modified` of the remote file, used as the `If-Range` validator
+    /// when no strong ETag is available.
+    #[serde(default)]
+    pub last_modified: Option<String>,
+    /// True when a failed URL task kept its partial file and can be resumed
+    /// with `POST /api/download/:task_id/retry`.
+    #[serde(default)]
+    pub resumable: bool,
+    /// Byte offset the current (or last) transfer resumed from via an HTTP
+    /// `Range` request; `None` when the transfer started from byte zero.
+    #[serde(default)]
+    pub resumed_from: Option<u64>,
 }
 
 /// Source of content being downloaded
@@ -157,5 +179,43 @@ impl Default for ValidationResult {
             errors: Vec::new(),
             detected_type: None,
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::ContentType;
+
+    #[test]
+    fn content_type_directory_names_match_expected() {
+        assert_eq!(ContentType::Map.directory_name(), "maps");
+        assert_eq!(ContentType::Book.directory_name(), "books");
+        assert_eq!(ContentType::Poi.directory_name(), "poi");
+        assert_eq!(ContentType::Model.directory_name(), "models");
+        assert_eq!(ContentType::Misc.directory_name(), "misc");
+    }
+
+    #[test]
+    fn content_type_from_extension_maps_supported_values() {
+        assert_eq!(
+            ContentType::from_extension("pmtiles"),
+            Some(ContentType::Map)
+        );
+        assert_eq!(
+            ContentType::from_extension("MBTILES"),
+            Some(ContentType::Map)
+        );
+        assert_eq!(ContentType::from_extension("epub"), Some(ContentType::Book));
+        assert_eq!(ContentType::from_extension("PDF"), Some(ContentType::Book));
+        assert_eq!(ContentType::from_extension("fgb"), Some(ContentType::Poi));
+        assert_eq!(
+            ContentType::from_extension("GEOJSON"),
+            Some(ContentType::Poi)
+        );
+        assert_eq!(
+            ContentType::from_extension("gguf"),
+            Some(ContentType::Model)
+        );
+        assert_eq!(ContentType::from_extension("csv"), Some(ContentType::Misc));
+        assert_eq!(ContentType::from_extension("unknown"), None);
     }
 }

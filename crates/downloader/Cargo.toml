@@ -14,8 +14,10 @@ serde_json.workspace = true
 reqwest.workspace = true
 walkdir.workspace = true
 uuid.workspace = true
-futures.workspace = true
+tokio-stream.workspace = true
 anyhow.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 chrono = { version = "0.4", features = ["serde"] }
+ring.workspace = true
+hex.workspace = true

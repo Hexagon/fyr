@@ -15,13 +15,12 @@ RUN npm run build
 # Stage 1: Builder
 FROM rust:bookworm AS builder
 
-# Optional, opt-in CPU feature targeting for self-builds on known hardware
-# (e.g. `--build-arg RUST_TARGET_FEATURES=+dotprod` for Raspberry Pi 5 /
-# Cortex-A76 and newer). Left empty by default so the published multi-arch
-# `hexagon/fyr:*` image stays compatible with older aarch64 boards (e.g.
-# Raspberry Pi 3/4, Cortex-A53/A72) that lack these optional ARMv8.2+
-# extensions. Baseline NEON is always enabled by the aarch64 target and
-# does not require this flag. See docs/developer/DEVELOPER_MANUAL.md.
+# Optional CPU feature targeting for release variants and self-builds on known
+# hardware (e.g. `--build-arg RUST_TARGET_FEATURES=+dotprod` for Raspberry Pi 5 /
+# Cortex-A76 and newer, or `+avx2,+fma` on newer x86_64 CPUs). Leaving this
+# empty produces the generic compatibility build used for legacy tags such as
+# `pc-legacy` and `rpi-legacy`. Baseline NEON is always enabled by the aarch64
+# target and does not require this flag. See docs/developer/DEVELOPER_MANUAL.md.
 ARG RUST_TARGET_FEATURES=""
 
 WORKDIR /build
@@ -38,7 +37,7 @@ RUN mkdir -p crates/types/src crates/downloader/src crates/server/src crates/ui/
   && touch crates/types/src/lib.rs crates/downloader/src/lib.rs crates/ui/src/lib.rs \
   && printf 'fn main() {}\n' > crates/server/src/main.rs
 
-RUN RUSTFLAGS="${RUST_TARGET_FEATURES:+-C target-feature=$RUST_TARGET_FEATURES}" cargo build --release --locked -p server --bin fyr
+RUN FYR_USE_PREBUILT_FRONTEND=1 RUSTFLAGS="${RUST_TARGET_FEATURES:+-C target-feature=$RUST_TARGET_FEATURES}" cargo build --release --locked -p server --bin fyr
 
 # Copy the real project contents after dependencies are cached.
 COPY crates crates
@@ -48,7 +47,7 @@ COPY --from=frontend-builder /build/public/static /build/public/static
 # Ensure Cargo sees copied sources as newer than the priming stub files.
 RUN find crates -type f -exec touch {} +
 
-RUN RUSTFLAGS="${RUST_TARGET_FEATURES:+-C target-feature=$RUST_TARGET_FEATURES}" cargo build --release --locked -p server --bin fyr
+RUN FYR_USE_PREBUILT_FRONTEND=1 RUSTFLAGS="${RUST_TARGET_FEATURES:+-C target-feature=$RUST_TARGET_FEATURES}" cargo build --release --locked -p server --bin fyr
 
 # Stage 2: Runtime (minimal base image)
 FROM debian:bookworm-slim
@@ -74,7 +73,7 @@ RUN mkdir -p /data && chown -R fyr:fyr /app /data
 # Switch to non-root user
 USER fyr
 
-# Expose port
+# Expose port (HTTP, or HTTPS when FYR_TLS / FYR_TLS_CERT is set)
 EXPOSE 8080
 
 # Set environment variables
@@ -83,9 +82,13 @@ ENV RUST_LOG=info
 ENV FYR_HOST=0.0.0.0
 ENV FYR_PORT=8080
 
-# Health check
+# Health check. Works in plain HTTP and in HTTPS mode (FYR_TLS=self-signed or
+# FYR_TLS_CERT/FYR_TLS_KEY): -k only skips verification of Fyr's own
+# certificate for this local probe.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD curl -fsS http://localhost:8080/api/status || exit 1
+  CMD curl -fsS -o /dev/null "http://localhost:${FYR_PORT:-8080}/api/status" \
+   || curl -fsSk -o /dev/null "https://localhost:${FYR_PORT:-8080}/api/status" \
+   || exit 1
 
 # Run application
 CMD ["fyr"]

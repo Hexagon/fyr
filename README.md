@@ -3,16 +3,19 @@
 Fyr is an offline-first content platform for maps, books, and knowledge archives.
 It runs as a local web server and works without internet once content is present.
 
-> **Project status:** Fyr is currently in **preview**. Interfaces and workflows may continue to evolve.
+> **Project status:** Fyr 0.9 is a **pre-release** of 1.0. Interfaces and workflows may still change before 1.0.
 
 ## Features
 
-- Offline maps with PMTiles
+- Single-service deployment — no external database, cache server, or sidecar services required
+- Offline maps with PMTiles and MBTiles
 - Library with EPUB, PDF, Markdown, and ZIM reading
 - Native Fyr ZIM reader service with server-side archive access
 - Local AI assistant for GGUF models
 - Download queue and local content management for maps, books, models, POI, and misc files
-- Tools: unit converters and encryption/ciphering utilities (AES, Base64, ROT13, hashing) — fully offline, client-side
+- Messages: a public board (with info/need/offer/alert posts, locations and pinned notices) plus end-to-end encrypted passphrase channels — no accounts, works on plain-HTTP hotspots
+- Backup & restore of settings, POIs and messages from Settings (admin), plus device-to-device export of encrypted channel keys and reading progress
+- Tools: unit converters and encryption/ciphering utilities (AES, Base64, ROT13, hashing) — fully offline on your local Fyr deployment
 
 ## Quick Install
 
@@ -34,6 +37,22 @@ The installer handles Docker setup, data persistence, and remembers your setting
 curl -fsSL https://fyr.guide/install.sh | sh -s -- update
 ```
 
+If you need the compatibility-first legacy image on older hardware, use the installer shortcut:
+
+```bash
+curl -fsSL https://fyr.guide/install.sh | sh -s -- --legacy
+```
+
+```powershell
+irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Legacy
+```
+
+To serve HTTPS (needed for GPS / My Location on phones over the LAN) with a self-signed certificate, add `--https` (`-Https` on Windows), or set `FYR_TLS=self-signed` yourself; see the [User Manual §2a](/docs/user/USER_MANUAL.md#2a-https-and-trusting-this-server).
+
+```bash
+curl -fsSL https://fyr.guide/install.sh | sh -s -- --https
+```
+
 See [fyr.guide/#installation](https://fyr.guide/#installation) for the full installation guide, including manual Docker commands, building from source, and Raspberry Pi deployment.
 
 ## One-Minute Start (From Source)
@@ -43,6 +62,22 @@ If you have Rust installed and prefer to build locally:
 ```bash
 cargo build --release -p server --bin fyr
 ./target/release/fyr
+```
+
+For a CPU-tuned local build on the same machine that will run Fyr, enable Rust's auto-detected native target features:
+
+```bash
+RUSTFLAGS="-C target-cpu=native" cargo build --release -p server --bin fyr
+./target/release/fyr
+```
+
+PowerShell:
+
+```powershell
+$env:RUSTFLAGS="-C target-cpu=native"
+cargo build --release -p server --bin fyr
+.\target\release\fyr.exe
+Remove-Item Env:RUSTFLAGS
 ```
 
 Open `http://localhost:8080` on the same machine.
@@ -55,9 +90,15 @@ The canonical installation guide lives at [fyr.guide/#installation](https://fyr.
 * Running with Docker (both Production and Dev releases) on an existing system.
 * Installing and running Fyr on a clean Raspberry Pi OS setup.
 
+Docker release tags are intentionally simple:
+
+* `hexagon/fyr:latest` and `hexagon/fyr:vX.Y.Z` are optimized defaults.
+* `hexagon/fyr:legacy` and `hexagon/fyr:vX.Y.Z-legacy` are compatibility-first fallbacks.
+* `hexagon/fyr:pc-legacy` and `hexagon/fyr:rpi-legacy` are explicit legacy targets for older PCs and older Raspberry Pi-class arm64 hardware.
+
 ## Documentation Map
 
-- Website + installation playbooks: [fyr.guide](https://fyr.guide/)
+- Website + installation playbooks: [fyr.guide](https://fyr.guide/) (step-by-step [guides](https://fyr.guide/guides/); site sources and build in `docs/build/`, see Developer Manual §7)
 - End-user operations and troubleshooting: [/docs/user/USER_MANUAL.md](/docs/user/USER_MANUAL.md)
 - Architecture and implementation details: [/docs/developer/DEVELOPER_MANUAL.md](/docs/developer/DEVELOPER_MANUAL.md)
 - Contributor workflow and validation requirements: [/CONTRIBUTING.md](/CONTRIBUTING.md)
@@ -67,13 +108,7 @@ The canonical installation guide lives at [fyr.guide/#installation](https://fyr.
 
 Fyr stores user content in a persistent data directory (`./public/data` by default, `/data` in Docker).
 See [fyr.guide/#installation](https://fyr.guide/#installation) for persistence setup and the [User Manual data layout section](/docs/user/USER_MANUAL.md#6-data-storage-layout) for folder-level details.
-
-## Documentation
-
-- Installation guide: [fyr.guide/#installation](https://fyr.guide/#installation)
-- User guide: [/docs/user/USER_MANUAL.md](/docs/user/USER_MANUAL.md)
-- Developer guide: [/docs/developer/DEVELOPER_MANUAL.md](/docs/developer/DEVELOPER_MANUAL.md)
-- Contributing: [/CONTRIBUTING.md](/CONTRIBUTING.md)
+Upgrading from 0.5.x? Take a backup first and follow the [upgrade guide](/docs/user/USER_MANUAL.md#6b-upgrading-from-05x); admins can back up and restore server data from **Settings → Backup & restore** ([§6a](/docs/user/USER_MANUAL.md#6a-backup-and-restore)).
 
 ## License
 

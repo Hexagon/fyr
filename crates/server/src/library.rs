@@ -155,7 +155,7 @@ pub fn extract_author(path: &Path, format: &str) -> Option<String> {
 // EPUB helpers
 // ---------------------------------------------------------------------------
 
-fn extract_epub_title(path: &Path) -> Option<String> {
+pub(crate) fn extract_epub_title(path: &Path) -> Option<String> {
     use std::io::Read;
 
     let file = std::fs::File::open(path).ok()?;
@@ -428,7 +428,7 @@ fn search_epub(path: &Path, needle: &str, limit: usize) -> Result<Vec<SearchResu
     Ok(results)
 }
 
-fn collect_epub_spine_items(opf_xml: &str) -> Vec<String> {
+pub(crate) fn collect_epub_spine_items(opf_xml: &str) -> Vec<String> {
     let mut items = Vec::new();
 
     // Find <spine> section
@@ -479,7 +479,7 @@ fn resolve_manifest_href(opf_xml: &str, idref: &str) -> Option<String> {
 // ZIM helpers
 // ---------------------------------------------------------------------------
 
-fn extract_zim_title(path: &Path) -> Option<String> {
+pub(crate) fn extract_zim_title(path: &Path) -> Option<String> {
     use std::panic::AssertUnwindSafe;
 
     let zim = std::panic::catch_unwind(AssertUnwindSafe(|| zim::Zim::new(path)))
@@ -745,7 +745,7 @@ fn search_markdown(path: &Path, needle: &str, limit: usize) -> Result<Vec<Search
 // Shared XML helpers
 // ---------------------------------------------------------------------------
 
-fn extract_xml_attr(xml: &str, attr: &str) -> Option<String> {
+pub(crate) fn extract_xml_attr(xml: &str, attr: &str) -> Option<String> {
     let attr_start = xml.find(attr)?;
     let after_attr = xml[attr_start + attr.len()..].trim_start();
     let after_eq = after_attr.strip_prefix('=')?;
@@ -766,7 +766,7 @@ fn extract_xml_attr(xml: &str, attr: &str) -> Option<String> {
     }
 }
 
-fn extract_xml_text_content(xml: &str, tag: &str) -> Option<String> {
+pub(crate) fn extract_xml_text_content(xml: &str, tag: &str) -> Option<String> {
     let open_tag = format!("<{}", tag);
     let close_tag = format!("</{}>", tag);
     let tag_start = xml.find(&open_tag)?;
@@ -833,22 +833,59 @@ fn read_zip_entry(
 fn extract_snippet(html: &str, needle_lower: &str) -> Option<String> {
     // Strip HTML tags for a plain-text snippet
     let text = strip_html_tags(html);
-    let text_lower = text.to_lowercase();
+    snippet_around(&text, needle_lower, 60)
+}
 
-    let idx = text_lower.find(needle_lower)?;
-    let start = idx.saturating_sub(60);
-    let end = (idx + needle_lower.len() + 60).min(text.len());
+/// Build a short snippet of `text` centred on the first case-insensitive
+/// occurrence of `needle_lower`, with up to `context` characters either side.
+///
+/// Works on character boundaries: lowercasing can change the byte length of
+/// non-ASCII text, so offsets found in the lowercased copy are mapped back to
+/// the original string instead of being used to slice it directly (which
+/// panics on multi-byte characters).
+pub(crate) fn snippet_around(text: &str, needle_lower: &str, context: usize) -> Option<String> {
+    if needle_lower.is_empty() {
+        return None;
+    }
 
-    let snippet = if start > 0 {
-        format!("…{}…", &text[start..end])
+    // Lowercase char-by-char, remembering which original char each lowercase
+    // byte came from.
+    let chars: Vec<char> = text.chars().collect();
+    let mut lower = String::with_capacity(text.len());
+    let mut lower_byte_to_char: Vec<usize> = Vec::with_capacity(text.len());
+    for (char_idx, ch) in chars.iter().enumerate() {
+        for lc in ch.to_lowercase() {
+            let before = lower.len();
+            lower.push(lc);
+            lower_byte_to_char.extend(std::iter::repeat(char_idx).take(lower.len() - before));
+        }
+    }
+
+    let idx = lower.find(needle_lower)?;
+    let match_start = lower_byte_to_char[idx];
+    let match_end_byte = idx + needle_lower.len();
+    let match_end = if match_end_byte >= lower_byte_to_char.len() {
+        chars.len()
     } else {
-        text[start..end].to_string()
+        lower_byte_to_char[match_end_byte]
     };
 
+    let start = match_start.saturating_sub(context);
+    let end = (match_end + context).min(chars.len());
+    let body: String = chars[start..end].iter().collect();
+
+    let mut snippet = String::with_capacity(body.len() + 6);
+    if start > 0 {
+        snippet.push('…');
+    }
+    snippet.push_str(&body);
+    if end < chars.len() {
+        snippet.push('…');
+    }
     Some(snippet)
 }
 
-fn strip_html_tags(html: &str) -> String {
+pub(crate) fn strip_html_tags(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
     let mut in_tag = false;
 
@@ -879,7 +916,7 @@ fn strip_html_tags(html: &str) -> String {
     collapsed.trim().to_string()
 }
 
-fn normalize_zim_url(value: &str) -> String {
+pub(crate) fn normalize_zim_url(value: &str) -> String {
     let raw = value
         .trim()
         .split('#')
@@ -902,7 +939,7 @@ fn normalize_zim_url(value: &str) -> String {
     out
 }
 
-fn decode_percent_once(value: &str) -> String {
+pub(crate) fn decode_percent_once(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut i = 0usize;
@@ -980,6 +1017,20 @@ mod tests {
         assert_eq!(toc[3].title, "Chapter 2");
         assert_eq!(toc[3].depth, 0);
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn snippet_around_respects_multibyte_characters() {
+        // Lowercasing "İ" grows it from 2 to 3 bytes; slicing the original
+        // with offsets from the lowercased copy used to panic.
+        let text = format!("{}İstanbul ÅLESUND café{}", "ä".repeat(100), "ö".repeat(100));
+        let snippet = snippet_around(&text, "ålesund", 10).expect("match");
+        assert!(snippet.contains("ÅLESUND"), "{snippet}");
+        assert!(snippet.starts_with('…') && snippet.ends_with('…'));
+        assert_eq!(snippet_around("short", "short", 60).as_deref(), Some("short"));
+        assert!(snippet_around("abc", "", 5).is_none());
+        assert!(snippet_around("abc", "zzz", 5).is_none());
+        assert!(extract_snippet("<p>Ünïcödé — <b>Wörd</b> here</p>", "wörd").is_some());
     }
 
     #[test]
