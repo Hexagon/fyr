@@ -68,7 +68,7 @@ Once enabled, the port speaks **only** HTTPS: open `https://<host-or-ip>:8080`. 
 **Which names the self-signed certificate covers:** `localhost`, `127.0.0.1`, `::1`, the computer's host name and `<hostname>.local`, its LAN IPv4 addresses (and private `fd…` IPv6 addresses) found at startup, plus `FYR_TLS_SANS`. In Docker the container cannot see the host's addresses, so pass them in `FYR_TLS_SANS` (the installers do this for you). The certificate is valid for 825 days. Fyr creates a new one when a new name or address appears, or 30 days before it expires; devices then show the warning once more. The private key (`key.pem`) is readable only by the Fyr user.
 
 ### Trust this server (self-signed certificate)
-The first time a device opens Fyr over HTTPS it warns that the connection is "not private": the certificate was made by your Fyr server, not by a public authority. Before accepting, **compare its SHA-256 fingerprint** with the real one. Admins find it on the **Overview** page (next to the data directory) and in the server log at startup (`docker logs fyr 2>&1 | grep fingerprint`). If the fingerprints differ, do not continue: someone may be imitating your server (unless the log shows Fyr just created a new certificate).
+The first time a device opens Fyr over HTTPS it warns that the connection is "not private": the certificate was made by your Fyr server, not by a public authority. Before accepting, **compare its SHA-256 fingerprint** with the real one. Admins find it on the **Overview** page (under **Storage → Details**) and in the server log at startup (`docker logs fyr 2>&1 | grep fingerprint`). If the fingerprints differ, do not continue: someone may be imitating your server (unless the log shows Fyr just created a new certificate).
 
 - **Chrome / Edge (Windows, macOS, Linux, Android):** on the warning page choose **Advanced** → **Proceed to … (unsafe)**. To see the fingerprint, click **Not secure** in the address bar → certificate details (*SHA-256 Fingerprint*).
 - **Firefox (desktop and Android):** **Advanced…** → **View Certificate** (check *SHA-256*) → back → **Accept the Risk and Continue**. Firefox remembers the exception.
@@ -82,7 +82,7 @@ With your own certificate (`FYR_TLS_CERT`), Fyr also sends `Strict-Transport-Sec
 ---
 
 ## 3. Main Pages
-- **Home:** system status, location, sunrise/sunset, and storage overview.
+- **Overview (home):** the time, your saved location with sunrise, sunset and daylight left, shortcut tiles to every section (showing what each holds, for example "No maps yet"), continue reading, a **Be ready before you need it** checklist, and disk usage (see [Overview page](#overview-page)).
 - **Content Manager:** add URL downloads, import local files, and inspect content inventory. Requires admin access when `FYR_ADMIN_PASSWORD` is set.
 - **Settings:** choose the interface language (per browser), configure location and other application-wide preferences. Requires admin access when `FYR_ADMIN_PASSWORD` is set; hidden in read-only mode.
 - **Maps:** map selection, place search by name, coordinates (decimal/DMS), go-to-coordinate, shareable links, distance measuring, GPS track recording, POI editing and GPX import/export (see *Navigating with maps off-grid*).
@@ -113,7 +113,7 @@ The server operator sets an admin password via the `FYR_ADMIN_PASSWORD` environm
 - Content Manager (downloads, imports, file deletion)
 - Settings (location and preferences)
 - Model uploads and model management
-- Storage details on the Overview page (the server also hides data-directory paths and disk capacity from guests; per-category usage stays visible)
+- Storage details and the readiness checklist on the Overview page (the server also hides data-directory paths and disk capacity from guests; per-category usage stays visible)
 
 **How to log in:**
 1. Click **Log in** in the top-right navbar.
@@ -140,9 +140,16 @@ Fyr ships a web app manifest, so browsers can add it to the home screen or app l
 ### Language
 Fyr's interface is available in **English** and **Swedish (Svenska)**. On first visit Fyr follows the browser's language (Swedish browsers get Swedish, everything else English). Switch any time with the **EN/SV** selector next to the header search box or under **Settings → Language** (Settings needs admin access in password mode; the header selector works for everyone). The choice is saved in that browser only, so every person and device on the network can pick their own language. Book titles, file names, map and POI names, messages and server error details are shown as they are. The manuals are in English.
 
-### Header behavior
-- The top header shows the current page context together with the clock, weekday, and date (formatted for the selected language).
-- Location details, sunrise/sunset, server status, and version are shown in the Overview status card instead of the header.
+### Overview page
+- **Today:** the clock and date. With a saved location (**Settings → Location**) it also shows sunrise, sunset and how much daylight is left today, all in the location's estimated local time (from longitude, without daylight saving time). Without a location, admins get a **Set your location** link.
+- **Shortcut tiles:** Maps, Library, Search, Messages (when enabled), Assistant and Tools. Each tile says what is there, for example "3 maps", "No maps yet" or "Needs a model".
+- **Be ready before you need it** (admins only): a checklist of what an offline Fyr box should hold before the network goes away: a map of your area, an offline reference library (ZIM archives such as Wikipedia and WikiMed, plus books), a home location, and optionally POI files with key places and an AI model. Each open item has a button that opens the right Content Manager folder or Settings. The checklist disappears once everything is done.
+- **Storage** (admins only): used and free space with a usage bar and a warning when the disk is almost full (under 2 GB or 5% free). **Details** shows the data directory, per-folder usage, the HTTPS certificate fingerprint and the server version.
+- Guests on an empty server see a short note asking them to contact whoever runs it.
+
+### Header and navigation
+- **Desktop:** the top bar holds the menu, the search box, the language selector and a clock (time only on narrower screens).
+- **Phones:** a compact top bar shows the page name, search box and language selector. A bar at the bottom of the screen gives one-tap access to **Overview**, **Maps**, **Library** and **Messages** (or **Search** when messaging is off), with an unread badge on Messages. **More** opens every other section; tap outside it or press <kbd>Esc</kbd> to close it.
 
 ## 3b. Using the AI Assistant
 - Open the Assistant tab from the top navigation.
