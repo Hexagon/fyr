@@ -224,6 +224,13 @@ It runs as a local server and is accessed from a browser.</p>
 </code></pre>
 <pre><code class="language-powershell">irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update
 </code></pre>
+<p><strong>Trying a pre-release.</strong> <code>next</code> follows the newest beta or release candidate (for example <code>v1.0.0-beta.0</code>); you can also name an exact version. The choice is remembered, so later <code>update</code> runs stay on it until you switch back with <code>latest</code>. <code>--legacy</code> works with all of these.</p>
+<pre><code class="language-bash">curl -fsSL https://fyr.guide/install.sh | sh -s -- next            # newest pre-release
+curl -fsSL https://fyr.guide/install.sh | sh -s -- v1.0.0-beta.0   # exact version
+curl -fsSL https://fyr.guide/install.sh | sh -s -- latest          # back to stable
+</code></pre>
+<pre><code class="language-powershell">irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Tag next
+</code></pre>
 <p>All arguments are documented inline via <code>--help</code> (Linux/macOS) or <code>-Help</code> (Windows), and the full reference table is available at <a href="/#installation">fyr.guide/#installation</a>.</p>
 <p>To serve HTTPS (needed for GPS on phones, see §2a), add <code>--https</code> (<code>-Https</code> on Windows) for a self-signed certificate, or <code>--tls-cert &lt;file&gt; --tls-key &lt;file&gt;</code> (<code>-TlsCert</code>/<code>-TlsKey</code>) for your own. The choice is remembered for <code>update</code>; <code>--no-https</code> (<code>-NoHttps</code>) turns it off again.</p>
 <h2 id="2-start-fyr">2. Start Fyr<a class="heading-anchor" href="#2-start-fyr" aria-label="Link to this section">#</a></h2>

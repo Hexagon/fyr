@@ -31,6 +31,18 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- update
 irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update
 ```
 
+**Trying a pre-release.** `next` follows the newest beta or release candidate (for example `v1.0.0-beta.0`); you can also name an exact version. The choice is remembered, so later `update` runs stay on it until you switch back with `latest`. `--legacy` works with all of these.
+
+```bash
+curl -fsSL https://fyr.guide/install.sh | sh -s -- next            # newest pre-release
+curl -fsSL https://fyr.guide/install.sh | sh -s -- v1.0.0-beta.0   # exact version
+curl -fsSL https://fyr.guide/install.sh | sh -s -- latest          # back to stable
+```
+
+```powershell
+irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Tag next
+```
+
 All arguments are documented inline via `--help` (Linux/macOS) or `-Help` (Windows), and the full reference table is available at [fyr.guide/#installation](https://fyr.guide/#installation).
 
 To serve HTTPS (needed for GPS on phones, see §2a), add `--https` (`-Https` on Windows) for a self-signed certificate, or `--tls-cert <file> --tls-key <file>` (`-TlsCert`/`-TlsKey`) for your own. The choice is remembered for `update`; `--no-https` (`-NoHttps`) turns it off again.

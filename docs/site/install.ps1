@@ -90,7 +90,9 @@ Usage:
   irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update
 
 Parameters:
-    -Tag <tag>             Docker image tag (default: latest, optimized)
+    -Tag <tag>             Docker image tag (default: latest, optimized).
+                         next = newest pre-release (beta/rc), dev = dev snapshot,
+                         or a version such as v1.0.0 or v1.0.0-beta.0
   -Update                Recreate container with latest image (preserves data)
     -Legacy                Use the legacy compatibility tag for this platform
     -PcLegacy              Use the x86_64 legacy compatibility tag
@@ -109,7 +111,7 @@ Parameters:
   -Help                  Show this help message
 
 Notes:
-  latest/dev/version tags now prefer CPU-optimized images.
+  latest/next/dev/version tags now prefer CPU-optimized images.
   Use -Legacy on older or mixed hardware that needs broader compatibility.
   -DataDir and -DataVolume are mutually exclusive.
   If neither is given, a named Docker volume 'fyr-data' is used.
@@ -144,6 +146,7 @@ function Resolve-LegacyTag {
     switch -Regex ($CurrentTag) {
         '^$|^latest$' { return $suffix }
         '^dev$' { return "dev-$suffix" }
+        '^next$' { return "next-$suffix" }
         '^amd64-avx2$' { return 'pc-legacy' }
         '^arm64-dotprod$' { return 'rpi-legacy' }
         '^dev-amd64-avx2$' { return 'dev-pc-legacy' }
