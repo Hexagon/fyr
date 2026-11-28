@@ -5,7 +5,7 @@ Fyr is an offline-first content platform for maps, books, and knowledge archives
 It requires no external database, cache server, or other services to run.
 It runs as a local server and is accessed from a browser.
 
-> **Project status:** Fyr 1.0 is in **beta** (`1.0.0-beta.0`). UI details may still change before 1.0.0.
+> **Project status:** Fyr 1.0 is in **beta** (`1.0.0-beta.1`). UI details may still change before 1.0.0.
 
 ### Related documentation
 - Installation and deployment paths: [fyr.guide/#installation](https://fyr.guide/#installation)
@@ -409,7 +409,8 @@ The **Maps** page is built to be usable for navigation without network access.
 
 ## 5. ZIM Reading
 - Select a `.zim` file in Books and Fyr opens it using the native reader module.
-- Use the search input in the top reader toolbar to find entries by title or path, then open results directly in the same reader view.
+- Large archives such as a full Wikipedia open as fast as small ones: Fyr looks articles and pictures up in the archive's index instead of reading through it.
+- Use the search input in the top reader toolbar to find entries by title or path, then open results directly in the same reader view. In very large archives (over 100 000 entries) this search matches the **start** of titles ("gustav va" finds "Gustav Vasa"); use the global search or the full-text index to find words inside articles.
 - Links inside articles are handled by the embedded reader shell and load new native article views without leaving the Books page.
 - ZIM pages use archive-provided styles and default browser styles only; Fyr does not inject fallback theme styles.
 - Fyr fetches archive metadata and article content through local `/api/reader/zim/*` endpoints.

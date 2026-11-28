@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Developer Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Developer Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Implementation and architecture notes for contributors — generated from the canonical <code class="text-brand-400">docs/developer/DEVELOPER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-11-28">2026-11-28</time> · Fyr v1.0.0-beta.0</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-11-28">2026-11-28</time> · Fyr v1.0.0-beta.1</p>
         </div>
     </header>
 
@@ -179,7 +179,7 @@
 <p class="not-prose text-sm text-gray-600 bg-gray-200/70 border border-gray-300 rounded-lg px-4 py-3 mb-8">This page is generated from <a class="text-brand-600 underline" href="https://github.com/Hexagon/fyr/blob/main/docs/developer/DEVELOPER_MANUAL.md">docs/developer/DEVELOPER_MANUAL.md</a> on GitHub, the canonical source. Installation steps live on the <a class="text-brand-600 underline" href="/#installation">installation section</a>.</p><h2 id="1-overview">1. Overview<a class="heading-anchor" href="#1-overview" aria-label="Link to this section">#</a></h2>
 <p>Fyr is a Rust workspace with a Vue frontend.</p>
 <blockquote>
-<p><strong>Project status:</strong> Fyr 1.0 is in <strong>beta</strong> (<code>1.0.0-beta.0</code>); prefer additive and backward-compatible changes where practical.</p>
+<p><strong>Project status:</strong> Fyr 1.0 is in <strong>beta</strong> (<code>1.0.0-beta.1</code>); prefer additive and backward-compatible changes where practical.</p>
 </blockquote>
 <p>Documentation map:</p>
 <ul>
@@ -818,6 +818,9 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <li>The ZIM sandbox document does not inject Fyr fallback theme CSS; rendering uses archive-provided CSS plus browser defaults.</li>
 <li>Server-side article resolution uses the Rust <code>zim</code> crate and returns article payloads through <code>/api/reader/zim/:filename/native/article</code>.</li>
 <li>Blob/resource lookup is available via <code>/api/reader/zim/:filename/native/content/*path</code>, and rewritten asset links in the frontend target this endpoint.</li>
+<li>Article and resource lookups are binary searches over the archive&#39;s path index (<code>Zim::get_by_path</code>), so they cost the same on a 15 GB Wikipedia as on a small archive. A requested path is tried at every percent-decoding level, least decoded first (mwoffliner stores some media names percent-encoded, e.g. <code>Foo%2C_Bar.jpg</code>, referenced in HTML as <code>Foo%252C_Bar.jpg</code>), with underscores/spaces swapped, in the <code>C</code>, <code>A</code>, <code>I</code> and <code>-</code> namespaces, then as a namespace-prefixed old-scheme path (<code>-/s/style.css</code>, <code>I/m/x.png</code>). Article requests also try an exact title match in <code>X/listing/titleOrdered/v1</code>. The main page comes from <code>Zim::main_page()</code> (<code>W/mainPage</code>, then the header).</li>
+<li>Linear scans of the URL index (title/path matches, <code>_assets_</code> basename fallback, substring search in <code>/native/search</code>) are only a last resort for archives with at most <code>ZIM_LINEAR_SCAN_MAX_ENTRIES</code> (100 000) entries. Larger archives answer <code>/native/search</code> with a title-prefix search over the title listing (as typed and with the first letter capitalized; v0 listing restricted to <code>A</code> for old-scheme archives). Never add an unbounded <code>iterate_by_urls()</code> walk to a per-request path: a page pulls in dozens of resources and each walk over millions of entries costs seconds.</li>
+<li>The frontend decodes asset URLs exactly once (<code>decodePathOnce</code> in <code>useZimReader.js</code>) and <code>encodePathPreservingSlashes</code> encodes the decoded path verbatim, so a literal <code>%</code> in a stored name survives the round trip.</li>
 <li>Native mode is always active for <code>.zim</code> archives. The <code>FYR_ZIM_NATIVE_EXPERIMENTAL</code> toggle has been removed.</li>
 </ul>
 <p>Reader shell layout notes:</p>
@@ -1082,7 +1085,7 @@ git push origin v1.0.0
 </ul>
 <ol start="2">
 <li>Maintain clean-room implementation boundaries: all ZIM reader logic must be implemented directly in Fyr&#39;s Rust server code using the <code>zim</code> crate. Do not bundle or wrap third-party reader JavaScript bundles.</li>
-<li>Validate representative archives after reader changes and monitor unsupported compression/edge-case failures.</li>
+<li>Validate representative archives after reader changes and monitor unsupported compression/edge-case failures. The <a href="https://github.com/openzim/zim-testing-suite" rel="noopener">openzim/zim-testing-suite</a> repository has small real archives in both namespace schemes (<code>data/nons/</code>, <code>data/withns/</code>), e.g. <code>wikipedia_en_climate_change_mini_2024-06.zim</code> (zstd, images, percent-encoded media names) and <code>wikibooks_be_all_nopic_2017-02.zim</code>; render their main page and an article in Books and check that no <code>/native/content</code> request fails.</li>
 </ol>
 <h2 id="11-global-search-apisearch">11. Global Search (<code>/api/search</code>)<a class="heading-anchor" href="#11-global-search-apisearch" aria-label="Link to this section">#</a></h2>
 <p>Implemented in <code>crates/server/src/search.rs</code>, routed publicly in <code>main.rs</code>; frontend in <code>pages/Search.vue</code>, <code>components/HeaderSearch.vue</code> and <code>modules/search/searchResults.js</code>.</p>
@@ -1277,7 +1280,7 @@ Redirects resolve to their target; duplicates by resolved path are dropped; at m
                     <span aria-hidden="true">&#9733;</span> Star on GitHub <span data-gh-stars hidden class="text-xs bg-white/15 rounded px-2 py-0.5"></span>
                 </a>
             </div>
-            <p class="mt-6 text-sm text-gray-500">Latest release: <a href="https://github.com/Hexagon/fyr/releases" class="text-brand-400 hover:text-brand-200 underline" data-gh-release>v1.0.0-beta.0</a></p>
+            <p class="mt-6 text-sm text-gray-500">Latest release: <a href="https://github.com/Hexagon/fyr/releases" class="text-brand-400 hover:text-brand-200 underline" data-gh-release>v1.0.0-beta.1</a></p>
         </div>
     </section>
 

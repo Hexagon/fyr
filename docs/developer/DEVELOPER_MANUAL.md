@@ -3,7 +3,7 @@
 ## 1. Overview
 Fyr is a Rust workspace with a Vue frontend.
 
-> **Project status:** Fyr 1.0 is in **beta** (`1.0.0-beta.0`); prefer additive and backward-compatible changes where practical.
+> **Project status:** Fyr 1.0 is in **beta** (`1.0.0-beta.1`); prefer additive and backward-compatible changes where practical.
 
 Documentation map:
 - Product overview and quick navigation: [README.md](../../README.md)
@@ -516,6 +516,9 @@ Native ZIM integration notes:
 - The ZIM sandbox document does not inject Fyr fallback theme CSS; rendering uses archive-provided CSS plus browser defaults.
 - Server-side article resolution uses the Rust `zim` crate and returns article payloads through `/api/reader/zim/:filename/native/article`.
 - Blob/resource lookup is available via `/api/reader/zim/:filename/native/content/*path`, and rewritten asset links in the frontend target this endpoint.
+- Article and resource lookups are binary searches over the archive's path index (`Zim::get_by_path`), so they cost the same on a 15 GB Wikipedia as on a small archive. A requested path is tried at every percent-decoding level, least decoded first (mwoffliner stores some media names percent-encoded, e.g. `Foo%2C_Bar.jpg`, referenced in HTML as `Foo%252C_Bar.jpg`), with underscores/spaces swapped, in the `C`, `A`, `I` and `-` namespaces, then as a namespace-prefixed old-scheme path (`-/s/style.css`, `I/m/x.png`). Article requests also try an exact title match in `X/listing/titleOrdered/v1`. The main page comes from `Zim::main_page()` (`W/mainPage`, then the header).
+- Linear scans of the URL index (title/path matches, `_assets_` basename fallback, substring search in `/native/search`) are only a last resort for archives with at most `ZIM_LINEAR_SCAN_MAX_ENTRIES` (100 000) entries. Larger archives answer `/native/search` with a title-prefix search over the title listing (as typed and with the first letter capitalized; v0 listing restricted to `A` for old-scheme archives). Never add an unbounded `iterate_by_urls()` walk to a per-request path: a page pulls in dozens of resources and each walk over millions of entries costs seconds.
+- The frontend decodes asset URLs exactly once (`decodePathOnce` in `useZimReader.js`) and `encodePathPreservingSlashes` encodes the decoded path verbatim, so a literal `%` in a stored name survives the round trip.
 - Native mode is always active for `.zim` archives. The `FYR_ZIM_NATIVE_EXPERIMENTAL` toggle has been removed.
 
 Reader shell layout notes:
@@ -729,7 +732,7 @@ Run from repository root unless noted:
   - `/api/reader/zim/:filename/native/article`
   - `/api/reader/zim/:filename/native/content/*path`
 2. Maintain clean-room implementation boundaries: all ZIM reader logic must be implemented directly in Fyr's Rust server code using the `zim` crate. Do not bundle or wrap third-party reader JavaScript bundles.
-3. Validate representative archives after reader changes and monitor unsupported compression/edge-case failures.
+3. Validate representative archives after reader changes and monitor unsupported compression/edge-case failures. The [openzim/zim-testing-suite](https://github.com/openzim/zim-testing-suite) repository has small real archives in both namespace schemes (`data/nons/`, `data/withns/`), e.g. `wikipedia_en_climate_change_mini_2024-06.zim` (zstd, images, percent-encoded media names) and `wikibooks_be_all_nopic_2017-02.zim`; render their main page and an article in Books and check that no `/native/content` request fails.
 
 ## 11. Global Search (`/api/search`)
 Implemented in `crates/server/src/search.rs`, routed publicly in `main.rs`; frontend in `pages/Search.vue`, `components/HeaderSearch.vue` and `modules/search/searchResults.js`.

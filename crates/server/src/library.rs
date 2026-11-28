@@ -939,6 +939,31 @@ pub(crate) fn normalize_zim_url(value: &str) -> String {
     out
 }
 
+/// Every percent-decoding level of a ZIM URL (query and fragment removed,
+/// leading slashes trimmed), least decoded first, at most four levels.
+pub(crate) fn zim_url_decode_levels(value: &str) -> Vec<String> {
+    let raw = value
+        .trim()
+        .split('#')
+        .next()
+        .unwrap_or_default()
+        .split('?')
+        .next()
+        .unwrap_or_default()
+        .trim_start_matches('/');
+
+    let mut levels = vec![raw.to_string()];
+    for _ in 0..3 {
+        let decoded = decode_percent_once(levels.last().map(String::as_str).unwrap_or_default());
+        if levels.contains(&decoded) {
+            break;
+        }
+        levels.push(decoded);
+    }
+    levels.retain(|level| !level.is_empty());
+    levels
+}
+
 pub(crate) fn decode_percent_once(value: &str) -> String {
     let bytes = value.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());

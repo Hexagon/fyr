@@ -1631,9 +1631,7 @@ pub async fn reader_zim_native_article(
     let source_path = state.config.books_dir().join(&sanitized);
     let requested_path = query
         .path
-        .as_deref()
-        .map(normalize_zim_url)
-        .filter(|value| !value.is_empty());
+        .filter(|value| !normalize_zim_url(value).is_empty());
 
     let (path, title, mime_type, content) = run_blocking(move || {
         let zim = open_zim_archive(&source_path)?;
@@ -1676,7 +1674,7 @@ pub async fn reader_zim_native_content(
     let source_path = state.config.books_dir().join(&sanitized);
     let (mime_type, bytes) = run_blocking(move || {
         let zim = open_zim_archive(&source_path)?;
-        let mut entry = content_path_lookup_variants(&normalized_path)
+        let mut entry = content_path_lookup_variants(&path)
             .into_iter()
             .find_map(|candidate| find_any_entry_by_path(&zim, &candidate));
 
@@ -1750,6 +1748,9 @@ fn search_zim_titles(
     limit: usize,
 ) -> Result<Vec<ZimNativeSearchItem>, StatusCode> {
     let zim = open_zim_archive(source_path)?;
+    if !allows_linear_scan(&zim) {
+        return Ok(search_zim_title_prefix(&zim, needle, limit));
+    }
     let needle_lower = needle.to_ascii_lowercase();
 
     let mut results: Vec<ZimNativeSearchItem> = Vec::new();
@@ -1817,6 +1818,82 @@ fn search_zim_titles(
     }
 
     Ok(results)
+}
+
+/// Title-prefix search for archives too large to scan: binary search in the
+/// title-ordered article listing for the query as typed and with its first
+/// letter capitalized (Wikipedia titles start upper case).
+fn search_zim_title_prefix(zim: &Zim, needle: &str, limit: usize) -> Vec<ZimNativeSearchItem> {
+    // The v1 listing holds only articles, ordered by title. Older archives
+    // have only the v0 listing of every entry, ordered by namespace and then
+    // title, so there the search is confined to the `A` namespace.
+    let (listing, namespace) = match zim.article_list_by_title() {
+        Ok(Some(listing)) => (listing, None),
+        _ => match zim.entry_list_by_title() {
+            Ok(Some(listing)) => (listing, Some(Namespace::Articles)),
+            _ => return Vec::new(),
+        },
+    };
+    let len = listing.len().unwrap_or(0);
+    let entry_at = |pos: usize| -> Option<DirectoryEntry> {
+        let idx = listing.get(pos).ok()??;
+        zim.get_by_url_index(idx).ok()
+    };
+    let display = |entry: &DirectoryEntry| -> String {
+        if entry.title.is_empty() {
+            entry.url.replace('_', " ")
+        } else {
+            entry.title.clone()
+        }
+    };
+
+    let typed = needle.replace('_', " ");
+    let mut prefixes = vec![typed.clone()];
+    let mut chars = typed.chars();
+    if let Some(first) = chars.next() {
+        let capitalized: String = first.to_uppercase().chain(chars).collect();
+        if capitalized != typed {
+            prefixes.insert(0, capitalized);
+        }
+    }
+
+    let mut results = Vec::new();
+    let mut seen_paths = std::collections::HashSet::new();
+    for prefix in &prefixes {
+        let start = crate::ai::retrieval::lower_bound(len, |pos| {
+            entry_at(pos).is_some_and(|entry| match namespace {
+                Some(ns) => {
+                    (entry.namespace.as_byte(), display(&entry).as_str())
+                        < (ns.as_byte(), prefix.as_str())
+                }
+                None => display(&entry).as_str() < prefix.as_str(),
+            })
+        });
+        // Bound the walk: redirects and duplicates are skipped, not counted.
+        for pos in start..len.min(start + limit * 4) {
+            if results.len() >= limit {
+                return results;
+            }
+            let Some(entry) = entry_at(pos) else { break };
+            if namespace.is_some_and(|ns| entry.namespace != ns)
+                || !display(&entry).starts_with(prefix.as_str())
+            {
+                break;
+            }
+            let Ok(resolved) = resolve_redirect(zim, entry, 0) else {
+                continue;
+            };
+            let path = normalize_zim_url(&resolved.url);
+            if path.is_empty() || path.starts_with("_assets_/") || !seen_paths.insert(path.clone()) {
+                continue;
+            }
+            results.push(ZimNativeSearchItem {
+                title: display(&resolved),
+                path,
+            });
+        }
+    }
+    results
 }
 
 /// GET / — Fallback handler for SPA (serves index.html)
@@ -2176,58 +2253,159 @@ fn probe_zim_archive(path: &std::path::Path) -> Result<(), String> {
     }
 }
 
+/// Archives with at most this many directory entries may still be scanned
+/// linearly as a last resort (title matches, `_assets_` basename matches).
+/// Above it a scan costs seconds per request — a full Wikipedia has millions
+/// of entries and a page pulls in dozens of resources — so lookups there use
+/// only the binary searches over the path and title indexes.
+const ZIM_LINEAR_SCAN_MAX_ENTRIES: u32 = 100_000;
+
+/// Namespaces tried, in order, for a path that carries no namespace prefix:
+/// `C` (new scheme, format 6.1+) and the old-scheme article, image and
+/// layout namespaces.
+const ZIM_CONTENT_NAMESPACES: [Namespace; 4] = [
+    Namespace::UserContent,
+    Namespace::Articles,
+    Namespace::ImagesFile,
+    Namespace::Layout,
+];
+
+fn allows_linear_scan(zim: &Zim) -> bool {
+    zim.header.article_count <= ZIM_LINEAR_SCAN_MAX_ENTRIES
+}
+
 fn resolve_main_entry(zim: &Zim) -> Option<DirectoryEntry> {
-    if let Some(main_page_idx) = zim.header.main_page {
-        if let Ok(entry) = zim.get_by_url_index(main_page_idx) {
-            return resolve_redirect(zim, entry, 0).ok();
+    if let Ok(Some(entry)) = zim.main_page() {
+        return Some(entry);
+    }
+
+    // No main page recorded: take the first article in the title listing, or
+    // the first HTML entry of the content namespaces.
+    if let Ok(Some(listing)) = zim.article_list_by_title() {
+        if let Ok(Some(idx)) = listing.get(0) {
+            if let Ok(entry) = zim.get_by_url_index(idx) {
+                return resolve_redirect(zim, entry, 0).ok();
+            }
         }
     }
 
-    zim.iterate_by_urls()
-        .filter_map(Result::ok)
-        .find(|entry| matches!(entry.namespace, Namespace::Articles))
-        .and_then(|entry| resolve_redirect(zim, entry, 0).ok())
+    for namespace in [Namespace::Articles, Namespace::UserContent] {
+        let Ok(range) = zim.namespace_range(namespace) else {
+            continue;
+        };
+        for idx in range.take(1_000) {
+            let Ok(entry) = zim.get_by_url_index(idx) else {
+                continue;
+            };
+            let Ok(resolved) = resolve_redirect(zim, entry, 0) else {
+                continue;
+            };
+            if is_searchable_article_entry(&resolved) {
+                return Some(resolved);
+            }
+        }
+    }
+    None
+}
+
+/// Split an old-scheme path such as `A/Foo` or `-/s/style.css` into its
+/// namespace and the path within it.
+fn split_namespace_prefix(path: &str) -> Option<(Namespace, &str)> {
+    let bytes = path.as_bytes();
+    if bytes.len() < 3 || bytes[1] != b'/' || !b"-ABCIJMUVWX".contains(&bytes[0]) {
+        return None;
+    }
+    Some((Namespace::from(bytes[0]), &path[2..]))
+}
+
+/// Exact lookup of a normalized path by binary search over the path index.
+///
+/// The path is tried as-is in the content namespaces first (new-scheme
+/// archives store `C/<path>`, and paths such as `I/O` are real article
+/// names), then as a namespace-prefixed old-scheme path.
+fn lookup_entry_exact(zim: &Zim, path: &str) -> Option<DirectoryEntry> {
+    if path.is_empty() {
+        return None;
+    }
+    for namespace in ZIM_CONTENT_NAMESPACES {
+        if let Ok(Some(entry)) = zim.get_by_path(namespace, path) {
+            return Some(entry);
+        }
+    }
+    if let Some((namespace, rest)) = split_namespace_prefix(path) {
+        if let Ok(Some(entry)) = zim.get_by_path(namespace, rest) {
+            return Some(entry);
+        }
+    }
+    None
+}
+
+/// Find an article by exact title using the title-ordered article listing
+/// (format 6.1+). Returns `None` when the archive has no such listing.
+fn lookup_entry_by_title(zim: &Zim, title: &str) -> Option<DirectoryEntry> {
+    let listing = zim.article_list_by_title().ok()??;
+    let len = listing.len().ok()?;
+    let title_at = |pos: usize| -> Option<DirectoryEntry> {
+        let idx = listing.get(pos).ok()??;
+        zim.get_by_url_index(idx).ok()
+    };
+    let display = |entry: &DirectoryEntry| -> String {
+        if entry.title.is_empty() {
+            entry.url.clone()
+        } else {
+            entry.title.clone()
+        }
+    };
+    let start = crate::ai::retrieval::lower_bound(len, |pos| {
+        title_at(pos).is_some_and(|entry| display(&entry).as_str() < title)
+    });
+    let entry = title_at(start)?;
+    (display(&entry) == title).then_some(entry)
 }
 
 fn find_entry_by_path_flexible(zim: &Zim, path: &str) -> Option<DirectoryEntry> {
-    let normalized = normalize_zim_url(path);
-    if normalized.is_empty() {
+    let variants = path_lookup_variants(path);
+    if variants.is_empty() {
         return None;
     }
 
-    let variants = path_lookup_variants(&normalized);
-
-    let direct = zim.iterate_by_urls().filter_map(Result::ok).find(|entry| {
-        let entry_url = normalize_zim_url(&entry.url);
-        let entry_title = normalize_zim_url(&entry.title);
-        variants
-            .iter()
-            .any(|candidate| entry_url == *candidate || entry_title == *candidate)
-    })?;
+    let direct = variants
+        .iter()
+        .find_map(|candidate| lookup_entry_exact(zim, candidate))
+        .or_else(|| {
+            variants
+                .iter()
+                .find_map(|candidate| lookup_entry_by_title(zim, candidate))
+        })
+        .or_else(|| {
+            if !allows_linear_scan(zim) {
+                return None;
+            }
+            zim.iterate_by_urls().filter_map(Result::ok).find(|entry| {
+                let entry_url = normalize_zim_url(&entry.url);
+                let entry_title = normalize_zim_url(&entry.title);
+                variants
+                    .iter()
+                    .any(|candidate| entry_url == *candidate || entry_title == *candidate)
+            })
+        })?;
 
     resolve_redirect(zim, direct, 0).ok()
 }
 
+/// Lookup candidates for a requested path: every percent-decoding level of
+/// it (archives store some names percent-encoded, e.g. `Foo%2C_Bar.jpg`, which
+/// HTML then references as `Foo%252C_Bar.jpg`), each also with underscores
+/// and spaces swapped. The least-decoded form comes first.
 fn path_lookup_variants(path: &str) -> Vec<String> {
-    let trimmed = normalize_zim_url(path);
-    if trimmed.is_empty() {
-        return Vec::new();
+    let mut variants: Vec<String> = Vec::new();
+    for level in crate::library::zim_url_decode_levels(path) {
+        for candidate in [level.clone(), level.replace('_', " "), level.replace(' ', "_")] {
+            if !candidate.is_empty() && !variants.contains(&candidate) {
+                variants.push(candidate);
+            }
+        }
     }
-
-    let mut variants = vec![trimmed.clone()];
-
-    let spaces = trimmed.replace('_', " ");
-    if spaces != trimmed {
-        variants.push(spaces);
-    }
-
-    let underscores = trimmed.replace(' ', "_");
-    if underscores != trimmed {
-        variants.push(underscores);
-    }
-
-    variants.sort();
-    variants.dedup();
     variants
 }
 
@@ -2237,7 +2415,7 @@ fn content_path_lookup_variants(path: &str) -> Vec<String> {
         return Vec::new();
     }
 
-    let mut variants = path_lookup_variants(&normalized);
+    let mut variants = path_lookup_variants(path);
 
     if normalized.starts_with("_assets_/") {
         let parts: Vec<&str> = normalized.split('/').collect();
@@ -2251,27 +2429,23 @@ fn content_path_lookup_variants(path: &str) -> Vec<String> {
         }
     }
 
-    variants.sort();
-    variants.dedup();
-    variants
+    let mut unique = Vec::with_capacity(variants.len());
+    for candidate in variants {
+        if !unique.contains(&candidate) {
+            unique.push(candidate);
+        }
+    }
+    unique
 }
 
 fn find_any_entry_by_path(zim: &Zim, path: &str) -> Option<DirectoryEntry> {
-    let normalized = normalize_zim_url(path);
-    if normalized.is_empty() {
-        return None;
-    }
-
-    let direct = zim.iterate_by_urls().filter_map(Result::ok).find(|entry| {
-        normalize_zim_url(&entry.url) == normalized || normalize_zim_url(&entry.title) == normalized
-    })?;
-
+    let direct = lookup_entry_exact(zim, path)?;
     resolve_redirect(zim, direct, 0).ok()
 }
 
 fn find_any_entry_by_basename(zim: &Zim, filename: &str) -> Option<DirectoryEntry> {
     let needle = normalize_zim_url(filename);
-    if needle.is_empty() {
+    if needle.is_empty() || !allows_linear_scan(zim) {
         return None;
     }
 
@@ -3135,6 +3309,85 @@ mod tests {
     use serde_json::json;
     use std::collections::HashMap;
     use types::{AppSettings, ContentType};
+
+    mod zim_lookup {
+        use super::super::{
+            find_any_entry_by_path, find_entry_by_path_flexible, path_lookup_variants,
+            resolve_main_entry, search_zim_title_prefix, split_namespace_prefix,
+        };
+        use crate::test_zim::{write_zim, TestArticle, TestRedirect};
+        use zim::{Namespace, Zim};
+
+        fn archive(name: &str) -> (std::path::PathBuf, Zim) {
+            let dir = std::env::temp_dir().join(format!("fyr-zim-lookup-{}-{}", name, uuid::Uuid::new_v4()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("wiki.zim");
+            write_zim(
+                &path,
+                &[
+                    TestArticle::new("Sverige", "Sverige", "<p>Sverige</p>"),
+                    TestArticle::new("Svenska_Akademien", "Svenska Akademien", "<p>SA</p>"),
+                    // mwoffliner keeps some media names percent-encoded.
+                    TestArticle::new("Al_Gore%2C_portrait.jpg", "Al_Gore%2C_portrait.jpg", "jpg"),
+                    TestArticle::new("I/O", "I/O", "<p>io</p>"),
+                ],
+                &[TestRedirect::new("Konungariket_Sverige", "Konungariket Sverige", "Sverige")],
+            );
+            let zim = Zim::new(&path).unwrap();
+            (dir, zim)
+        }
+
+        #[test]
+        fn variants_keep_every_decoding_level_least_decoded_first() {
+            let variants = path_lookup_variants("/Al_Gore%252C_portrait.jpg?x=1#top");
+            assert_eq!(variants[0], "Al_Gore%252C_portrait.jpg");
+            assert!(variants.contains(&"Al_Gore%2C_portrait.jpg".to_string()));
+            assert!(variants.contains(&"Al_Gore,_portrait.jpg".to_string()));
+            assert!(path_lookup_variants("").is_empty());
+        }
+
+        #[test]
+        fn namespace_prefix_is_split_only_for_single_byte_namespaces() {
+            assert_eq!(split_namespace_prefix("-/s/style.css"), Some((Namespace::Layout, "s/style.css")));
+            assert_eq!(split_namespace_prefix("A/Foo"), Some((Namespace::Articles, "Foo")));
+            assert_eq!(split_namespace_prefix("Ab/Foo"), None);
+            assert_eq!(split_namespace_prefix("Z/Foo"), None);
+        }
+
+        #[test]
+        fn finds_entries_by_path_title_redirect_and_encoded_name() {
+            let (dir, zim) = archive("find");
+            let url = |entry: Option<zim::DirectoryEntry>| entry.map(|e| e.url);
+
+            assert_eq!(url(find_entry_by_path_flexible(&zim, "Sverige")), Some("Sverige".into()));
+            assert_eq!(url(find_entry_by_path_flexible(&zim, "Svenska Akademien")), Some("Svenska_Akademien".into()));
+            assert_eq!(url(find_entry_by_path_flexible(&zim, "Konungariket_Sverige")), Some("Sverige".into()));
+            assert_eq!(url(find_entry_by_path_flexible(&zim, "I/O")), Some("I/O".into()));
+            assert_eq!(url(find_entry_by_path_flexible(&zim, "Saknas")), None);
+
+            let found = path_lookup_variants("Al_Gore%252C_portrait.jpg")
+                .into_iter()
+                .find_map(|candidate| find_any_entry_by_path(&zim, &candidate));
+            assert_eq!(url(found), Some("Al_Gore%2C_portrait.jpg".into()));
+            assert_eq!(url(find_any_entry_by_path(&zim, "C/Sverige")), Some("Sverige".into()));
+
+            assert!(resolve_main_entry(&zim).is_some());
+            std::fs::remove_dir_all(dir).ok();
+        }
+
+        #[test]
+        fn title_prefix_search_capitalizes_and_resolves_redirects() {
+            let (dir, zim) = archive("search");
+            let results = search_zim_title_prefix(&zim, "sve", 10);
+            let titles: Vec<&str> = results.iter().map(|item| item.title.as_str()).collect();
+            assert_eq!(titles, vec!["Svenska Akademien", "Sverige"]);
+
+            let via_redirect = search_zim_title_prefix(&zim, "Konungariket", 10);
+            assert_eq!(via_redirect.len(), 1);
+            assert_eq!(via_redirect[0].path, "Sverige");
+            std::fs::remove_dir_all(dir).ok();
+        }
+    }
 
     #[test]
     fn attachment_disposition_escapes_unsafe_and_non_ascii_names() {
