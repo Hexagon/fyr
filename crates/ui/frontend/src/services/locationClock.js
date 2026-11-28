@@ -35,6 +35,17 @@ const formatMinutesAsClock = (minutes) => {
   return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
 }
 
+const normalizeMinutes = (minutes) => ((minutes % 1440) + 1440) % 1440
+
+// Minutes of daylight left today (local minutes since midnight in, all three).
+// 0 once the sun is down or before it rises; null when there is no sunrise or
+// sunset today (polar day/night) or no location.
+export const daylightLeft = (nowMinutes, sunriseMinutes, sunsetMinutes) => {
+  if (sunriseMinutes === null || sunsetMinutes === null) return null
+  if (nowMinutes < sunriseMinutes || nowMinutes >= sunsetMinutes) return 0
+  return Math.round(sunsetMinutes - nowMinutes)
+}
+
 const dayOfYearInOffset = (date, offsetMinutes) => {
   const shifted = new Date(date.getTime() + offsetMinutes * 60_000)
   const startOfYear = Date.UTC(shifted.getUTCFullYear(), 0, 1)
@@ -92,6 +103,7 @@ export const getLocationClock = (now, location, locale = undefined) => {
       dateText: now.toLocaleDateString(locales, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }),
       sunriseText: null,
       sunsetText: null,
+      daylightLeftMinutes: null,
       offsetMinutes: 0
     }
   }
@@ -99,8 +111,12 @@ export const getLocationClock = (now, location, locale = undefined) => {
   const offsetMinutes = estimateTimeZoneOffsetMinutes(location.longitude)
   const timeText = formatInOffset(now, offsetMinutes, { hour: '2-digit', minute: '2-digit' }, locale)
   const dateText = formatInOffset(now, offsetMinutes, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }, locale)
-  const sunriseMinutes = calculateSunEventMinutes(now, location.latitude, location.longitude, offsetMinutes, true)
-  const sunsetMinutes = calculateSunEventMinutes(now, location.latitude, location.longitude, offsetMinutes, false)
+  // calculateSunEventMinutes returns UTC minutes; shift them into the same
+  // estimated local offset the clock uses so sunrise/sunset match timeText.
+  const toLocalMinutes = (utcMinutes) => (utcMinutes === null ? null : normalizeMinutes(utcMinutes + offsetMinutes))
+  const sunriseMinutes = toLocalMinutes(calculateSunEventMinutes(now, location.latitude, location.longitude, offsetMinutes, true))
+  const sunsetMinutes = toLocalMinutes(calculateSunEventMinutes(now, location.latitude, location.longitude, offsetMinutes, false))
+  const nowMinutes = normalizeMinutes(now.getUTCHours() * 60 + now.getUTCMinutes() + offsetMinutes)
 
   return {
     mode: 'location',
@@ -108,6 +124,7 @@ export const getLocationClock = (now, location, locale = undefined) => {
     dateText,
     sunriseText: formatMinutesAsClock(sunriseMinutes),
     sunsetText: formatMinutesAsClock(sunsetMinutes),
+    daylightLeftMinutes: daylightLeft(nowMinutes, sunriseMinutes, sunsetMinutes),
     offsetMinutes
   }
 }

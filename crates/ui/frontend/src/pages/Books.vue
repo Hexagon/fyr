@@ -1368,16 +1368,11 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .books-page {
-  --panel: #1f2428;
-  --panel-soft: #252d33;
-  --panel-ink: #12161a;
-  --line: #39434c;
-  --text: #e7edf3;
-  --muted: #a8b2bc;
-  --brand: #0f766e;
-  --brand-soft: #114d48;
-  --error: #a2332f;
-  --warning: #845c18;
+  --panel: var(--surface);
+  --panel-soft: var(--surface-2);
+  --panel-ink: var(--bg);
+  --line: var(--border);
+  --muted: var(--text-muted);
 
   flex: 1;
   min-height: 0;
@@ -1422,7 +1417,7 @@ onBeforeUnmount(() => {
 
 .books-library,
 .reader-stage {
-  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-ink) 100%);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
@@ -1473,9 +1468,9 @@ onBeforeUnmount(() => {
 .library-toggle {
   width: 2.2rem;
   height: 2.2rem;
-  border: 1px solid #4f5d68;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: linear-gradient(180deg, #11161a 0%, #0d1216 100%);
+  background: linear-gradient(180deg, var(--bg) 0%, var(--surface-sunken) 100%);
   color: var(--text);
   cursor: pointer;
   font-size: 1rem;
@@ -1493,13 +1488,13 @@ onBeforeUnmount(() => {
 }
 
 .library-toggle:hover {
-  border-color: #40c0b5;
-  background: #13353b;
+  border-color: var(--accent);
+  background: var(--accent-soft);
   transform: translateY(-1px);
 }
 
 .library-toggle:focus-visible {
-  outline: 2px solid #40c0b5;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1510,7 +1505,7 @@ onBeforeUnmount(() => {
 .search-input,
 .zim-search-input {
   width: 100%;
-  background: #11161a;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 8px;
   color: var(--text);
@@ -1520,7 +1515,7 @@ onBeforeUnmount(() => {
 .search-input:focus,
 .zim-search-input:focus {
   outline: none;
-  border-color: #1f9288;
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(31, 146, 136, 0.2);
 }
 
@@ -1588,13 +1583,13 @@ onBeforeUnmount(() => {
 }
 
 .book-item:hover {
-  border-color: #1f9288;
+  border-color: var(--accent);
   transform: translateY(-1px);
 }
 
 .book-item.active {
-  border-color: #40c0b5;
-  background: #1a3f44;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .book-title-row {
@@ -1613,9 +1608,9 @@ onBeforeUnmount(() => {
 }
 
 .book-format {
-  background: rgba(64, 192, 181, 0.2);
-  border: 1px solid rgba(64, 192, 181, 0.5);
-  color: #b9fff6;
+  background: rgba(245, 165, 36, 0.2);
+  border: 1px solid rgba(245, 165, 36, 0.5);
+  color: var(--accent);
   border-radius: 999px;
   padding: 0.05rem 0.4rem;
   font-size: 0.68rem;
@@ -1660,9 +1655,9 @@ onBeforeUnmount(() => {
 .reader-back {
   width: 2rem;
   height: 2rem;
-  border: 1px solid #4f5d68;
+  border: 1px solid var(--border-strong);
   border-radius: 8px;
-  background: #141a1f;
+  background: var(--bg);
   color: var(--text);
   font-size: 1rem;
   line-height: 1;
@@ -1671,12 +1666,12 @@ onBeforeUnmount(() => {
 }
 
 .reader-back:hover {
-  border-color: #40c0b5;
-  background: #173a40;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .reader-back:focus-visible {
-  outline: 2px solid #40c0b5;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1711,20 +1706,20 @@ onBeforeUnmount(() => {
 
 .reader-focus-toggle {
   border-radius: 999px;
-  border: 1px solid #2f8277;
-  background: #16534c;
-  color: #d8fff9;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
   font-size: 0.7rem;
   padding: 0.12rem 0.55rem;
   cursor: pointer;
 }
 
 .reader-focus-toggle:hover {
-  background: #1f6a62;
+  background: var(--accent-soft);
 }
 
 .reader-focus-toggle:focus-visible {
-  outline: 2px solid #40c0b5;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -1734,20 +1729,20 @@ onBeforeUnmount(() => {
   font-size: 0.7rem;
   padding: 0.12rem 0.45rem;
   color: var(--text);
-  background: #172026;
+  background: var(--bg);
 }
 
 .badge-format {
-  border-color: rgba(64, 192, 181, 0.5);
-  color: #b9fff6;
-  background: rgba(64, 192, 181, 0.2);
+  border-color: rgba(245, 165, 36, 0.5);
+  color: var(--accent);
+  background: rgba(245, 165, 36, 0.2);
 }
 
-.badge-idle { background: #222c35; }
-.badge-loading { background: #21344a; border-color: #3b5c7e; }
-.badge-ready { background: #1f4b45; border-color: #2f8277; }
-.badge-error { background: #5d2727; border-color: #8f3434; }
-.badge-warning { background: #4e3a1f; border-color: #7d5d2f; }
+.badge-idle { background: var(--surface); }
+.badge-loading { background: var(--surface-2); border-color: var(--border-strong); }
+.badge-ready { background: var(--accent-soft); border-color: var(--accent); }
+.badge-error { background: var(--danger-soft); border-color: var(--danger); }
+.badge-warning { background: var(--accent-soft); border-color: var(--accent-line); }
 
 .reader-toolbar-search {
   display: grid;
@@ -1764,20 +1759,20 @@ onBeforeUnmount(() => {
 
 .status-loading {
   background: rgba(59, 92, 126, 0.3);
-  border: 1px solid #3b5c7e;
-  color: #d7e9ff;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
 }
 
 .status-error {
   background: rgba(162, 51, 47, 0.25);
-  border: 1px solid #a2332f;
-  color: #ffe0df;
+  border: 1px solid var(--danger);
+  color: var(--danger);
 }
 
 .status-warning {
   background: rgba(132, 92, 24, 0.25);
-  border: 1px solid #845c18;
-  color: #ffe8be;
+  border: 1px solid var(--accent-line);
+  color: var(--accent-text);
 }
 
 .reader-canvas {
@@ -1852,7 +1847,7 @@ onBeforeUnmount(() => {
 }
 
 .markdown-content :deep(.md-block-target) {
-  background-color: rgba(64, 192, 181, 0.22);
+  background-color: rgba(245, 165, 36, 0.22);
 }
 
 .pdf-reader {
@@ -1893,9 +1888,9 @@ onBeforeUnmount(() => {
 }
 
 .zim-search-button {
-  border: 1px solid #2f8277;
-  background: #16534c;
-  color: #d8fff9;
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
   border-radius: 8px;
   padding: 0.45rem 0.75rem;
   cursor: pointer;
@@ -1914,9 +1909,9 @@ onBeforeUnmount(() => {
 }
 
 .zim-search-result {
-  border: 1px solid #3f4f74;
-  background: #1d2740;
-  color: #e8efff;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text);
   border-radius: 999px;
   padding: 0.35rem 0.6rem;
   font-size: 0.78rem;
@@ -1929,9 +1924,9 @@ onBeforeUnmount(() => {
 
 .zim-search-result.current,
 .zim-search-result:disabled {
-  background: #32363f;
-  border-color: #505867;
-  color: #b6bfcc;
+  background: var(--surface-3);
+  border-color: var(--border-strong);
+  color: var(--text-muted);
   cursor: default;
 }
 
@@ -1941,7 +1936,7 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   overflow: hidden;
-  background: #0f1418;
+  background: var(--bg);
 }
 
 .zim-native-frame {
@@ -1969,8 +1964,8 @@ onBeforeUnmount(() => {
 
 .toolbar-button,
 .toolbar-select {
-  border: 1px solid #4f5d68;
-  background: #141a1f;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
   color: var(--text);
   border-radius: 8px;
   padding: 0.22rem 0.55rem;
@@ -1979,8 +1974,8 @@ onBeforeUnmount(() => {
 }
 
 .toolbar-button:hover:not(:disabled) {
-  border-color: #40c0b5;
-  background: #173a40;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .toolbar-button:disabled {
@@ -1994,7 +1989,7 @@ onBeforeUnmount(() => {
 .bookmark-remove:focus-visible,
 .zim-search-result:focus-visible,
 .book-item:focus-visible {
-  outline: 2px solid #40c0b5;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -2009,7 +2004,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 0.5rem 0.6rem;
-  background: #151b20;
+  background: var(--bg);
   flex-shrink: 0;
 }
 
@@ -2058,8 +2053,8 @@ onBeforeUnmount(() => {
 
 .bookmark-remove {
   border: 1px solid var(--line);
-  background: #2a1d1d;
-  color: #ffd6d4;
+  background: var(--surface);
+  color: var(--danger);
   border-radius: 8px;
   padding: 0 0.6rem;
   cursor: pointer;
@@ -2086,7 +2081,7 @@ onBeforeUnmount(() => {
 }
 
 .result-snippet {
-  color: #b9c4dc;
+  color: var(--text-muted);
   font-size: 0.72rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2122,7 +2117,7 @@ onBeforeUnmount(() => {
 
 .library-empty a,
 .reader-subtle a {
-  color: #7ee4da;
+  color: var(--accent);
 }
 
 @media (max-width: 1080px) {

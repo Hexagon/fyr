@@ -355,12 +355,10 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .search-page {
-  --panel: #1f2428;
-  --panel-ink: #12161a;
-  --line: #39434c;
-  --text: #e7edf3;
-  --muted: #a8b2bc;
-  --accent: #8fa8ff;
+  --panel: var(--surface);
+  --panel-ink: var(--bg);
+  --line: var(--border);
+  --muted: var(--text-muted);
 
   max-width: 960px;
   margin: 0 auto;
@@ -403,8 +401,8 @@ onBeforeUnmount(() => {
 .retry-btn {
   padding: 0 1.1rem;
   border-radius: 10px;
-  border: 1px solid #4f5d68;
-  background: #2b3540;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
   color: var(--text);
   font-weight: 600;
   cursor: pointer;
@@ -436,7 +434,7 @@ onBeforeUnmount(() => {
 }
 
 .filter-chip.active {
-  background: #2b3540;
+  background: var(--surface-2);
   border-color: var(--accent);
   color: var(--text);
 }
@@ -449,7 +447,7 @@ onBeforeUnmount(() => {
 }
 
 .search-message {
-  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-ink) 100%);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 1.25rem 1.5rem;
@@ -468,11 +466,11 @@ onBeforeUnmount(() => {
 }
 
 .search-error {
-  border-color: #7f1d1d;
+  border-color: var(--danger);
 }
 
 .search-error p {
-  color: #fca5a5;
+  color: var(--danger);
 }
 
 .hint kbd {
@@ -496,7 +494,7 @@ onBeforeUnmount(() => {
 }
 
 .result-group {
-  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-ink) 100%);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
@@ -529,8 +527,7 @@ onBeforeUnmount(() => {
 .result-item {
   display: grid;
   grid-template-columns: 1fr auto;
-  grid-template-areas:
-    'title source'
+  grid-template-areas: 'title source'
     'subtitle subtitle'
     'snippet snippet';
   gap: 0.15rem 1rem;
@@ -547,7 +544,7 @@ li + li .result-item {
 
 .result-item.selected,
 .result-item:hover {
-  background: rgba(143, 168, 255, 0.1);
+  background: rgba(245, 165, 36, 0.1);
   border-left-color: var(--accent);
 }
 
@@ -593,14 +590,13 @@ mark {
 .search-partial {
   margin: 0;
   font-size: 0.85rem;
-  color: #fcd34d;
+  color: var(--accent-text);
 }
 
 @media (max-width: 768px) {
   .result-item {
     grid-template-columns: 1fr;
-    grid-template-areas:
-      'title'
+    grid-template-areas: 'title'
       'subtitle'
       'snippet'
       'source';

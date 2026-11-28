@@ -864,25 +864,24 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .messages-page {
-  --panel: #2a2a2a;
-  --panel-2: #1f1f1f;
-  --line: #3a3a3a;
-  --accent: #667eea;
-  --muted: #9a9a9a;
-  color: #e0e0e0;
+  --panel: var(--surface);
+  --panel-2: var(--bg);
+  --line: var(--border);
+  --muted: var(--text-muted);
+  color: var(--text);
 }
 
 .notice {
   padding: 1rem;
   background: var(--panel);
   border-radius: 8px;
-  color: #b0b0b0;
+  color: var(--text-muted);
 }
 
 .notice-error {
-  background: #3d2a2a;
-  color: #ff8b8b;
-  border-left: 4px solid #ff6b6b;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-left: 4px solid var(--danger);
 }
 
 .messages-layout {
@@ -925,7 +924,7 @@ onBeforeUnmount(() => {
 
 .channel-item.active {
   border-color: var(--accent);
-  background: #2f3150;
+  background: var(--surface-3);
 }
 
 .channel-name {
@@ -941,7 +940,7 @@ onBeforeUnmount(() => {
 }
 
 .badge {
-  background: #e05d5d;
+  background: var(--danger);
   color: #fff;
   border-radius: 999px;
   padding: 0 0.45rem;
@@ -968,7 +967,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
   padding: 0.7rem 0.85rem;
   font-size: 0.88rem;
-  color: #c9c9c9;
+  color: var(--text-muted);
 }
 
 .join-details .join-form {
@@ -980,7 +979,7 @@ label {
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.82rem;
-  color: #b0b0b0;
+  color: var(--text-muted);
 }
 
 label.check {
@@ -990,7 +989,7 @@ label.check {
 }
 
 label.warn span {
-  color: #f5c26b;
+  color: var(--accent-text);
 }
 
 input[type='text'],
@@ -1000,7 +999,7 @@ select,
 textarea {
   background: var(--panel-2);
   border: 1px solid var(--line);
-  color: #e0e0e0;
+  color: var(--text);
   border-radius: 6px;
   padding: 0.5rem 0.6rem;
   font: inherit;
@@ -1030,30 +1029,30 @@ textarea {
 
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .btn-ghost {
   background: rgba(255, 255, 255, 0.08);
-  color: #e0e0e0;
+  color: var(--text);
 }
 
 .btn-danger {
-  background: #7a2e2e;
+  background: var(--danger-soft);
   color: #fff;
 }
 
 .link-btn {
   background: none;
   border: none;
-  color: #8db2ff;
+  color: var(--accent-text);
   cursor: pointer;
   font-size: 0.78rem;
   padding: 0 0.25rem;
 }
 
 .link-btn.danger {
-  color: #ff8b8b;
+  color: var(--danger);
 }
 
 .hint {
@@ -1068,7 +1067,7 @@ textarea {
 
 .form-error {
   margin: 0;
-  color: #ff8b8b;
+  color: var(--danger);
   font-size: 0.82rem;
 }
 
@@ -1127,24 +1126,24 @@ textarea {
   font-size: 0.72rem;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
-  background: #3a3a3a;
-  color: #cfcfcf;
+  background: var(--surface-3);
+  color: var(--text);
 }
 
 .conn-live {
-  background: #2d5a2d;
-  color: #a6f0a6;
+  background: var(--success-soft);
+  color: var(--success);
 }
 
 .conn-reconnecting,
 .conn-connecting {
-  background: #5a4a2d;
-  color: #f5d28b;
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .conn-error {
-  background: #5a2d2d;
-  color: #ffb0b0;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .info-popover,
@@ -1233,7 +1232,7 @@ textarea {
 .message {
   max-width: min(80%, 40rem);
   align-self: flex-start;
-  background: #333;
+  background: var(--surface-2);
   border-radius: 10px 10px 10px 2px;
   padding: 0.45rem 0.7rem;
   margin-bottom: 0.35rem;
@@ -1247,7 +1246,7 @@ textarea {
 }
 
 .message.alert {
-  border-left: 3px solid #e05d5d;
+  border-left: 3px solid var(--danger);
 }
 
 .message.undecryptable {
@@ -1264,7 +1263,7 @@ textarea {
 }
 
 .nick {
-  color: #dcdcdc;
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -1283,7 +1282,7 @@ textarea {
 
 .text a,
 .pinned a {
-  color: #8db2ff;
+  color: var(--accent-text);
 }
 
 .muted {
@@ -1295,7 +1294,7 @@ textarea {
   display: inline-block;
   margin-top: 0.25rem;
   font-size: 0.8rem;
-  color: #8db2ff;
+  color: var(--accent-text);
 }
 
 .mod-actions {
@@ -1309,15 +1308,15 @@ textarea {
   letter-spacing: 0.04em;
   padding: 0.05rem 0.4rem;
   border-radius: 4px;
-  background: #444;
-  color: #eee;
+  background: var(--surface-3);
+  color: var(--text);
   font-weight: 700;
 }
 
-.chip-alert { background: #7a2e2e; color: #ffd0d0; }
-.chip-need { background: #6a4a1e; color: #ffe0b0; }
-.chip-offer { background: #245a33; color: #c8f5d4; }
-.chip-info { background: #24456a; color: #cfe3ff; }
+.chip-alert { background: var(--danger-soft); color: var(--danger); }
+.chip-need { background: var(--accent-soft); color: var(--accent-text); }
+.chip-offer { background: var(--success-soft); color: var(--success); }
+.chip-info { background: var(--accent-soft); color: var(--text); }
 
 .composer {
   border-top: 1px solid var(--line);

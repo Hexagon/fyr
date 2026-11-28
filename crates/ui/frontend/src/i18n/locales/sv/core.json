@@ -4,7 +4,6 @@
   },
   "app": {
     "skipToContent": "Hoppa till huvudinnehållet",
-    "toggleMenu": "Visa eller dölj navigeringsmenyn",
     "unread": "{count} oläst | {count} olästa",
     "admin": "Admin",
     "logout": "Logga ut",
@@ -12,7 +11,10 @@
     "readonly": "Skrivskyddat",
     "readonlyEnv": "{env} är satt",
     "tagline": "Innehållsplattform för offlinebruk",
-    "documentTitle": "Fyr – innehållsplattform för offlinebruk"
+    "documentTitle": "Fyr – innehållsplattform för offlinebruk",
+    "more": "Mer",
+    "bottomNav": "Huvudsektioner",
+    "mainNav": "Huvudmeny"
   },
   "nav": {
     "home": "Översikt",
@@ -144,38 +146,81 @@
     "continueReading": "Fortsätt läsa",
     "resumeBook": "Fortsätt läsa {title}",
     "bookmarkCount": "{count} bokmärke | {count} bokmärken",
-    "systemStatus": "Systemstatus",
-    "version": "Version: {version}",
-    "timeSource": "Tidskälla",
-    "clock": "Klocka",
-    "date": "Datum",
     "location": "Plats",
-    "coordinates": "Koordinater",
     "sun": "Sol",
     "maps": "Kartor",
-    "mapsHint": "Tillgängliga PMTiles-filer",
     "books": "Böcker",
-    "booksHint": "EPUB, PDF, MOBI, Markdown och ZIM",
     "poi": "Intressepunkter",
-    "poiHint": "GeoJSON, JSON och FlatGeoBuf",
     "models": "Modeller",
-    "modelsHint": "Tillgängliga GGUF-filer",
     "misc": "Övrigt",
-    "miscHint": "Allmänna filer och installationsprogram (TXT, CSV, ZIP, 7Z, EXE, MSI)",
     "storageUsage": "Lagringsanvändning",
     "dataDirectory": "Datakatalog:",
     "tlsCertificate": "HTTPS-certifikat ({mode}) SHA-256:",
-    "used": "Använt",
-    "free": "Ledigt",
-    "capacity": "Kapacitet",
-    "bytes": "{n} byte",
     "manageContent": "Hantera innehåll",
     "loading": "Läser in serverstatus …",
     "errorHint": "Prova att ladda om sidan eller kontrollera anslutningen till servern.",
-    "savedLocation": "Sparad plats",
     "systemTime": "Systemtid",
     "noSavedLocation": "Ingen sparad plats",
-    "storagePending": "Lagring beräknas"
+    "storagePending": "Lagring beräknas",
+    "today": "Idag",
+    "setLocation": "Ange din plats",
+    "daylight": "Dagsljus",
+    "daylightLeftHours": "{hours} h {minutes} min kvar",
+    "daylightLeftMinutes": "{minutes} min kvar",
+    "sunDown": "Solen är nere",
+    "quickAccess": "Snabbval",
+    "tiles": {
+      "maps": "{count} karta | {count} kartor",
+      "noMaps": "Inga kartor än",
+      "books": "{count} bok | {count} böcker",
+      "noBooks": "Biblioteket är tomt",
+      "search": "Böcker, artiklar, platser",
+      "messages": "Lokal anslagstavla och kanaler",
+      "models": "{count} modell | {count} modeller",
+      "noModels": "Behöver en modell",
+      "tools": "Omvandlare, koordinater, chiffer"
+    },
+    "readiness": {
+      "title": "Var redo innan du behöver det",
+      "intro": "Fyr fungerar utan internet bara för det som redan finns här. Ladda ner detta medan du fortfarande har uppkoppling.",
+      "progress": "{done} av {total} klara",
+      "optional": "Valfritt",
+      "done": "klart",
+      "todo": "inte klart än",
+      "map": {
+        "title": "Karta över ditt område",
+        "hint": "Ett OpenStreetMap-utdrag (PMTiles) över din region, så att du kan navigera och söka platser offline.",
+        "action": "Hämta kartor"
+      },
+      "reference": {
+        "title": "Uppslagsbibliotek offline",
+        "hint": "ZIM-arkiv som Wikipedia, WikiMed (medicin) och praktiska guider, plus böcker i EPUB eller PDF.",
+        "action": "Hämta böcker"
+      },
+      "location": {
+        "title": "Hemplats",
+        "hint": "Ger lokal soluppgång, solnedgång och återstående dagsljus, och centrerar kartan där du är.",
+        "action": "Ange plats"
+      },
+      "poi": {
+        "title": "Viktiga platser markerade",
+        "hint": "POI-filer (GeoJSON) med vattenkällor, skyddsrum, sjukhus eller mötesplatser.",
+        "action": "Lägg till platser"
+      },
+      "assistant": {
+        "title": "Assistent offline",
+        "hint": "En liten GGUF-modell låter dig ställa frågor om ditt bibliotek utan internet.",
+        "action": "Hämta en modell"
+      }
+    },
+    "emptyGuest": "Inget har lagts till i den här Fyr än. Be den som driver den att lägga till kartor och böcker.",
+    "storageLine": "{used} använt · {free} ledigt av {capacity}",
+    "storageLineShort": "{used} använt",
+    "diskUsed": "Använt diskutrymme",
+    "lowDisk": "Disken är nästan full. Nya nedladdningar kan misslyckas.",
+    "details": "Detaljer",
+    "server": "Server",
+    "serverRunning": "Kör · Fyr {version}"
   },
   "placeKind": {
     "continent": "Kontinent",

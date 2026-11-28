@@ -1,6 +1,7 @@
 <template>
   <form v-if="!onSearchPage" class="header-search" role="search" @submit.prevent="go">
     <label for="header-search-input" class="visually-hidden">{{ t('headerSearch.label') }}</label>
+    <Icon name="search" :size="16" class="header-search-icon" />
     <input
       id="header-search-input"
       ref="inputEl"
@@ -27,6 +28,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import Icon from './Icon.vue'
 import { MAX_QUERY_LENGTH, normalizeQuery } from '../modules/search/searchResults.js'
 
 const { t } = useI18n()
@@ -88,36 +90,49 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   white-space: nowrap;
 }
 
+.header-search-icon {
+  position: absolute;
+  left: 0.7rem;
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
 .header-search-input {
-  width: 12rem;
+  width: 13rem;
   max-width: 100%;
-  padding: 0.45rem 2rem 0.45rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.07);
-  color: #fff;
-  font-size: 0.9rem;
-  transition: width 0.2s, background 0.2s;
+  height: 2.2rem;
+  padding: 0 2.1rem 0 2.1rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.88rem;
+  transition: width 0.2s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .header-search-input::placeholder {
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--text-faint);
+}
+
+.header-search-input:hover {
+  border-color: var(--border-strong);
 }
 
 .header-search-input:focus {
-  width: 16rem;
-  outline: 2px solid rgba(143, 168, 255, 0.8);
-  outline-offset: 1px;
-  background: rgba(0, 0, 0, 0.25);
+  width: 17rem;
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: var(--ring);
 }
 
 .header-search-key {
   position: absolute;
-  right: 0.55rem;
-  font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 3px;
+  right: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-faint);
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
   padding: 0 0.3rem;
   pointer-events: none;
 }
@@ -134,6 +149,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onGlobalKeydown))
   .header-search-input,
   .header-search-input:focus {
     width: 100%;
+    font-size: 16px; /* no iOS zoom on focus */
+  }
+
+  .header-search-key {
+    display: none;
   }
 }
 </style>

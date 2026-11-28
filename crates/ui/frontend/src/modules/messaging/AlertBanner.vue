@@ -79,18 +79,18 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
-  background: #3d2a2a;
-  border-left: 4px solid #e05d5d;
+  background: var(--danger-soft);
+  border-left: 4px solid var(--danger);
   border-radius: 8px;
   padding: 0.75rem 1rem;
-  color: #ffd9d9;
+  color: var(--danger);
 }
 
 .alert-chip {
   font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
-  background: #7a2e2e;
+  background: var(--danger-soft);
   padding: 0.1rem 0.45rem;
   border-radius: 4px;
   flex: 0 0 auto;
@@ -109,20 +109,20 @@ onBeforeUnmount(() => {
 .alert-meta {
   margin: 0.25rem 0 0;
   font-size: 0.78rem;
-  color: #d0a0a0;
+  color: var(--danger);
   display: flex;
   gap: 0.6rem;
   flex-wrap: wrap;
 }
 
 .alert-meta a {
-  color: #ffc0c0;
+  color: var(--danger);
 }
 
 .alert-dismiss {
   background: none;
   border: none;
-  color: #ffc0c0;
+  color: var(--danger);
   cursor: pointer;
   font-size: 1rem;
 }

@@ -12,6 +12,9 @@ const require = createRequire(import.meta.url)
 const pdfjsRoot = dirname(require.resolve('pdfjs-dist/package.json'))
 const pdfjsVersion = JSON.parse(readFileSync(join(pdfjsRoot, 'package.json'), 'utf8')).version
 const pdfjsAssetDir = `pdfjs/${pdfjsVersion}/`
+// App version shown in the footer; the release workflow keeps package.json in
+// step with the workspace Cargo.toml and the git tag.
+const appVersion = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version
 const PDFJS_DATA_DIRS = ['cmaps', 'standard_fonts', 'wasm', 'iccs']
 // quickjs is only used for scripted (JavaScript) PDFs, which Fyr does not run.
 const skipPdfjsFile = (path) => /quickjs/.test(path)
@@ -63,6 +66,7 @@ export default defineConfig({
   plugins: [vue(), pdfjsAssets()],
   define: {
     __FYR_PDFJS_ASSET_DIR__: JSON.stringify(pdfjsAssetDir),
+    __FYR_VERSION__: JSON.stringify(appVersion),
     // vue-i18n feature flags: composition API only (drops the legacy API
     // from the bundle), no devtools hooks in production.
     __VUE_I18N_FULL_INSTALL__: true,

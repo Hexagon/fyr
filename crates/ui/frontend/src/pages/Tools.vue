@@ -1418,12 +1418,11 @@ function calcDayOfYear() {
 
 <style scoped>
 .tools-page {
-  --panel: #1f2428;
-  --panel-soft: #252d33;
-  --panel-ink: #12161a;
-  --line: #39434c;
-  --text: #e7edf3;
-  --muted: #a8b2bc;
+  --panel: var(--surface);
+  --panel-soft: var(--surface-2);
+  --panel-ink: var(--bg);
+  --line: var(--border);
+  --muted: var(--text-muted);
 
   height: 100%;
 }
@@ -1437,7 +1436,7 @@ function calcDayOfYear() {
 
 .tools-sidebar,
 .tools-panel {
-  background: linear-gradient(180deg, var(--panel) 0%, var(--panel-ink) 100%);
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.18);
@@ -1472,9 +1471,9 @@ function calcDayOfYear() {
 }
 
 .icon-btn {
-  background: #141a1f;
+  background: var(--bg);
   color: var(--text);
-  border: 1px solid #4f5d68;
+  border: 1px solid var(--border-strong);
   border-radius: 6px;
   width: 32px;
   height: 32px;
@@ -1513,7 +1512,7 @@ function calcDayOfYear() {
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
-  color: #d0d8e0;
+  color: var(--text);
   cursor: pointer;
   font-size: 0.88rem;
   text-decoration: none;
@@ -1521,14 +1520,14 @@ function calcDayOfYear() {
 }
 
 .sidebar-item:hover {
-  background: #11161a;
+  background: var(--bg);
   color: var(--text);
 }
 
 .sidebar-item.active {
-  background: #1a3f44;
-  border-color: #40c0b5;
-  color: #b9fff6;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -1572,9 +1571,9 @@ function calcDayOfYear() {
 }
 
 .tools-tab.active {
-  border-color: rgba(64, 192, 181, 0.5);
-  background: rgba(64, 192, 181, 0.2);
-  color: #b9fff6;
+  border-color: rgba(245, 165, 36, 0.5);
+  background: rgba(245, 165, 36, 0.2);
+  color: var(--accent);
 }
 
 .panel-header {
@@ -1605,19 +1604,19 @@ function calcDayOfYear() {
 
 .converter-card,
 .cipher-card {
-  background: #141a1f;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
-  border-left: 4px solid #667eea;
+  border-left: 4px solid var(--accent);
 }
 
 .cipher-card {
-  border-left-color: #7b5cff;
+  border-left-color: var(--accent);
 }
 
 .text-card {
-  border-left-color: #3da87a;
+  border-left-color: var(--success);
 }
 
 .card-header {
@@ -1673,7 +1672,7 @@ function calcDayOfYear() {
 
 .tool-input {
   width: 160px;
-  background: #11161a;
+  background: var(--bg);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1682,12 +1681,12 @@ function calcDayOfYear() {
 }
 
 .tool-input:focus {
-  outline: 2px solid rgba(102, 126, 234, 0.5);
+  outline: 2px solid rgba(245, 165, 36, 0.5);
   outline-offset: 1px;
 }
 
 .tool-select {
-  background: #11161a;
+  background: var(--bg);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1697,12 +1696,12 @@ function calcDayOfYear() {
 }
 
 .tool-select:focus {
-  outline: 2px solid rgba(102, 126, 234, 0.5);
+  outline: 2px solid rgba(245, 165, 36, 0.5);
   outline-offset: 1px;
 }
 
 .arrow {
-  color: #667eea;
+  color: var(--accent-text);
   font-weight: bold;
   font-size: 1.2rem;
 }
@@ -1710,7 +1709,7 @@ function calcDayOfYear() {
 .tool-textarea {
   width: 100%;
   min-width: 240px;
-  background: #11161a;
+  background: var(--bg);
   color: var(--text);
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -1721,7 +1720,7 @@ function calcDayOfYear() {
 }
 
 .tool-textarea:focus {
-  outline: 2px solid rgba(102, 126, 234, 0.5);
+  outline: 2px solid rgba(245, 165, 36, 0.5);
   outline-offset: 1px;
 }
 
@@ -1741,12 +1740,12 @@ function calcDayOfYear() {
 }
 
 .btn-primary {
-  background: #6291ff;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .btn-primary:hover {
-  background: #779fff;
+  background: var(--accent);
 }
 
 .btn-primary:disabled {
@@ -1755,18 +1754,18 @@ function calcDayOfYear() {
 }
 
 .btn-secondary {
-  background: #252d33;
+  background: var(--surface);
   color: var(--text);
   border: 1px solid var(--line);
 }
 
 .btn-secondary:hover {
-  background: #2e3840;
+  background: var(--surface-2);
 }
 
 .tool-result {
   width: 100%;
-  background: #11161a;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 0.6rem 0.75rem;
@@ -1784,14 +1783,14 @@ function calcDayOfYear() {
 }
 
 .result-value {
-  color: #667eea;
+  color: var(--accent-text);
   font-weight: 700;
   font-size: 1.05rem;
   word-break: break-all;
 }
 
 .result-code {
-  color: #90ee90;
+  color: var(--success);
   font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
   font-size: 0.84rem;
   word-break: break-all;
@@ -1801,7 +1800,7 @@ function calcDayOfYear() {
 
 .cipher-info {
   padding: 0.5rem 0.75rem;
-  background: #11161a;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;
   color: var(--muted);
@@ -1809,14 +1808,14 @@ function calcDayOfYear() {
 }
 
 .cipher-warning {
-  border-color: #8a6a00;
-  background: #2a2200;
-  color: #d4a843;
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .cipher-error {
   width: 100%;
-  color: #ff8a8a;
+  color: var(--danger);
   font-size: 0.85rem;
   margin: 0;
 }
@@ -1829,7 +1828,7 @@ function calcDayOfYear() {
 }
 
 .stat-cell {
-  background: #11161a;
+  background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0.75rem 1rem;
@@ -1840,7 +1839,7 @@ function calcDayOfYear() {
 }
 
 .stat-num {
-  color: #667eea;
+  color: var(--accent-text);
   font-size: 1.4rem;
   font-weight: 700;
 }
@@ -1888,6 +1887,22 @@ function calcDayOfYear() {
 }
 
 @media (max-width: 768px) {
+  /* The tabs above the cards cover navigation on phones; the jump list
+     would otherwise fill the first screen. */
+  .tools-sidebar {
+    display: none;
+  }
+
+  .tools-tabs {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .tools-tab {
+    flex: none;
+  }
+
   .tools-tab {
     font-size: 0.75rem;
     padding: 0.32rem 0.6rem;

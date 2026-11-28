@@ -1,68 +1,95 @@
 <template>
   <div class="app-container">
     <a href="#page-content" class="skip-link">{{ t('app.skipToContent') }}</a>
-    <nav class="navbar">
-      <div class="navbar-left">
-        <div class="navbar-brand">
-          <img src="/assets/fyr-icon.svg" alt="Fyr" class="brand-icon" />
-          <h1>Fyr</h1>
+    <header class="topbar">
+      <router-link to="/" class="brand" :aria-label="t('nav.home')">
+        <img src="/assets/fyr-icon.svg" alt="" class="brand-icon" />
+        <span class="brand-name">Fyr</span>
+      </router-link>
+
+      <nav class="topnav" :aria-label="t('app.mainNav')">
+        <div v-if="mobileMenuOpen" class="menu-backdrop" aria-hidden="true" @click="mobileMenuOpen = false"></div>
+        <div id="primary-navigation" class="nav-sheet" :class="{ open: mobileMenuOpen }">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <ul class="nav-list">
+            <li v-for="item in navItems" :key="item.to" :class="{ 'menu-only-mobile': item.mobileOnly, 'admin-item': item.admin }">
+              <router-link
+                :to="item.to"
+                class="nav-link"
+                :class="{ active: $route.name === item.name, 'icon-only': item.admin }"
+                :title="item.admin ? item.label : undefined"
+                :aria-current="$route.name === item.name ? 'page' : undefined"
+              >
+                <Icon :name="item.icon" :size="17" />
+                <span>{{ item.label }}</span>
+                <span v-if="item.badge" class="nav-badge" :aria-label="t('app.unread', { count: item.badge }, item.badge)">{{ item.badge > 99 ? '99+' : item.badge }}</span>
+              </router-link>
+            </li>
+          </ul>
+          <div class="sheet-footer">
+            <span class="sheet-version">Fyr {{ appVersion }}</span>
+          </div>
         </div>
-        <div class="navbar-context">
-          <p class="context-kicker">{{ headerSummary }}</p>
-          <h2>{{ pageTitle }}</h2>
-        </div>
-      </div>
-      <button
-        class="mobile-menu-toggle"
-        :aria-expanded="String(mobileMenuOpen)"
-        aria-controls="primary-navigation"
-        :aria-label="t('app.toggleMenu')"
-        @click="mobileMenuOpen = !mobileMenuOpen"
-      >
-        ☰
-      </button>
-      <div class="navbar-center">
-        <ul id="primary-navigation" class="navbar-menu" :class="{ 'mobile-open': mobileMenuOpen }">
-          <li><router-link to="/" :class="{ active: $route.name === 'Home' }" :aria-current="$route.name === 'Home' ? 'page' : undefined">{{ t('nav.home') }}</router-link></li>
-          <li><router-link to="/maps" :class="{ active: $route.name === 'Maps' }" :aria-current="$route.name === 'Maps' ? 'page' : undefined">{{ t('nav.maps') }}</router-link></li>
-          <li><router-link to="/books" :class="{ active: $route.name === 'Books' }" :aria-current="$route.name === 'Books' ? 'page' : undefined">{{ t('nav.books') }}</router-link></li>
-          <li v-if="showAdminNav"><router-link to="/content" :class="{ active: $route.name === 'ContentManager' }" :aria-current="$route.name === 'ContentManager' ? 'page' : undefined">{{ t('nav.content') }}</router-link></li>
-          <li><router-link to="/messages" :class="{ active: $route.name === 'Messages' }" :aria-current="$route.name === 'Messages' ? 'page' : undefined">{{ t('nav.messages') }}<span v-if="boardFeed.unread" class="nav-badge" :aria-label="t('app.unread', { count: boardFeed.unread }, boardFeed.unread)">{{ boardFeed.unread > 99 ? '99+' : boardFeed.unread }}</span></router-link></li>
-          <li><router-link to="/assistant" :class="{ active: $route.name === 'Assistant' }" :aria-current="$route.name === 'Assistant' ? 'page' : undefined">{{ t('nav.assistant') }}</router-link></li>
-          <li><router-link to="/tools" :class="{ active: $route.name === 'Tools' }" :aria-current="$route.name === 'Tools' ? 'page' : undefined">{{ t('nav.tools') }}</router-link></li>
-          <li v-if="showAdminNav"><router-link to="/settings" :class="{ active: $route.name === 'Settings' }" :aria-current="$route.name === 'Settings' ? 'page' : undefined">{{ t('nav.settings') }}</router-link></li>
-        </ul>
-      </div>
-      <div class="navbar-right">
+      </nav>
+
+      <div class="topbar-tools">
         <HeaderSearch />
         <LanguageSwitcher compact class="header-language" />
-        <div class="clock-panel">
-          <span class="clock-time">{{ currentTime }}</span>
-          <span class="clock-day">{{ currentWeekday }}</span>
-          <span class="clock-date">{{ currentDate }}</span>
-        </div>
-        <div v-if="authState.requiresAuth && !authState.readonly" class="auth-badge">
+        <time class="clock" :title="clock.dateText">{{ currentTime }}</time>
+        <div v-if="authState.requiresAuth && !authState.readonly" class="auth-chip">
           <template v-if="authState.authenticated">
-            <span class="auth-label auth-on">{{ t('app.admin') }}</span>
-            <button class="auth-btn" @click="handleLogout" :title="t('app.logout')">{{ t('app.logout') }}</button>
+            <span class="auth-dot on" aria-hidden="true"></span>
+            <span class="auth-label">{{ t('app.admin') }}</span>
+            <button class="auth-btn" type="button" @click="handleLogout" :title="t('app.logout')" :aria-label="t('app.logout')">
+              <Icon name="logout" :size="16" />
+            </button>
           </template>
           <template v-else>
-            <span class="auth-label auth-off">{{ t('app.readonly') }}</span>
-            <router-link class="auth-btn" to="/login">{{ t('app.login') }}</router-link>
+            <router-link class="auth-btn auth-login" to="/login" :title="t('app.login')">
+              <Icon name="login" :size="16" />
+              <span class="auth-label">{{ t('app.login') }}</span>
+            </router-link>
           </template>
         </div>
-        <div v-else-if="authState.readonly" class="auth-badge">
-          <span class="auth-label auth-off" :title="t('app.readonlyEnv', { env: 'FYR_READONLY' })">{{ t('app.readonly') }}</span>
+        <div v-else-if="authState.readonly" class="auth-chip" :title="t('app.readonlyEnv', { env: 'FYR_READONLY' })">
+          <Icon name="lock" :size="15" />
+          <span class="auth-label">{{ t('app.readonly') }}</span>
         </div>
       </div>
-    </nav>
+    </header>
 
     <main id="page-content" class="page-content" tabindex="-1">
       <router-view />
     </main>
 
+    <nav class="bottom-nav" :aria-label="t('app.bottomNav')">
+      <router-link
+        v-for="item in bottomItems"
+        :key="item.to"
+        :to="item.to"
+        class="bottom-item"
+        :class="{ active: $route.name === item.name && !mobileMenuOpen }"
+        :aria-current="$route.name === item.name ? 'page' : undefined"
+      >
+        <span class="bottom-icon"><Icon :name="item.icon" :size="21" /></span>
+        <span class="bottom-label">{{ item.label }}</span>
+        <span v-if="item.badge" class="bottom-badge" :aria-label="t('app.unread', { count: item.badge }, item.badge)">{{ item.badge > 99 ? '99+' : item.badge }}</span>
+      </router-link>
+      <button
+        type="button"
+        class="bottom-item"
+        :class="{ active: mobileMenuOpen || moreActive }"
+        :aria-expanded="String(mobileMenuOpen)"
+        aria-controls="primary-navigation"
+        @click="mobileMenuOpen = !mobileMenuOpen"
+      >
+        <span class="bottom-icon"><Icon name="grid" :size="21" /></span>
+        <span class="bottom-label">{{ t('app.more') }}</span>
+      </button>
+    </nav>
+
     <footer class="app-footer">
-      <p>Fyr v0.9.0</p>
+      <p>Fyr {{ appVersion }}</p>
     </footer>
   </div>
 </template>
@@ -77,6 +104,7 @@ import { getLocationClock } from './services/locationClock'
 import { loadAuthStatus, logout, useAuthState, isAdminLocked } from './services/auth'
 import HeaderSearch from './components/HeaderSearch.vue'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import Icon from './components/Icon.vue'
 import { startBoardFeed, useBoardFeed } from './modules/messaging/boardFeed.js'
 
 const route = useRoute()
@@ -88,37 +116,51 @@ const now = ref(new Date())
 let timer = null
 const mobileMenuOpen = ref(false)
 
-const pageTitle = computed(() => (route.meta?.titleKey ? t(route.meta.titleKey) : 'Fyr'))
-const pageSubtitle = computed(() => (route.meta?.subtitleKey ? t(route.meta.subtitleKey) : t('app.tagline')))
-const pageHeaderLabel = computed(() => (route.meta?.headerLabelKey ? t(route.meta.headerLabelKey) : pageSubtitle.value))
 const clock = computed(() => getLocationClock(now.value, locationState.location, locale.value))
 const currentTime = computed(() => clock.value.timeText)
-const currentWeekday = computed(() => formatClockDatePart('weekday', clock.value.dateText))
-const currentDate = computed(() => formatClockDatePart('date', clock.value.dateText))
-const headerSummary = computed(() => `${pageHeaderLabel.value}`)
 
 // Show the Content Manager nav link only when not locked out.
 // isAdminLocked() returns true until auth status is confirmed, so the link
 // is hidden during the brief initial load rather than flickering in.
 const showAdminNav = computed(() => !isAdminLocked())
 
+/* global __FYR_VERSION__ */
+const appVersion = typeof __FYR_VERSION__ === 'string' ? __FYR_VERSION__ : ''
+
+// Full menu: the desktop top bar and the phone "More" sheet.
+const navItems = computed(() => [
+  { to: '/', name: 'Home', icon: 'home', label: t('nav.home') },
+  { to: '/maps', name: 'Maps', icon: 'map', label: t('nav.maps') },
+  { to: '/books', name: 'Books', icon: 'book', label: t('nav.books') },
+  boardFeed.enabled && { to: '/messages', name: 'Messages', icon: 'message', label: t('nav.messages'), badge: boardFeed.unread },
+  { to: '/assistant', name: 'Assistant', icon: 'bot', label: t('nav.assistant') },
+  { to: '/tools', name: 'Tools', icon: 'wrench', label: t('nav.tools') },
+  // Admin tools: icon-only in the desktop bar (label as tooltip), full tiles in the phone sheet.
+  showAdminNav.value && { to: '/content', name: 'ContentManager', icon: 'folder', label: t('nav.content'), admin: true },
+  showAdminNav.value && { to: '/settings', name: 'Settings', icon: 'sliders', label: t('nav.settings'), admin: true },
+  { to: '/search', name: 'Search', icon: 'search', label: t('common.search'), mobileOnly: true }
+].filter(Boolean))
+
+// Phone bottom bar: the four destinations used most in the field. Everything
+// else is in the "More" sheet.
+const bottomItems = computed(() => [
+  { to: '/', name: 'Home', icon: 'home', label: t('nav.home') },
+  { to: '/maps', name: 'Maps', icon: 'map', label: t('nav.maps') },
+  { to: '/books', name: 'Books', icon: 'book', label: t('nav.books') },
+  boardFeed.enabled
+    ? { to: '/messages', name: 'Messages', icon: 'message', label: t('nav.messages'), badge: boardFeed.unread }
+    : { to: '/search', name: 'Search', icon: 'search', label: t('common.search') }
+])
+const moreActive = computed(() => !bottomItems.value.some((item) => item.name === route.name))
+
+const onKeydown = (event) => {
+  if (event.key === 'Escape' && mobileMenuOpen.value) mobileMenuOpen.value = false
+}
+
 const handleLogout = async () => {
   await logout()
 }
 
-const formatClockDatePart = (kind, fullText) => {
-  const parts = String(fullText || '').split(',').map(part => part.trim()).filter(Boolean)
-
-  if (!parts.length) {
-    return ''
-  }
-
-  if (parts.length === 1) {
-    return kind === 'weekday' ? parts[0] : ''
-  }
-
-  return kind === 'weekday' ? parts[0] : parts.slice(1).join(', ')
-}
 
 onMounted(async () => {
   await Promise.all([
@@ -126,12 +168,14 @@ onMounted(async () => {
     loadAuthStatus().catch(() => {})
   ])
   startBoardFeed()
+  window.addEventListener('keydown', onKeydown)
   timer = window.setInterval(() => {
     now.value = new Date()
-  }, 1000)
+  }, 5000)
 })
 
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
   if (timer) {
     window.clearInterval(timer)
   }
@@ -143,23 +187,13 @@ watch(() => route.fullPath, () => {
 </script>
 
 <style scoped>
-:root {
-  --bg-primary: #1a1a1a;
-  --bg-secondary: #2a2a2a;
-  --text-primary: #e0e0e0;
-  --text-secondary: #b0b0b0;
-  --navbar-gradient-1: #2a2a3e;
-  --navbar-gradient-2: #1a1a2e;
-  --card-bg: #262626;
-  --border-color: #3a3a3a;
-}
-
 .app-container {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .skip-link {
@@ -167,283 +201,491 @@ watch(() => route.fullPath, () => {
   left: -9999px;
   top: 0;
   z-index: 1000;
-  background: #111827;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   padding: 0.5rem 0.75rem;
-  border-radius: 0 0 0.35rem 0.35rem;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  font-weight: 600;
 }
 
 .skip-link:focus {
   left: 0.75rem;
 }
 
-.navbar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1.25rem;
-  background: linear-gradient(135deg, var(--navbar-gradient-1) 0%, var(--navbar-gradient-2) 100%);
-  color: white;
-  padding: 1rem 2rem;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
-}
-
-.navbar-left {
+/* ---------- Top bar ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 800;
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  flex-wrap: wrap;
-  min-width: 0;
+  gap: 1rem;
+  height: 3.5rem;
+  padding: 0 1.25rem;
+  background: rgba(13, 16, 21, 0.78);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border-bottom: 1px solid var(--border);
 }
 
-.navbar-center {
-  flex: 1;
-  display: flex;
-  justify-content: center;
-  min-width: 0;
-}
-
-.navbar-right {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.mobile-menu-toggle {
-  display: none;
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
-  border-radius: 0.35rem;
-  padding: 0.35rem 0.55rem;
-  font-size: 1.1rem;
-  cursor: pointer;
-}
-
-.auth-badge {
+.brand {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.3rem 0.6rem;
-  border-radius: 0.5rem;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 0.78rem;
-  white-space: nowrap;
-}
-
-.auth-label {
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  font-size: 0.72rem;
-}
-
-.auth-on {
-  color: #86efac;
-}
-
-.auth-off {
-  color: #fca5a5;
-}
-
-.auth-btn {
-  background: rgba(255, 255, 255, 0.15);
-  border: none;
-  border-radius: 0.3rem;
-  color: white;
-  cursor: pointer;
-  font-size: 0.78rem;
-  padding: 0.2rem 0.55rem;
+  color: var(--text);
   text-decoration: none;
-  transition: background 0.2s;
-}
-
-.auth-btn:hover {
-  background: rgba(255, 255, 255, 0.28);
-}
-
-.navbar-brand h1 {
-  font-size: 1.5rem;
-  margin: 0;
-}
-
-.navbar-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.navbar-context {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.context-kicker {
-  margin: 0;
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.64);
-}
-
-.navbar-context h2 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  line-height: 1.2;
+  flex: none;
 }
 
 .brand-icon {
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 7px;
 }
 
-.navbar-menu {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  list-style: none;
-  gap: 2rem;
-  margin: 0;
-  padding: 0;
+.brand-name {
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.topnav {
+  flex: 1;
   min-width: 0;
 }
 
-.clock-panel {
+.nav-list {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
   gap: 0.15rem;
-  min-width: 8rem;
-  padding: 0.4rem 0.7rem;
-  border-radius: 0.6rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  max-width: 100%;
+  list-style: none;
 }
 
-.clock-time {
-  font-size: 1rem;
-  font-weight: 700;
-}
-
-.clock-day,
-.clock-date {
-  font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.navbar-menu a {
-  color: white;
-  text-decoration: none;
+.nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.2rem;
+  padding: 0 0.7rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.9rem;
   font-weight: 500;
-  padding: 0.5rem 1rem;
-  border-radius: 4px;
-  transition: background 0.3s;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.nav-link:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.nav-link.active {
+  color: var(--text);
+  background: var(--surface-3);
+}
+
+.nav-link.active .icon {
+  color: var(--accent);
+}
+
+.admin-item:first-of-type,
+li:not(.admin-item) + .admin-item {
+  margin-left: auto;
+}
+
+.nav-link.icon-only {
+  width: 2.2rem;
+  padding: 0;
+  justify-content: center;
+}
+
+.nav-link.icon-only span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
 }
 
 .nav-badge {
-  display: inline-block;
-  margin-left: 0.35rem;
   min-width: 1.1rem;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  background: #e05d5d;
-  color: #fff;
-  font-size: 0.72rem;
+  padding: 0 0.3rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.68rem;
   font-weight: 700;
   line-height: 1.1rem;
   text-align: center;
 }
 
-.navbar-menu a:hover {
-  background: rgba(255,255,255,0.15);
+.topbar-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: none;
 }
 
-.navbar-menu a.active {
-  background: rgba(255,255,255,0.25);
-  border-bottom: 2px solid white;
-}
-
-.page-content {
-  flex: 1;
-  padding: 1.25rem 1.5rem 2rem;
-  max-width: 100%;
-  width: 100%;
-  background: var(--bg-primary);
-}
-
-.app-footer {
-  background: var(--bg-secondary);
-  border-top: 1px solid var(--border-color);
-  padding: 1rem;
-  text-align: center;
+.clock {
+  padding: 0 0.4rem;
+  color: var(--text-muted);
   font-size: 0.9rem;
-  color: var(--text-secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
-.app-footer a {
-  color: #667eea;
+.auth-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.1rem;
+  padding: 0 0.35rem 0 0.6rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.auth-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 3px var(--success-soft);
+}
+
+.auth-label {
+  font-weight: 600;
+}
+
+.auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 1.6rem;
+  min-width: 1.6rem;
+  padding: 0 0.35rem;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
   text-decoration: none;
 }
 
-.app-footer a:hover {
-  text-decoration: underline;
+.auth-btn:hover {
+  color: var(--text);
+  background: var(--surface-3);
 }
 
-@media (max-width: 768px) {
-  .navbar {
-    flex-direction: column;
-    gap: 1rem;
-    align-items: stretch;
+.auth-login {
+  padding-right: 0.5rem;
+}
+
+.menu-only-mobile,
+.bottom-nav,
+.menu-backdrop,
+.sheet-handle,
+.sheet-footer {
+  display: none;
+}
+
+/* ---------- Content ---------- */
+.page-content {
+  flex: 1;
+  width: 100%;
+  max-width: 100%;
+  padding: 1.25rem 1.5rem 2rem;
+  background: var(--bg);
+}
+
+.app-footer {
+  padding: 0.9rem 1rem;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text-faint);
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 1440px) {
+  .clock {
+    display: none;
+  }
+}
+
+@media (max-width: 1280px) {
+  .nav-link {
+    padding: 0 0.55rem;
+  }
+}
+
+/* Tablets: icon-only nav keeps everything on one row. */
+@media (max-width: 1100px) and (min-width: 769px) {
+  .nav-link span:not(.nav-badge) {
+    display: none;
   }
 
-  .navbar-left,
-  .navbar-center,
-  .navbar-right {
+  .nav-link {
+    width: 2.4rem;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-badge {
+    position: absolute;
+    top: 0.1rem;
+    right: 0.1rem;
+  }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 768px) {
+  .topbar {
+    gap: 0.6rem;
+    height: 3.25rem;
+    padding: 0 0.75rem;
+    padding-top: env(safe-area-inset-top, 0px);
+    height: calc(3.25rem + env(safe-area-inset-top, 0px));
+  }
+
+  .brand-name {
+    display: none;
+  }
+
+  .topnav {
+    flex: none;
+    order: 3;
+  }
+
+  .topbar-tools {
+    flex: 1;
     min-width: 0;
   }
 
-  .navbar-left,
-  .navbar-center,
-  .navbar-right {
-    flex-direction: column;
-    align-items: stretch;
+  .topbar-tools > :first-child {
+    flex: 1;
+    min-width: 0;
   }
 
-  .navbar-center {
-    justify-content: flex-start;
-  }
-
-  .mobile-menu-toggle {
-    display: inline-flex;
-    align-self: flex-start;
-  }
-
-  .navbar-menu {
+  .clock,
+  .auth-label {
     display: none;
-    flex-wrap: wrap;
-    gap: 1rem;
-    justify-content: flex-start;
   }
 
-  .navbar-menu.mobile-open {
+  .auth-chip {
+    padding: 0 0.25rem;
+  }
+
+  .menu-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 900;
+    background: rgba(0, 0, 0, 0.55);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+
+  .nav-sheet {
+    display: none;
+  }
+
+  .nav-sheet.open {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+    z-index: 901;
+    padding: 0.5rem 0.9rem 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.5);
+    animation: sheet-in 0.18s ease-out;
+  }
+
+  .sheet-handle {
+    display: block;
+    width: 2.5rem;
+    height: 0.25rem;
+    margin: 0.1rem auto 0.75rem;
+    border-radius: var(--radius-pill);
+    background: var(--border-strong);
+  }
+
+  .nav-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .menu-only-mobile {
+    display: list-item;
+  }
+
+  .nav-sheet.open .nav-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.35rem;
+    height: 4.5rem;
+    padding: 0.5rem;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 0.8rem;
+    text-align: center;
+    white-space: normal;
+  }
+
+  .nav-sheet.open .nav-link.icon-only {
+    width: auto;
+  }
+
+  .nav-sheet.open .nav-link.icon-only span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .admin-item:first-of-type,
+  li:not(.admin-item) + .admin-item {
+    margin-left: 0;
+  }
+
+  .nav-sheet.open .nav-link .icon {
+    width: 22px;
+    height: 22px;
+    color: var(--text-muted);
+  }
+
+  .nav-sheet.open .nav-link.active {
+    background: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px var(--accent-line);
+  }
+
+  .nav-sheet.open .nav-link.active .icon {
+    color: var(--accent);
+  }
+
+  .nav-sheet.open .nav-badge {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.45rem;
+  }
+
+  .sheet-footer {
+    display: block;
+    margin-top: 0.7rem;
+    text-align: center;
+    font-size: 0.72rem;
+    color: var(--text-faint);
+  }
+
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 950;
+    height: calc(4rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.35rem 0.25rem env(safe-area-inset-bottom, 0px);
+    background: rgba(17, 20, 27, 0.88);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
+    backdrop-filter: blur(18px) saturate(150%);
+    border-top: 1px solid var(--border);
+  }
+
+  .bottom-item {
+    position: relative;
     display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 0.2rem;
+    min-width: 0;
+    padding-top: 0.15rem;
+    background: none;
+    border: none;
+    color: var(--text-faint);
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
   }
 
-  .clock-panel {
-    align-items: flex-start;
+  .bottom-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 3.5rem;
+    height: 1.9rem;
+    border-radius: var(--radius-pill);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+
+  .bottom-item.active {
+    color: var(--text);
+  }
+
+  .bottom-item.active .bottom-icon {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .bottom-label {
+    font-size: 0.68rem;
+    font-weight: 600;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bottom-badge {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 0.45rem);
+    min-width: 1.05rem;
+    padding: 0 0.3rem;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 0.64rem;
+    font-weight: 700;
+    line-height: 1.05rem;
+    text-align: center;
+    box-shadow: 0 0 0 2px var(--bg);
   }
 
   .page-content {
-    padding: 1rem 0.85rem 1.25rem;
+    padding: 0.85rem 0.75rem 1.25rem;
+  }
+
+  .app-footer {
+    display: none;
+  }
+
+  .app-container {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
   }
 }
 </style>

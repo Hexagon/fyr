@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-11-27",
+      "dateModified": "2026-11-28",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Developer Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Developer Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Implementation and architecture notes for contributors — generated from the canonical <code class="text-brand-400">docs/developer/DEVELOPER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-11-27">2026-11-27</time> · Fyr v0.9.0</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-11-28">2026-11-28</time> · Fyr v0.9.0</p>
         </div>
     </header>
 
@@ -154,6 +154,9 @@
                             <li class=""><a href="#36-built-in-https-cratesserversrctlsrs" class="text-gray-600 hover:text-brand-600">3.6 Built-in HTTPS (crates/server/src/tls.rs)</a></li>
                             <li class=""><a href="#4-platform-support-guidance" class="text-gray-600 hover:text-brand-600">4. Platform Support Guidance</a></li>
                             <li class=""><a href="#5-release-process-devmain" class="text-gray-600 hover:text-brand-600">5. Release Process (dev/main)</a></li>
+                            <li class="pl-4"><a href="#cutting-a-pre-release-from-dev" class="text-gray-600 hover:text-brand-600">Cutting a pre-release (from dev)</a></li>
+                            <li class="pl-4"><a href="#cutting-a-stable-release-from-main" class="text-gray-600 hover:text-brand-600">Cutting a stable release (from main)</a></li>
+                            <li class="pl-4"><a href="#workflows" class="text-gray-600 hover:text-brand-600">Workflows</a></li>
                             <li class=""><a href="#6-documentation-rules" class="text-gray-600 hover:text-brand-600">6. Documentation Rules</a></li>
                             <li class=""><a href="#7-building-documentation-artifacts" class="text-gray-600 hover:text-brand-600">7. Building Documentation Artifacts</a></li>
                             <li class="pl-4"><a href="#website-fyrguide" class="text-gray-600 hover:text-brand-600">Website (fyr.guide)</a></li>
@@ -168,6 +171,7 @@
                             <li class=""><a href="#13-full-text-index-for-zim-archives-cratesserversrcfulltext" class="text-gray-600 hover:text-brand-600">13. Full-text Index for ZIM Archives (crates/server/src/fulltext/)</a></li>
                             <li class=""><a href="#14-internationalisation-ui-languages" class="text-gray-600 hover:text-brand-600">14. Internationalisation (UI languages)</a></li>
                             <li class=""><a href="#15-place-search-on-maps-cratesserversrcplaces" class="text-gray-600 hover:text-brand-600">15. Place Search on Maps (crates/server/src/places/)</a></li>
+                            <li class=""><a href="#16-overview-page-and-app-shell" class="text-gray-600 hover:text-brand-600">16. Overview Page and App Shell</a></li>
                     </ol>
                 </details>
             <div class="lg:grid lg:grid-cols-12 lg:gap-10">
@@ -916,62 +920,69 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <h2 id="5-release-process-devmain">5. Release Process (dev/main)<a class="heading-anchor" href="#5-release-process-devmain" aria-label="Link to this section">#</a></h2>
 <p>Branch model:</p>
 <ul>
-<li><code>dev</code> is the integration branch and produces dev releases.</li>
-<li><code>main</code> is the stable branch and produces stable releases only.</li>
+<li><code>dev</code> is the integration branch. Every merged PR publishes an untested <strong>dev snapshot</strong>; <strong>pre-releases</strong> (<code>vX.Y.Z-&lt;pre&gt;</code>) are tagged here.</li>
+<li><code>main</code> is the stable branch. <strong>Stable releases</strong> (<code>vX.Y.Z</code>) are tagged here only.</li>
 </ul>
-<p>PR flow:</p>
-<ol>
-<li>Merge feature branches into <code>dev</code>.</li>
-<li>Validate and promote with a PR from <code>dev</code> to <code>main</code>.</li>
-<li>Tag the <code>main</code> commit as <code>vX.Y.Z</code> for stable release.</li>
-</ol>
-<p>GitHub workflows:</p>
+<p>Versions are <a href="https://semver.org" rel="noopener">SemVer</a> with a leading <code>v</code> in the tag: <code>v1.0.0-beta.0</code>, <code>v1.0.0-beta.1</code>, <code>v1.0.0-rc.0</code>, <code>v1.0.0</code>. Build metadata (<code>+…</code>) is not allowed (Docker tags cannot contain <code>+</code>). The tagged commit must carry the same version (without <code>v</code>) in the workspace <code>Cargo.toml</code> (<code>[workspace.package] version</code>) and <code>crates/ui/frontend/package.json</code>; the UI footer reads the latter.</p>
+<h3 id="cutting-a-pre-release-from-dev">Cutting a pre-release (from <code>dev</code>)<a class="heading-anchor" href="#cutting-a-pre-release-from-dev" aria-label="Link to this section">#</a></h3>
+<pre><code class="language-bash">git checkout dev &amp;&amp; git pull
+# set version = &quot;1.0.0-beta.0&quot; in Cargo.toml and crates/ui/frontend/package.json
+cargo check -p server                      # refreshes Cargo.lock
+git commit -am &quot;Release 1.0.0-beta.0&quot;
+git push origin dev                        # or merge it via a PR into dev
+git tag v1.0.0-beta.0                      # on that dev commit
+git push origin v1.0.0-beta.0
+</code></pre>
+<h3 id="cutting-a-stable-release-from-main">Cutting a stable release (from <code>main</code>)<a class="heading-anchor" href="#cutting-a-stable-release-from-main" aria-label="Link to this section">#</a></h3>
+<pre><code class="language-bash"># on dev: set version = &quot;1.0.0&quot; in both files, commit, merge dev -&gt; main (PR)
+git checkout main &amp;&amp; git pull
+git tag v1.0.0                             # on the main commit
+git push origin v1.0.0
+</code></pre>
+<p><code>main</code> receives <code>dev</code> as a squash/merge commit, so tag the commit <strong>on <code>main</code></strong>, not the <code>dev</code> commit it came from.</p>
+<h3 id="workflows">Workflows<a class="heading-anchor" href="#workflows" aria-label="Link to this section">#</a></h3>
 <ul>
-<li><code>.github/workflows/release-dev.yml</code><ul>
-<li>Trigger: merged PR into <code>dev</code> (or manual dispatch).</li>
-<li>Runs full preflight (tests/check/build/docs).</li>
-<li>Publishes Docker optimized multi-arch dev images:<ul>
-<li><code>hexagon/fyr:dev</code></li>
-<li><code>hexagon/fyr:dev-&lt;git-sha&gt;</code></li>
+<li><code>.github/workflows/release.yml</code> (<strong>Release</strong>)<ul>
+<li><p>Trigger: push of any <code>v*</code> tag, or manual dispatch with an existing <code>tag</code> (re-publish).</p>
+</li>
+<li><p><code>.github/scripts/release-meta.sh &lt;tag&gt; &lt;sha&gt;</code> classifies and validates the tag: SemVer syntax, channel (<code>-&lt;pre&gt;</code> → pre-release, otherwise stable), the tagged commit is reachable from <code>origin/dev</code> (pre-release) or <code>origin/main</code> (stable), and both version files match. Any failure stops the release before anything is built. Tests: <code>sh .github/scripts/release-meta.test.sh</code> (also run in PR validation).</p>
+</li>
+<li><p>Runs the full preflight (cargo test/check, frontend tests and build, docs build), then builds the four images (<code>amd64-avx2</code>, <code>arm64-dotprod</code>, <code>pc-legacy</code>, <code>rpi-legacy</code>) from the tag, each pushed as <code>hexagon/fyr:&lt;tag&gt;-&lt;variant&gt;</code>.</p>
+</li>
+<li><p>Publishes manifests:</p>
+<div class="overflow-x-auto"><table>
+<thead>
+<tr>
+<th></th>
+<th>Stable <code>vX.Y.Z</code></th>
+<th>Pre-release <code>vX.Y.Z-&lt;pre&gt;</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Optimized multi-arch</td>
+<td><code>&lt;tag&gt;</code>, <code>latest</code></td>
+<td><code>&lt;tag&gt;</code>, <code>next</code></td>
+</tr>
+<tr>
+<td>Legacy multi-arch</td>
+<td><code>&lt;tag&gt;-legacy</code>, <code>legacy</code></td>
+<td><code>&lt;tag&gt;-legacy</code>, <code>next-legacy</code></td>
+</tr>
+<tr>
+<td>Per legacy variant</td>
+<td><code>pc-legacy</code>, <code>rpi-legacy</code></td>
+<td><code>next-pc-legacy</code>, <code>next-rpi-legacy</code></td>
+</tr>
+</tbody></table>
+</div>
+<p>Pre-releases never move <code>latest</code>/<code>legacy</code>/<code>pc-legacy</code>/<code>rpi-legacy</code>.</p>
+</li>
+<li><p>Creates the GitHub release with generated notes. Pre-releases are marked <em>pre-release</em> and never <em>Latest</em>; <code>v0.*</code> stable tags are also marked pre-release (pre-1.0), as before.</p>
+</li>
 </ul>
 </li>
-<li>Publishes Docker optimized architecture-specific dev images:<ul>
-<li><code>hexagon/fyr:dev-amd64-avx2</code></li>
-<li><code>hexagon/fyr:dev-&lt;git-sha&gt;-amd64-avx2</code></li>
-<li><code>hexagon/fyr:dev-arm64-dotprod</code></li>
-<li><code>hexagon/fyr:dev-&lt;git-sha&gt;-arm64-dotprod</code></li>
-</ul>
-</li>
-<li>Publishes Docker legacy dev images:<ul>
-<li><code>hexagon/fyr:dev-legacy</code></li>
-<li><code>hexagon/fyr:dev-&lt;git-sha&gt;-legacy</code></li>
-<li><code>hexagon/fyr:dev-pc-legacy</code></li>
-<li><code>hexagon/fyr:dev-&lt;git-sha&gt;-pc-legacy</code></li>
-<li><code>hexagon/fyr:dev-rpi-legacy</code></li>
-<li><code>hexagon/fyr:dev-&lt;git-sha&gt;-rpi-legacy</code></li>
-</ul>
-</li>
-</ul>
-</li>
-<li><code>.github/workflows/release.yml</code><ul>
-<li>Trigger: push tag <code>v*.*.*</code> (or manual dispatch with <code>version</code>).</li>
-<li>Verifies the release commit is reachable from <code>main</code>.</li>
-<li>Runs full preflight and publishes Docker optimized multi-arch stable images:<ul>
-<li><code>hexagon/fyr:vX.Y.Z</code></li>
-<li><code>hexagon/fyr:latest</code></li>
-</ul>
-</li>
-<li>Publishes architecture-specific optimized build artifacts used to assemble the optimized manifests.</li>
-<li>Publishes Docker legacy stable images:<ul>
-<li><code>hexagon/fyr:vX.Y.Z-legacy</code></li>
-<li><code>hexagon/fyr:legacy</code></li>
-<li><code>hexagon/fyr:vX.Y.Z-pc-legacy</code></li>
-<li><code>hexagon/fyr:pc-legacy</code></li>
-<li><code>hexagon/fyr:vX.Y.Z-rpi-legacy</code></li>
-<li><code>hexagon/fyr:rpi-legacy</code></li>
-</ul>
-</li>
-<li>Creates a GitHub release with auto-generated notes.</li>
+<li><code>.github/workflows/release-dev.yml</code> (<strong>Dev Release</strong>)<ul>
+<li>Trigger: merged PR into <code>dev</code> (or manual dispatch). Runs the preflight and publishes the snapshot tags <code>hexagon/fyr:dev</code>, <code>dev-&lt;git-sha&gt;</code>, <code>dev-legacy</code>, <code>dev-&lt;git-sha&gt;-legacy</code> and the per-variant <code>dev-&lt;variant&gt;</code> / <code>dev-&lt;git-sha&gt;-&lt;variant&gt;</code> tags. No GitHub release, no version check.</li>
 </ul>
 </li>
 </ul>
@@ -980,20 +991,7 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <li><code>DOCKERHUB_USERNAME</code></li>
 <li><code>DOCKERHUB_TOKEN</code></li>
 </ul>
-<p>Operator release commands:</p>
-<ol>
-<li>Prepare <code>dev</code> and ensure CI/workflows are green.</li>
-<li>Merge promotion PR <code>dev -&gt; main</code>.</li>
-<li>Create and push stable tag:</li>
-</ol>
-<pre><code class="language-bash">git checkout main
-git pull
-git tag vX.Y.Z
-git push origin vX.Y.Z
-</code></pre>
-<ol start="4">
-<li>Confirm workflow <code>Stable Release</code> completed and images were published.</li>
-</ol>
+<p>After a release, confirm the <strong>Release</strong> run&#39;s summary lists the expected Docker tags and that the GitHub release has the right pre-release flag.</p>
 <h2 id="6-documentation-rules">6. Documentation Rules<a class="heading-anchor" href="#6-documentation-rules" aria-label="Link to this section">#</a></h2>
 <ol>
 <li>Keep implementation details in developer docs, not user docs.</li>
@@ -1052,7 +1050,7 @@ git push origin vX.Y.Z
 <li><strong>PDF via pdf.js — delivered on <code>next</code></strong> (§ 12): pdf.js reader with page memory, bookmarks, <code>&amp;page=</code> deep links and client-side in-book search. Remaining: global search and assistant retrieval over PDF text (server-side extraction).</li>
 <li><strong>Backup and portability (remaining):</strong> optional server-side reading progress for guests on shared devices; restoring the messages database without a restart.</li>
 <li><strong>Curated catalog checksums:</strong> fill <code>sha256</code> for curated downloads so one-click downloads are verified.</li>
-<li><strong>Release engineering:</strong> 0.9.0 is the pre-release of 1.0 (the stable release workflow marks every <code>v0.*</code> tag as a GitHub pre-release). Remaining: verified multi-arch Docker builds, version bump to 1.0.0 (the 0.5.x upgrade guide is in the User Manual §6b; extend it with any new data folders or env vars).</li>
+<li><strong>Release engineering:</strong> 0.9.0 is the pre-release of 1.0 (the release workflow marks every <code>v0.*</code> tag as a GitHub pre-release; 1.0 betas use <code>v1.0.0-beta.N</code> tags on <code>dev</code>, see § 5). Remaining: verified multi-arch Docker builds, version bump to 1.0.0 (the 0.5.x upgrade guide is in the User Manual §6b; extend it with any new data folders or env vars).</li>
 </ol>
 <h3 id="known-gaps">Known gaps<a class="heading-anchor" href="#known-gaps" aria-label="Link to this section">#</a></h3>
 <ul>
@@ -1199,6 +1197,13 @@ Redirects resolve to their target; duplicates by resolved path are dropped; at m
 <p><strong>Queries</strong> (<code>search::search_places</code>): per map with a usable index (stamp matches, ≥ 1 place, ready or building), two FTS queries built with the full-text module&#39;s quoting — whole words (<code>exact_terms_expr</code>) then all terms with the last as a prefix (<code>all_terms_expr</code>) — 120 candidates each by importance, so an exact small place is never pushed out by many larger prefix matches. Candidates are scored with the § 11 tiers against the name and alternatives, plus importance; ≤ 15 per map. The same folded name and kind within 2 km in several maps is returned once (best score). Every query runs under the search deadline via the SQLite progress handler.</p>
 <p><strong>Frontend.</strong> <code>modules/maps/placeSearch.js</code> (API params, link → router query, result normalisation, debounced latest-wins controller with <code>AbortController</code>), <code>modules/maps/placeKind.js</code> (translated kind labels in <code>core.placeKind</code>, used by Maps and Search), <code>modules/maps/placeIndex.js</code> (Content Manager status). <code>Maps.vue</code> puts <strong>Find a place</strong> at the top of the Tools overlay; picking a result pushes the result&#39;s deep link (<code>router.push</code>), so the existing deep-link code switches map, centres (<code>flyTo</code> when staying on the same map) and shows the labelled marker; on ≤ 768 px the Tools panel collapses. Global search renders <code>place</code> hits as their own group with the translated kind.</p>
 <p><strong>Tests.</strong> <code>places/mvt.rs</code> and <code>places/tiles.rs</code> unit tests (varints, malformed input, fuzzing, Hilbert IDs against the reference values, coordinate round trips at several zooms in all hemispheres, capped decompression, directory parsing). <code>places/tests.rs</code> builds real MBTiles and PMTiles files (<code>places/fixtures.rs</code>: hand-encoded MVT, gzip tiles and directories, leaf directories, runs): extraction, buffer handling, dedup across zooms, accent-insensitive and alternative-name matching, ranking, hostile FTS input, re-index after replacement, resume after repeated interruption without duplicates, rollback on cancel, disk guard, raster/broken/damaged maps, corrupt tiles, merge across maps, time budget, the worker thread (auto cap, admin build, exclusion, forget) and shutdown. <code>main.rs</code> router tests cover the access matrix, <code>FYR_PLACES=off</code> and path leaks in search/status. Vitest: <code>placeSearch.test.js</code>, <code>placeIndex.test.js</code>, place hits in <code>searchResults.test.js</code>. Throughput: <code>cargo test -p server --release -- --ignored places_throughput --nocapture</code> (on a 4-core x86 dev VM, unthrottled: ~2 900 tiles/s ≈ 110 MB/s of map for basemap-like tiles with few names; ~3 700 tiles/s ≈ 40 000 places/s for name-dense tiles). Demo maps for manual testing: <code>FYR_PLACES_DEMO_DIR=&lt;maps dir&gt; cargo test -p server -- --ignored write_demo_place_maps</code>.</p>
+<h2 id="16-overview-page-and-app-shell">16. Overview Page and App Shell<a class="heading-anchor" href="#16-overview-page-and-app-shell" aria-label="Link to this section">#</a></h2>
+<p><strong>Overview (<code>pages/Home.vue</code>).</strong> Built from <code>/api/status</code> (<code>content_count</code>), <code>/api/storage</code> (admins only, as before), the saved location and the shared Board feed. Sections: <em>Today</em> (clock, location, sun times and daylight left from <code>services/locationClock.js</code>; re-rendered every 15 s), shortcut tiles (Messages only when <code>boardFeed.enabled</code>), <em>Continue reading</em>, the readiness checklist, and storage (usage bar, low-disk warning under 2 GiB or 5 % free, data directory / per-folder usage / TLS fingerprint / version behind a <code>&lt;details&gt;</code>). The checklist and storage are hidden when <code>isAdminLocked()</code> (rule 6); guests on an empty server get a short note instead.</p>
+<p><strong>Readiness checklist (<code>services/readiness.js</code>).</strong> <code>buildReadinessChecklist(contentCount, hasLocation)</code> returns the ordered items <code>map</code>, <code>reference</code>, <code>location</code>, <code>poi</code> (optional), <code>assistant</code> (optional), each with <code>done</code> and a link (<code>/content?category=&lt;folder&gt;</code> or <code>/settings</code>). Strings live under <code>home.readiness.&lt;id&gt;.{title,hint,action}</code>. The section disappears when every item is done. Add new items there, with both locales.</p>
+<p><strong>Sun times.</strong> <code>calculateSunEventMinutes</code> returns UTC minutes; <code>getLocationClock</code> shifts them by the same longitude-estimated offset as <code>timeText</code> (earlier releases printed UTC) and exposes <code>daylightLeftMinutes</code> (<code>daylightLeft()</code>: 0 outside sunrise–sunset, <code>null</code> without a location or during polar day/night).</p>
+<p><strong>Navigation (<code>App.vue</code>).</strong> Sticky frosted top bar (<code>.topbar</code>) with the menu built from <code>navItems</code> (icons from <code>components/Icon.vue</code>; admin tools are icon-only with a tooltip and pushed right). 769–1100 px: all items icon-only. ≤ 1440 px: clock hidden. ≤ 768 px: one compact row (logo, search, language) and a fixed bottom tab bar (<code>bottomItems</code>: Overview, Maps, Library, Messages or Search when messaging is off) with <strong>More</strong>, which opens the same menu (<code>#primary-navigation</code>) as a bottom sheet with a backdrop; route changes and <kbd>Esc</kbd> close it. Fixed elements reserve <code>env(safe-area-inset-*)</code>; <code>.app-container</code> is padded so content is never hidden behind the bar. The footer version comes from <code>package.json</code> at build time (a Vite <code>define</code> constant set in <code>vite.config.js</code>).</p>
+<p><strong>Design tokens (<code>src/styles/theme.css</code>).</strong> Imported once in <code>main.js</code>. One dark palette with one accent (lighthouse amber): surfaces <code>--bg</code>, <code>--surface-sunken</code>, <code>--surface</code>, <code>--surface-2</code>, <code>--surface-3</code>; borders <code>--border</code>, <code>--border-strong</code>; text <code>--text</code>, <code>--text-muted</code>, <code>--text-faint</code>; accent <code>--accent</code>, <code>--accent-strong</code>, <code>--accent-text</code> (accent-coloured text/links), <code>--accent-soft</code>, <code>--accent-line</code>, <code>--on-accent</code> (text on accent fills — always pair it with an <code>--accent</code> background); semantic <code>--success</code>, <code>--danger</code> (+ <code>-soft</code>), <code>--info</code>; shape <code>--radius-sm/--radius/--radius-lg/--radius-pill</code>, <code>--ring</code>; fonts <code>--font-sans</code>, <code>--font-mono</code>. Use tokens instead of literal colours in new CSS. Page-local aliases (<code>--panel</code>, <code>--line</code>, <code>--muted</code>, …) in Books, Search, Tools and Messages point at these tokens; never redefine <code>--text</code> or <code>--accent</code> locally. Reader page colours (<code>READER_THEME_COLORS</code>, PDF pages) are deliberately separate.</p>
+<p><strong>Icons (<code>components/Icon.vue</code>).</strong> <code>&lt;Icon name=&quot;map&quot; :size=&quot;18&quot; /&gt;</code>: 24×24 stroke icons drawn with <code>currentColor</code>, shapes after Lucide (ISC). Add new shapes to <code>ICONS</code> there; never pass user data to it (it renders the static table with <code>v-html</code>).</p>
 
                 </article>
                 <aside class="hidden lg:block lg:col-span-3" aria-label="Table of contents">
@@ -1237,6 +1242,9 @@ Redirects resolve to their target; duplicates by resolved path are dropped; at m
                             <li class=""><a href="#36-built-in-https-cratesserversrctlsrs" class="text-gray-600 hover:text-brand-600">3.6 Built-in HTTPS (crates/server/src/tls.rs)</a></li>
                             <li class=""><a href="#4-platform-support-guidance" class="text-gray-600 hover:text-brand-600">4. Platform Support Guidance</a></li>
                             <li class=""><a href="#5-release-process-devmain" class="text-gray-600 hover:text-brand-600">5. Release Process (dev/main)</a></li>
+                            <li class="pl-4"><a href="#cutting-a-pre-release-from-dev" class="text-gray-600 hover:text-brand-600">Cutting a pre-release (from dev)</a></li>
+                            <li class="pl-4"><a href="#cutting-a-stable-release-from-main" class="text-gray-600 hover:text-brand-600">Cutting a stable release (from main)</a></li>
+                            <li class="pl-4"><a href="#workflows" class="text-gray-600 hover:text-brand-600">Workflows</a></li>
                             <li class=""><a href="#6-documentation-rules" class="text-gray-600 hover:text-brand-600">6. Documentation Rules</a></li>
                             <li class=""><a href="#7-building-documentation-artifacts" class="text-gray-600 hover:text-brand-600">7. Building Documentation Artifacts</a></li>
                             <li class="pl-4"><a href="#website-fyrguide" class="text-gray-600 hover:text-brand-600">Website (fyr.guide)</a></li>
@@ -1251,6 +1259,7 @@ Redirects resolve to their target; duplicates by resolved path are dropped; at m
                             <li class=""><a href="#13-full-text-index-for-zim-archives-cratesserversrcfulltext" class="text-gray-600 hover:text-brand-600">13. Full-text Index for ZIM Archives (crates/server/src/fulltext/)</a></li>
                             <li class=""><a href="#14-internationalisation-ui-languages" class="text-gray-600 hover:text-brand-600">14. Internationalisation (UI languages)</a></li>
                             <li class=""><a href="#15-place-search-on-maps-cratesserversrcplaces" class="text-gray-600 hover:text-brand-600">15. Place Search on Maps (crates/server/src/places/)</a></li>
+                            <li class=""><a href="#16-overview-page-and-app-shell" class="text-gray-600 hover:text-brand-600">16. Overview Page and App Shell</a></li>
                         </ol>
                     </div>
                 </aside>

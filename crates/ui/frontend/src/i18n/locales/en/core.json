@@ -4,7 +4,6 @@
   },
   "app": {
     "skipToContent": "Skip to main content",
-    "toggleMenu": "Toggle navigation menu",
     "unread": "{count} unread",
     "admin": "Admin",
     "logout": "Log out",
@@ -12,7 +11,10 @@
     "readonly": "Read-only",
     "readonlyEnv": "{env} is set",
     "tagline": "Offline-first content platform",
-    "documentTitle": "Fyr - Off-Grid Content Platform"
+    "documentTitle": "Fyr - Off-Grid Content Platform",
+    "more": "More",
+    "bottomNav": "Main sections",
+    "mainNav": "Main navigation"
   },
   "nav": {
     "home": "Overview",
@@ -144,38 +146,81 @@
     "continueReading": "Continue reading",
     "resumeBook": "Resume {title}",
     "bookmarkCount": "{count} bookmark | {count} bookmarks",
-    "systemStatus": "System Status",
-    "version": "Version: {version}",
-    "timeSource": "Time source",
-    "clock": "Clock",
-    "date": "Date",
     "location": "Location",
-    "coordinates": "Coordinates",
     "sun": "Sun",
     "maps": "Maps",
-    "mapsHint": "PMTiles files available",
     "books": "Books",
-    "booksHint": "EPUB, PDF, MOBI, Markdown, and ZIM",
     "poi": "POIs",
-    "poiHint": "GeoJSON, JSON, and FlatGeoBuf",
     "models": "Models",
-    "modelsHint": "GGUF files available",
     "misc": "Misc",
-    "miscHint": "General files and installers (TXT, CSV, ZIP, 7Z, EXE, MSI)",
     "storageUsage": "Storage Usage",
     "dataDirectory": "Data Directory:",
     "tlsCertificate": "HTTPS certificate ({mode}) SHA-256:",
-    "used": "Used",
-    "free": "Free",
-    "capacity": "Capacity",
-    "bytes": "{n} bytes",
     "manageContent": "Manage content",
     "loading": "Loading server status...",
     "errorHint": "Try refreshing this page or checking server connectivity.",
-    "savedLocation": "Saved location",
     "systemTime": "System time",
     "noSavedLocation": "No saved location",
-    "storagePending": "Storage pending"
+    "storagePending": "Storage pending",
+    "today": "Today",
+    "setLocation": "Set your location",
+    "daylight": "Daylight",
+    "daylightLeftHours": "{hours} h {minutes} min left",
+    "daylightLeftMinutes": "{minutes} min left",
+    "sunDown": "Sun is down",
+    "quickAccess": "Quick access",
+    "tiles": {
+      "maps": "{count} map | {count} maps",
+      "noMaps": "No maps yet",
+      "books": "{count} book | {count} books",
+      "noBooks": "Library is empty",
+      "search": "Books, articles, places",
+      "messages": "Local board and channels",
+      "models": "{count} model | {count} models",
+      "noModels": "Needs a model",
+      "tools": "Converters, coordinates, ciphers"
+    },
+    "readiness": {
+      "title": "Be ready before you need it",
+      "intro": "Fyr works without internet only for what is already stored here. Download these while you still have a connection.",
+      "progress": "{done} of {total} ready",
+      "optional": "Optional",
+      "done": "done",
+      "todo": "not done yet",
+      "map": {
+        "title": "Map of your area",
+        "hint": "An OpenStreetMap PMTiles extract of your region, so you can navigate and search places offline.",
+        "action": "Get maps"
+      },
+      "reference": {
+        "title": "Offline reference library",
+        "hint": "ZIM archives such as Wikipedia, WikiMed (medical) and practical how-to guides, plus EPUB or PDF books.",
+        "action": "Get books"
+      },
+      "location": {
+        "title": "Home location",
+        "hint": "Gives you local sunrise, sunset and daylight left, and centres the map on where you are.",
+        "action": "Set location"
+      },
+      "poi": {
+        "title": "Key places marked",
+        "hint": "POI files (GeoJSON) with water sources, shelters, hospitals or meeting points.",
+        "action": "Add places"
+      },
+      "assistant": {
+        "title": "Offline assistant",
+        "hint": "A small GGUF model lets you ask questions about your library with no internet.",
+        "action": "Get a model"
+      }
+    },
+    "emptyGuest": "Nothing has been added to this Fyr yet. Ask the person who runs it to add maps and books.",
+    "storageLine": "{used} used · {free} free of {capacity}",
+    "storageLineShort": "{used} used",
+    "diskUsed": "Disk used",
+    "lowDisk": "The disk is almost full. New downloads may fail.",
+    "details": "Details",
+    "server": "Server",
+    "serverRunning": "Running · Fyr {version}"
   },
   "placeKind": {
     "continent": "Continent",
