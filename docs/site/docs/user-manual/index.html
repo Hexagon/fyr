@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-11-27",
+      "dateModified": "2026-11-28",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">User Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">User Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Operator and end-user workflows for Fyr — generated from the canonical <code class="text-brand-400">docs/user/USER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-11-27">2026-11-27</time> · Fyr v0.9.0</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-11-28">2026-11-28</time> · Fyr v0.9.0</p>
         </div>
     </header>
 
@@ -135,7 +135,8 @@
                             <li class="pl-4"><a href="#strict-read-only-mode-fyr_readonly" class="text-gray-600 hover:text-brand-600">Strict read-only mode (FYR_READONLY)</a></li>
                             <li class="pl-4"><a href="#install-as-an-app-phones-tablets-desktops" class="text-gray-600 hover:text-brand-600">Install as an app (phones, tablets, desktops)</a></li>
                             <li class="pl-4"><a href="#language" class="text-gray-600 hover:text-brand-600">Language</a></li>
-                            <li class="pl-4"><a href="#header-behavior" class="text-gray-600 hover:text-brand-600">Header behavior</a></li>
+                            <li class="pl-4"><a href="#overview-page" class="text-gray-600 hover:text-brand-600">Overview page</a></li>
+                            <li class="pl-4"><a href="#header-and-navigation" class="text-gray-600 hover:text-brand-600">Header and navigation</a></li>
                             <li class=""><a href="#3b-using-the-ai-assistant" class="text-gray-600 hover:text-brand-600">3b. Using the AI Assistant</a></li>
                             <li class="pl-4"><a href="#where-to-find-compatible-models" class="text-gray-600 hover:text-brand-600">Where to find compatible models</a></li>
                             <li class="pl-4"><a href="#conversation-context-and-modes" class="text-gray-600 hover:text-brand-600">Conversation context and modes</a></li>
@@ -267,7 +268,7 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- --https
 <p>Once enabled, the port speaks <strong>only</strong> HTTPS: open <code>https://&lt;host-or-ip&gt;:8080</code>. A plain <code>http://</code> address on that port no longer loads (use <code>FYR_HTTP_REDIRECT_PORT</code> if people have the old address bookmarked).</p>
 <p><strong>Which names the self-signed certificate covers:</strong> <code>localhost</code>, <code>127.0.0.1</code>, <code>::1</code>, the computer&#39;s host name and <code>&lt;hostname&gt;.local</code>, its LAN IPv4 addresses (and private <code>fd…</code> IPv6 addresses) found at startup, plus <code>FYR_TLS_SANS</code>. In Docker the container cannot see the host&#39;s addresses, so pass them in <code>FYR_TLS_SANS</code> (the installers do this for you). The certificate is valid for 825 days. Fyr creates a new one when a new name or address appears, or 30 days before it expires; devices then show the warning once more. The private key (<code>key.pem</code>) is readable only by the Fyr user.</p>
 <h3 id="trust-this-server-self-signed-certificate">Trust this server (self-signed certificate)<a class="heading-anchor" href="#trust-this-server-self-signed-certificate" aria-label="Link to this section">#</a></h3>
-<p>The first time a device opens Fyr over HTTPS it warns that the connection is &quot;not private&quot;: the certificate was made by your Fyr server, not by a public authority. Before accepting, <strong>compare its SHA-256 fingerprint</strong> with the real one. Admins find it on the <strong>Overview</strong> page (next to the data directory) and in the server log at startup (<code>docker logs fyr 2&gt;&amp;1 | grep fingerprint</code>). If the fingerprints differ, do not continue: someone may be imitating your server (unless the log shows Fyr just created a new certificate).</p>
+<p>The first time a device opens Fyr over HTTPS it warns that the connection is &quot;not private&quot;: the certificate was made by your Fyr server, not by a public authority. Before accepting, <strong>compare its SHA-256 fingerprint</strong> with the real one. Admins find it on the <strong>Overview</strong> page (under <strong>Storage → Details</strong>) and in the server log at startup (<code>docker logs fyr 2&gt;&amp;1 | grep fingerprint</code>). If the fingerprints differ, do not continue: someone may be imitating your server (unless the log shows Fyr just created a new certificate).</p>
 <ul>
 <li><strong>Chrome / Edge (Windows, macOS, Linux, Android):</strong> on the warning page choose <strong>Advanced</strong> → <strong>Proceed to … (unsafe)</strong>. To see the fingerprint, click <strong>Not secure</strong> in the address bar → certificate details (<em>SHA-256 Fingerprint</em>).</li>
 <li><strong>Firefox (desktop and Android):</strong> <strong>Advanced…</strong> → <strong>View Certificate</strong> (check <em>SHA-256</em>) → back → <strong>Accept the Risk and Continue</strong>. Firefox remembers the exception.</li>
@@ -279,7 +280,7 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- --https
 <hr>
 <h2 id="3-main-pages">3. Main Pages<a class="heading-anchor" href="#3-main-pages" aria-label="Link to this section">#</a></h2>
 <ul>
-<li><strong>Home:</strong> system status, location, sunrise/sunset, and storage overview.</li>
+<li><strong>Overview (home):</strong> the time, your saved location with sunrise, sunset and daylight left, shortcut tiles to every section (showing what each holds, for example &quot;No maps yet&quot;), continue reading, a <strong>Be ready before you need it</strong> checklist, and disk usage (see <a href="#overview-page">Overview page</a>).</li>
 <li><strong>Content Manager:</strong> add URL downloads, import local files, and inspect content inventory. Requires admin access when <code>FYR_ADMIN_PASSWORD</code> is set.</li>
 <li><strong>Settings:</strong> choose the interface language (per browser), configure location and other application-wide preferences. Requires admin access when <code>FYR_ADMIN_PASSWORD</code> is set; hidden in read-only mode.</li>
 <li><strong>Maps:</strong> map selection, place search by name, coordinates (decimal/DMS), go-to-coordinate, shareable links, distance measuring, GPS track recording, POI editing and GPX import/export (see <em>Navigating with maps off-grid</em>).</li>
@@ -308,7 +309,7 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- --https
 <li>Content Manager (downloads, imports, file deletion)</li>
 <li>Settings (location and preferences)</li>
 <li>Model uploads and model management</li>
-<li>Storage details on the Overview page (the server also hides data-directory paths and disk capacity from guests; per-category usage stays visible)</li>
+<li>Storage details and the readiness checklist on the Overview page (the server also hides data-directory paths and disk capacity from guests; per-category usage stays visible)</li>
 </ul>
 <p><strong>How to log in:</strong></p>
 <ol>
@@ -332,10 +333,19 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <p>Fyr ships a web app manifest, so browsers can add it to the home screen or app launcher: use <strong>Add to Home Screen</strong> (iOS Safari, Android Chrome) or <strong>Install app</strong> (desktop Chrome/Edge). It opens full-screen with the Fyr icon and still talks to your Fyr server; it does not work while the server is unreachable.</p>
 <h3 id="language">Language<a class="heading-anchor" href="#language" aria-label="Link to this section">#</a></h3>
 <p>Fyr&#39;s interface is available in <strong>English</strong> and <strong>Swedish (Svenska)</strong>. On first visit Fyr follows the browser&#39;s language (Swedish browsers get Swedish, everything else English). Switch any time with the <strong>EN/SV</strong> selector next to the header search box or under <strong>Settings → Language</strong> (Settings needs admin access in password mode; the header selector works for everyone). The choice is saved in that browser only, so every person and device on the network can pick their own language. Book titles, file names, map and POI names, messages and server error details are shown as they are. The manuals are in English.</p>
-<h3 id="header-behavior">Header behavior<a class="heading-anchor" href="#header-behavior" aria-label="Link to this section">#</a></h3>
+<h3 id="overview-page">Overview page<a class="heading-anchor" href="#overview-page" aria-label="Link to this section">#</a></h3>
 <ul>
-<li>The top header shows the current page context together with the clock, weekday, and date (formatted for the selected language).</li>
-<li>Location details, sunrise/sunset, server status, and version are shown in the Overview status card instead of the header.</li>
+<li><strong>Today:</strong> the clock and date. With a saved location (<strong>Settings → Location</strong>) it also shows sunrise, sunset and how much daylight is left today, all in the location&#39;s estimated local time (from longitude, without daylight saving time). Without a location, admins get a <strong>Set your location</strong> link.</li>
+<li><strong>Shortcut tiles:</strong> Maps, Library, Search, Messages (when enabled), Assistant and Tools. Each tile says what is there, for example &quot;3 maps&quot;, &quot;No maps yet&quot; or &quot;Needs a model&quot;.</li>
+<li><strong>Be ready before you need it</strong> (admins only): a checklist of what an offline Fyr box should hold before the network goes away: a map of your area, an offline reference library (ZIM archives such as Wikipedia and WikiMed, plus books), a home location, and optionally POI files with key places and an AI model. Each open item has a button that opens the right Content Manager folder or Settings. The checklist disappears once everything is done.</li>
+<li><strong>Storage</strong> (admins only): used and free space with a usage bar and a warning when the disk is almost full (under 2 GB or 5% free). <strong>Details</strong> shows the data directory, per-folder usage, the HTTPS certificate fingerprint and the server version.</li>
+<li>Guests on an empty server see a short note asking them to contact whoever runs it.</li>
+</ul>
+<h3 id="header-and-navigation">Header and navigation<a class="heading-anchor" href="#header-and-navigation" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Desktop:</strong> the top bar holds the sections, the search box (press <kbd>/</kbd>), the language selector and a clock (hidden on narrower screens). For admins, <strong>Content Manager</strong> and <strong>Settings</strong> are the two icons right of the sections (hover for the name). On tablets the sections show as icons only.</li>
+<li><strong>Phones:</strong> a single compact top row with the Fyr icon, the search box and the language selector. A bar at the bottom of the screen gives one-tap access to <strong>Overview</strong>, <strong>Maps</strong>, <strong>Library</strong> and <strong>Messages</strong> (or <strong>Search</strong> when messaging is off), with an unread badge on Messages. <strong>More</strong> opens a panel with every section; tap outside it or press <kbd>Esc</kbd> to close it.</li>
+<li>On phones the Content Manager folders are a scrollable row of chips above the files, and <strong>Tools</strong> uses the tabs at the top instead of the side list.</li>
 </ul>
 <h2 id="3b-using-the-ai-assistant">3b. Using the AI Assistant<a class="heading-anchor" href="#3b-using-the-ai-assistant" aria-label="Link to this section">#</a></h2>
 <ul>
@@ -996,7 +1006,8 @@ After the upgrade, use <strong>Settings → Backup &amp; restore</strong> for fu
                             <li class="pl-4"><a href="#strict-read-only-mode-fyr_readonly" class="text-gray-600 hover:text-brand-600">Strict read-only mode (FYR_READONLY)</a></li>
                             <li class="pl-4"><a href="#install-as-an-app-phones-tablets-desktops" class="text-gray-600 hover:text-brand-600">Install as an app (phones, tablets, desktops)</a></li>
                             <li class="pl-4"><a href="#language" class="text-gray-600 hover:text-brand-600">Language</a></li>
-                            <li class="pl-4"><a href="#header-behavior" class="text-gray-600 hover:text-brand-600">Header behavior</a></li>
+                            <li class="pl-4"><a href="#overview-page" class="text-gray-600 hover:text-brand-600">Overview page</a></li>
+                            <li class="pl-4"><a href="#header-and-navigation" class="text-gray-600 hover:text-brand-600">Header and navigation</a></li>
                             <li class=""><a href="#3b-using-the-ai-assistant" class="text-gray-600 hover:text-brand-600">3b. Using the AI Assistant</a></li>
                             <li class="pl-4"><a href="#where-to-find-compatible-models" class="text-gray-600 hover:text-brand-600">Where to find compatible models</a></li>
                             <li class="pl-4"><a href="#conversation-context-and-modes" class="text-gray-600 hover:text-brand-600">Conversation context and modes</a></li>

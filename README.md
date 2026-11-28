@@ -94,6 +94,7 @@ Docker release tags are intentionally simple:
 
 * `hexagon/fyr:latest` and `hexagon/fyr:vX.Y.Z` are optimized defaults.
 * `hexagon/fyr:legacy` and `hexagon/fyr:vX.Y.Z-legacy` are compatibility-first fallbacks.
+* `hexagon/fyr:next` (and `next-legacy`) follow the newest pre-release, for example `v1.0.0-beta.0`; `hexagon/fyr:dev` is an untested snapshot of the `dev` branch.
 * `hexagon/fyr:pc-legacy` and `hexagon/fyr:rpi-legacy` are explicit legacy targets for older PCs and older Raspberry Pi-class arm64 hardware.
 
 ## Documentation Map

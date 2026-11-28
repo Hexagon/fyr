@@ -14,6 +14,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Release Script Tests
+        run: sh .github/scripts/release-meta.test.sh
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 

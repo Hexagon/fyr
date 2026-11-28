@@ -142,7 +142,8 @@ Forbidden bashisms:
 
 These steps are in addition to the per-PR validation in the Development Workflow section above.
 
-- bump `version` in the workspace `Cargo.toml`; update `crates/ui/frontend/package.json` `version` to match; update any version references in [docs/site/index.html](docs/site/index.html)
+- bump `version` in the workspace `Cargo.toml` and `crates/ui/frontend/package.json` to exactly the tag without `v` (the release workflow refuses to publish otherwise); update any version references in [docs/site/index.html](docs/site/index.html)
+- pre-releases: commit the bump on `dev` and tag it `vX.Y.Z-<pre>` (for example `v1.0.0-beta.0`); stable: merge `dev` → `main`, then tag the `main` commit `vX.Y.Z`. See `docs/developer/DEVELOPER_MANUAL.md § 5`
 - manual docs reviewed
 - docker build succeeds
 

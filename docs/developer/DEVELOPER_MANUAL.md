@@ -597,66 +597,58 @@ docker buildx build \
 ## 5. Release Process (dev/main)
 
 Branch model:
-- `dev` is the integration branch and produces dev releases.
-- `main` is the stable branch and produces stable releases only.
+- `dev` is the integration branch. Every merged PR publishes an untested **dev snapshot**; **pre-releases** (`vX.Y.Z-<pre>`) are tagged here.
+- `main` is the stable branch. **Stable releases** (`vX.Y.Z`) are tagged here only.
 
-PR flow:
-1. Merge feature branches into `dev`.
-2. Validate and promote with a PR from `dev` to `main`.
-3. Tag the `main` commit as `vX.Y.Z` for stable release.
+Versions are [SemVer](https://semver.org) with a leading `v` in the tag: `v1.0.0-beta.0`, `v1.0.0-beta.1`, `v1.0.0-rc.0`, `v1.0.0`. Build metadata (`+…`) is not allowed (Docker tags cannot contain `+`). The tagged commit must carry the same version (without `v`) in the workspace `Cargo.toml` (`[workspace.package] version`) and `crates/ui/frontend/package.json`; the UI footer reads the latter.
 
-GitHub workflows:
-- `.github/workflows/release-dev.yml`
-  - Trigger: merged PR into `dev` (or manual dispatch).
-  - Runs full preflight (tests/check/build/docs).
-  - Publishes Docker optimized multi-arch dev images:
-    - `hexagon/fyr:dev`
-    - `hexagon/fyr:dev-<git-sha>`
-  - Publishes Docker optimized architecture-specific dev images:
-    - `hexagon/fyr:dev-amd64-avx2`
-    - `hexagon/fyr:dev-<git-sha>-amd64-avx2`
-    - `hexagon/fyr:dev-arm64-dotprod`
-    - `hexagon/fyr:dev-<git-sha>-arm64-dotprod`
-  - Publishes Docker legacy dev images:
-    - `hexagon/fyr:dev-legacy`
-    - `hexagon/fyr:dev-<git-sha>-legacy`
-    - `hexagon/fyr:dev-pc-legacy`
-    - `hexagon/fyr:dev-<git-sha>-pc-legacy`
-    - `hexagon/fyr:dev-rpi-legacy`
-    - `hexagon/fyr:dev-<git-sha>-rpi-legacy`
-- `.github/workflows/release.yml`
-  - Trigger: push tag `v*.*.*` (or manual dispatch with `version`).
-  - Verifies the release commit is reachable from `main`.
-  - Runs full preflight and publishes Docker optimized multi-arch stable images:
-    - `hexagon/fyr:vX.Y.Z`
-    - `hexagon/fyr:latest`
-  - Publishes architecture-specific optimized build artifacts used to assemble the optimized manifests.
-  - Publishes Docker legacy stable images:
-    - `hexagon/fyr:vX.Y.Z-legacy`
-    - `hexagon/fyr:legacy`
-    - `hexagon/fyr:vX.Y.Z-pc-legacy`
-    - `hexagon/fyr:pc-legacy`
-    - `hexagon/fyr:vX.Y.Z-rpi-legacy`
-    - `hexagon/fyr:rpi-legacy`
-  - Creates a GitHub release with auto-generated notes.
+### Cutting a pre-release (from `dev`)
+
+```bash
+git checkout dev && git pull
+# set version = "1.0.0-beta.0" in Cargo.toml and crates/ui/frontend/package.json
+cargo check -p server                      # refreshes Cargo.lock
+git commit -am "Release 1.0.0-beta.0"
+git push origin dev                        # or merge it via a PR into dev
+git tag v1.0.0-beta.0                      # on that dev commit
+git push origin v1.0.0-beta.0
+```
+
+### Cutting a stable release (from `main`)
+
+```bash
+# on dev: set version = "1.0.0" in both files, commit, merge dev -> main (PR)
+git checkout main && git pull
+git tag v1.0.0                             # on the main commit
+git push origin v1.0.0
+```
+
+`main` receives `dev` as a squash/merge commit, so tag the commit **on `main`**, not the `dev` commit it came from.
+
+### Workflows
+
+- `.github/workflows/release.yml` (**Release**)
+  - Trigger: push of any `v*` tag, or manual dispatch with an existing `tag` (re-publish).
+  - `.github/scripts/release-meta.sh <tag> <sha>` classifies and validates the tag: SemVer syntax, channel (`-<pre>` → pre-release, otherwise stable), the tagged commit is reachable from `origin/dev` (pre-release) or `origin/main` (stable), and both version files match. Any failure stops the release before anything is built. Tests: `sh .github/scripts/release-meta.test.sh` (also run in PR validation).
+  - Runs the full preflight (cargo test/check, frontend tests and build, docs build), then builds the four images (`amd64-avx2`, `arm64-dotprod`, `pc-legacy`, `rpi-legacy`) from the tag, each pushed as `hexagon/fyr:<tag>-<variant>`.
+  - Publishes manifests:
+
+    | | Stable `vX.Y.Z` | Pre-release `vX.Y.Z-<pre>` |
+    |---|---|---|
+    | Optimized multi-arch | `<tag>`, `latest` | `<tag>`, `next` |
+    | Legacy multi-arch | `<tag>-legacy`, `legacy` | `<tag>-legacy`, `next-legacy` |
+    | Per legacy variant | `pc-legacy`, `rpi-legacy` | `next-pc-legacy`, `next-rpi-legacy` |
+
+    Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`.
+  - Creates the GitHub release with generated notes. Pre-releases are marked *pre-release* and never *Latest*; `v0.*` stable tags are also marked pre-release (pre-1.0), as before.
+- `.github/workflows/release-dev.yml` (**Dev Release**)
+  - Trigger: merged PR into `dev` (or manual dispatch). Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check.
 
 Required repository secrets:
 - `DOCKERHUB_USERNAME`
 - `DOCKERHUB_TOKEN`
 
-Operator release commands:
-1. Prepare `dev` and ensure CI/workflows are green.
-2. Merge promotion PR `dev -> main`.
-3. Create and push stable tag:
-
-```bash
-git checkout main
-git pull
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
-
-4. Confirm workflow `Stable Release` completed and images were published.
+After a release, confirm the **Release** run's summary lists the expected Docker tags and that the GitHub release has the right pre-release flag.
 
 ## 6. Documentation Rules
 1. Keep implementation details in developer docs, not user docs.
@@ -711,7 +703,7 @@ Fyr's 1.0 goal: a household, camp or community can run one box (Pi or homelab) a
 6. **PDF via pdf.js — delivered on `next`** (§ 12): pdf.js reader with page memory, bookmarks, `&page=` deep links and client-side in-book search. Remaining: global search and assistant retrieval over PDF text (server-side extraction).
 7. **Backup and portability (remaining):** optional server-side reading progress for guests on shared devices; restoring the messages database without a restart.
 8. **Curated catalog checksums:** fill `sha256` for curated downloads so one-click downloads are verified.
-9. **Release engineering:** 0.9.0 is the pre-release of 1.0 (the stable release workflow marks every `v0.*` tag as a GitHub pre-release). Remaining: verified multi-arch Docker builds, version bump to 1.0.0 (the 0.5.x upgrade guide is in the User Manual §6b; extend it with any new data folders or env vars).
+9. **Release engineering:** 0.9.0 is the pre-release of 1.0 (the release workflow marks every `v0.*` tag as a GitHub pre-release; 1.0 betas use `v1.0.0-beta.N` tags on `dev`, see § 5). Remaining: verified multi-arch Docker builds, version bump to 1.0.0 (the 0.5.x upgrade guide is in the User Manual §6b; extend it with any new data folders or env vars).
 
 ### Known gaps
 - Interrupted URL downloads are not resumed automatically after a restart; the user clicks **Resume** (`POST /api/download/:task_id/retry`). Interrupted local imports are not resumable and must be re-imported.
@@ -880,7 +872,7 @@ Vector maps carry place labels inside compressed tiles. A background worker extr
 
 **Sun times.** `calculateSunEventMinutes` returns UTC minutes; `getLocationClock` shifts them by the same longitude-estimated offset as `timeText` (earlier releases printed UTC) and exposes `daylightLeftMinutes` (`daylightLeft()`: 0 outside sunrise–sunset, `null` without a location or during polar day/night).
 
-**Navigation (`App.vue`).** Sticky frosted top bar (`.topbar`) with the menu built from `navItems` (icons from `components/Icon.vue`; admin tools are icon-only with a tooltip and pushed right). 769–1100 px: all items icon-only. ≤ 1440 px: clock hidden. ≤ 768 px: one compact row (logo, search, language) and a fixed bottom tab bar (`bottomItems`: Overview, Maps, Library, Messages or Search when messaging is off) with **More**, which opens the same menu (`#primary-navigation`) as a bottom sheet with a backdrop; route changes and <kbd>Esc</kbd> close it. Fixed elements reserve `env(safe-area-inset-*)`; `.app-container` is padded so content is never hidden behind the bar. The footer version comes from `package.json` at build time (`__FYR_VERSION__` in `vite.config.js`).
+**Navigation (`App.vue`).** Sticky frosted top bar (`.topbar`) with the menu built from `navItems` (icons from `components/Icon.vue`; admin tools are icon-only with a tooltip and pushed right). 769–1100 px: all items icon-only. ≤ 1440 px: clock hidden. ≤ 768 px: one compact row (logo, search, language) and a fixed bottom tab bar (`bottomItems`: Overview, Maps, Library, Messages or Search when messaging is off) with **More**, which opens the same menu (`#primary-navigation`) as a bottom sheet with a backdrop; route changes and <kbd>Esc</kbd> close it. Fixed elements reserve `env(safe-area-inset-*)`; `.app-container` is padded so content is never hidden behind the bar. The footer version comes from `package.json` at build time (a Vite `define` constant set in `vite.config.js`).
 
 **Design tokens (`src/styles/theme.css`).** Imported once in `main.js`. One dark palette with one accent (lighthouse amber): surfaces `--bg`, `--surface-sunken`, `--surface`, `--surface-2`, `--surface-3`; borders `--border`, `--border-strong`; text `--text`, `--text-muted`, `--text-faint`; accent `--accent`, `--accent-strong`, `--accent-text` (accent-coloured text/links), `--accent-soft`, `--accent-line`, `--on-accent` (text on accent fills — always pair it with an `--accent` background); semantic `--success`, `--danger` (+ `-soft`), `--info`; shape `--radius-sm/--radius/--radius-lg/--radius-pill`, `--ring`; fonts `--font-sans`, `--font-mono`. Use tokens instead of literal colours in new CSS. Page-local aliases (`--panel`, `--line`, `--muted`, …) in Books, Search, Tools and Messages point at these tokens; never redefine `--text` or `--accent` locally. Reader page colours (`READER_THEME_COLORS`, PDF pages) are deliberately separate.
 

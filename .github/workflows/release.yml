@@ -1,53 +1,67 @@
-name: Stable Release
+name: Release
+
+# One tag-driven workflow for versioned releases:
+#
+#   vX.Y.Z-<pre>  (e.g. v1.0.0-beta.0, v1.0.0-rc.1)  tagged on dev  -> pre-release
+#   vX.Y.Z        (e.g. v1.0.0)                     tagged on main -> stable
+#
+# .github/scripts/release-meta.sh validates the tag (SemVer), the branch the
+# tagged commit is on, and that Cargo.toml and package.json carry the same
+# version. Untagged dev snapshots are published by release-dev.yml.
 
 on:
   push:
     tags:
-      - "v*.*.*"
+      - "v*"
   workflow_dispatch:
     inputs:
-      version:
-        description: "Stable version tag (for example v0.4.1)"
+      tag:
+        description: "Existing release tag to (re)publish, e.g. v1.0.0-beta.0 or v1.0.0"
         required: true
         type: string
 
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
 jobs:
   preflight:
-    name: Stable Preflight
+    name: Release Preflight
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.release_tag.outputs.tag }}
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      channel: ${{ steps.meta.outputs.channel }}
+      gh_prerelease: ${{ steps.meta.outputs.gh_prerelease }}
+      make_latest: ${{ steps.meta.outputs.make_latest }}
     permissions:
       contents: read
     steps:
-      - name: Checkout
+      - name: Checkout tag
         uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ github.event.inputs.tag || github.ref_name }}
           fetch-depth: 0
 
-      - name: Resolve Release Tag
-        id: release_tag
+      - name: Classify and validate tag
+        id: meta
         shell: bash
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            TAG="${{ github.event.inputs.version }}"
-            if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "Invalid version format: $TAG"
-              exit 1
-            fi
-            echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          fi
+          sh .github/scripts/release-meta.sh "$TAG" "$(git rev-parse HEAD)" | tee -a "$GITHUB_OUTPUT"
 
-      - name: Ensure Commit Is On Main
+      - name: Summary
         shell: bash
         run: |
-          git fetch origin main
-          if ! git branch -r --contains "$GITHUB_SHA" | grep -q "origin/main"; then
-            echo "Stable release is only allowed from commits reachable from main."
-            exit 1
-          fi
+          {
+            echo "### Releasing ${{ steps.meta.outputs.tag }}"
+            echo "- Channel: **${{ steps.meta.outputs.channel }}** (from \`${{ steps.meta.outputs.branch }}\`)"
+            echo "- GitHub pre-release: ${{ steps.meta.outputs.gh_prerelease }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release script tests
+        run: sh .github/scripts/release-meta.test.sh
 
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
@@ -69,6 +83,10 @@ jobs:
         working-directory: crates/ui/frontend
         run: npm ci
 
+      - name: Frontend Tests
+        working-directory: crates/ui/frontend
+        run: npm test
+
       - name: Build Frontend
         working-directory: crates/ui/frontend
         run: npm run build
@@ -88,8 +106,8 @@ jobs:
         working-directory: docs/build
         run: npm run build
 
-  build-stable-image:
-    name: Build Stable ${{ matrix.name }} Image
+  build-image:
+    name: Build ${{ matrix.name }} Image
     runs-on: ${{ matrix.runner }}
     needs: preflight
     permissions:
@@ -118,8 +136,10 @@ jobs:
             build_args: ""
             cache_scope: fyr-docker-rpi-legacy
     steps:
-      - name: Checkout
+      - name: Checkout tag
         uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.preflight.outputs.tag }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -130,7 +150,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and Push Stable ${{ matrix.name }} Image
+      - name: Build and Push ${{ matrix.name }} Image
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -139,21 +159,23 @@ jobs:
           build-args: ${{ matrix.build_args }}
           cache-from: type=gha,scope=${{ matrix.cache_scope }}
           cache-to: type=gha,mode=max,scope=${{ matrix.cache_scope }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.preflight.outputs.version }}
           tags: |
             hexagon/fyr:${{ needs.preflight.outputs.tag }}-${{ matrix.name }}
 
-  publish-stable-manifests:
-    name: Publish Stable Manifests
+  publish:
+    name: Publish ${{ needs.preflight.outputs.channel }} release
     runs-on: ubuntu-latest
     needs:
       - preflight
-      - build-stable-image
+      - build-image
     permissions:
       contents: write
+    env:
+      TAG: ${{ needs.preflight.outputs.tag }}
+      CHANNEL: ${{ needs.preflight.outputs.channel }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
       - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
@@ -163,35 +185,45 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Publish Stable Optimized Multi-Arch Manifests
+      # Floating tags: stable moves latest/legacy/pc-legacy/rpi-legacy;
+      # pre-releases move next/next-legacy/next-pc-legacy/next-rpi-legacy and
+      # never touch the stable ones.
+      - name: Publish multi-arch manifests
+        shell: bash
         run: |
-          docker buildx imagetools create \
-            -t hexagon/fyr:${{ needs.preflight.outputs.tag }} \
-            -t hexagon/fyr:latest \
-            hexagon/fyr:${{ needs.preflight.outputs.tag }}-amd64-avx2 \
-            hexagon/fyr:${{ needs.preflight.outputs.tag }}-arm64-dotprod
+          if [ "$CHANNEL" = stable ]; then
+            OPT=latest; LEG=legacy; PC=pc-legacy; RPI=rpi-legacy
+          else
+            OPT=next; LEG=next-legacy; PC=next-pc-legacy; RPI=next-rpi-legacy
+          fi
 
-      - name: Publish Stable Legacy Multi-Arch Manifests
-        run: |
           docker buildx imagetools create \
-            -t hexagon/fyr:${{ needs.preflight.outputs.tag }}-legacy \
-            -t hexagon/fyr:legacy \
-            hexagon/fyr:${{ needs.preflight.outputs.tag }}-pc-legacy \
-            hexagon/fyr:${{ needs.preflight.outputs.tag }}-rpi-legacy
+            -t "hexagon/fyr:$TAG" \
+            -t "hexagon/fyr:$OPT" \
+            "hexagon/fyr:$TAG-amd64-avx2" \
+            "hexagon/fyr:$TAG-arm64-dotprod"
 
-      - name: Add per-variant stable tags (pc-legacy, rpi-legacy)
-        run: |
           docker buildx imagetools create \
-            -t hexagon/fyr:pc-legacy \
-            hexagon/fyr:${{ needs.preflight.outputs.tag }}-pc-legacy
-          docker buildx imagetools create \
-            -t hexagon/fyr:rpi-legacy \
-            hexagon/fyr:${{ needs.preflight.outputs.tag }}-rpi-legacy
+            -t "hexagon/fyr:$TAG-legacy" \
+            -t "hexagon/fyr:$LEG" \
+            "hexagon/fyr:$TAG-pc-legacy" \
+            "hexagon/fyr:$TAG-rpi-legacy"
+
+          docker buildx imagetools create -t "hexagon/fyr:$PC" "hexagon/fyr:$TAG-pc-legacy"
+          docker buildx imagetools create -t "hexagon/fyr:$RPI" "hexagon/fyr:$TAG-rpi-legacy"
+
+          {
+            echo "### Docker tags"
+            echo "- \`hexagon/fyr:$TAG\`, \`hexagon/fyr:$OPT\`"
+            echo "- \`hexagon/fyr:$TAG-legacy\`, \`hexagon/fyr:$LEG\`"
+            echo "- \`hexagon/fyr:$PC\`, \`hexagon/fyr:$RPI\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.preflight.outputs.tag }}
+          name: Fyr ${{ needs.preflight.outputs.tag }}
           generate_release_notes: true
-          # 0.x releases are pre-releases of 1.0.
-          prerelease: ${{ startsWith(needs.preflight.outputs.tag, 'v0.') }}
+          prerelease: ${{ needs.preflight.outputs.gh_prerelease == 'true' }}
+          make_latest: ${{ needs.preflight.outputs.make_latest }}
