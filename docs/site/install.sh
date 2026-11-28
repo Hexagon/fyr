@@ -34,7 +34,9 @@ Usage:
   curl -fsSL https://fyr.guide/install.sh | sh -s -- [options] [tag]
 
 Arguments:
-    latest|dev|<tag>       Docker image tag (default: latest, optimized)
+    latest|next|dev|<tag>  Docker image tag (default: latest, optimized).
+                         next = newest pre-release (beta/rc), dev = dev snapshot,
+                         or a version such as v1.0.0 or v1.0.0-beta.0
   update                 Recreate container with latest image (preserves data)
 
 Options:
@@ -59,7 +61,7 @@ Options:
   --help                 Show this help message
 
 Notes:
-    latest/dev/version tags now prefer CPU-optimized images.
+    latest/next/dev/version tags now prefer CPU-optimized images.
     Use --legacy on older or mixed hardware that needs broader compatibility.
   --data-dir and --data-volume are mutually exclusive.
   If neither is given, a named Docker volume 'fyr-data' is used.
@@ -167,6 +169,9 @@ apply_legacy_tag() {
             ;;
         dev)
             echo "dev-$suffix"
+            ;;
+        next)
+            echo "next-$suffix"
             ;;
         amd64-avx2)
             echo "pc-legacy"

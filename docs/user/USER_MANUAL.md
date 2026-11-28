@@ -5,7 +5,7 @@ Fyr is an offline-first content platform for maps, books, and knowledge archives
 It requires no external database, cache server, or other services to run.
 It runs as a local server and is accessed from a browser.
 
-> **Project status:** Fyr 0.9 is a **pre-release** of 1.0. UI details may still change before 1.0.
+> **Project status:** Fyr 1.0 is in **beta** (`1.0.0-beta.0`). UI details may still change before 1.0.0.
 
 ### Related documentation
 - Installation and deployment paths: [fyr.guide/#installation](https://fyr.guide/#installation)
@@ -29,6 +29,18 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- update
 
 ```powershell
 irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update
+```
+
+**Trying a pre-release.** `next` follows the newest beta or release candidate (for example `v1.0.0-beta.0`); you can also name an exact version. The choice is remembered, so later `update` runs stay on it until you switch back with `latest`. `--legacy` works with all of these.
+
+```bash
+curl -fsSL https://fyr.guide/install.sh | sh -s -- next            # newest pre-release
+curl -fsSL https://fyr.guide/install.sh | sh -s -- v1.0.0-beta.0   # exact version
+curl -fsSL https://fyr.guide/install.sh | sh -s -- latest          # back to stable
+```
+
+```powershell
+irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Tag next
 ```
 
 All arguments are documented inline via `--help` (Linux/macOS) or `-Help` (Windows), and the full reference table is available at [fyr.guide/#installation](https://fyr.guide/#installation).
