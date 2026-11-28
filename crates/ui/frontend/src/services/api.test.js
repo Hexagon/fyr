@@ -13,8 +13,8 @@ describe('encodePathPreservingSlashes', () => {
     expect(encodePathPreservingSlashes('/A/Main Page')).toBe('A/Main%20Page')
   })
 
-  it('does not double-encode already encoded segments', () => {
-    expect(encodePathPreservingSlashes('A/Main%20Page')).toBe('A/Main%20Page')
+  it('keeps a literal percent sign that is part of a stored ZIM name', () => {
+    expect(encodePathPreservingSlashes('I/Foo%2C_Bar.jpg')).toBe('I/Foo%252C_Bar.jpg')
   })
 })
 

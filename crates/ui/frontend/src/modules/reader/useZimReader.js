@@ -22,6 +22,18 @@ const decodePathDeep = (value, maxRounds = 3) => {
   return out
 }
 
+// Asset URLs are decoded exactly once: archives store some media names
+// percent-encoded (e.g. "Foo%2C_Bar.jpg", referenced as "Foo%252C_Bar.jpg"),
+// so decoding further would ask for a name that does not exist.
+const decodePathOnce = (value) => {
+  const out = String(value || '')
+  try {
+    return decodeURIComponent(out)
+  } catch {
+    return out
+  }
+}
+
 const toResolvedUrl = (value, articlePath) => {
   if (!value) return null
   try {
@@ -218,7 +230,7 @@ const rewriteNativeZimHtml = (filename, articlePath, html, apiService) => {
     if (!resolved) return raw
     if (resolved.origin !== window.location.origin) return raw
 
-    const normalizedPath = decodePathDeep(resolved.pathname)
+    const normalizedPath = decodePathOnce(resolved.pathname)
     const base = apiService.getZimNativeContentUrl(filename, normalizedPath)
     return `${base}${resolved.search}${resolved.hash}`
   }

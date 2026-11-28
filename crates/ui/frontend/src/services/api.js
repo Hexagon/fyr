@@ -54,25 +54,14 @@ const mapContentItem = (item) => ({
 
 const mapContentArray = (items) => (items && items.length > 0 ? items.map(mapContentItem) : [])
 
-const decodePathSegmentSafe = (segment) => {
-  let value = String(segment || '')
-  for (let i = 0; i < 3; i += 1) {
-    try {
-      const decoded = decodeURIComponent(value)
-      if (decoded === value) break
-      value = decoded
-    } catch {
-      break
-    }
-  }
-  return value
-}
-
+// `path` is a decoded ZIM path. A literal "%" in it is part of the stored
+// name (archives keep some media names percent-encoded), so it is encoded
+// like any other character rather than decoded first.
 const encodePathPreservingSlashes = (path) => {
   return String(path || '')
     .replace(/^\/+/, '')
     .split('/')
-    .map((segment) => encodeURIComponent(decodePathSegmentSafe(segment)))
+    .map((segment) => encodeURIComponent(segment))
     .join('/')
 }
 
