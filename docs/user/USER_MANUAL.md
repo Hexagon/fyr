@@ -234,6 +234,8 @@ The **Use library** setting and your chosen mode are remembered per browser.
 
 The last model you selected is remembered in browser storage. When you re-open the Assistant, Fyr will automatically re-select and attempt to load that model. If the load fails (e.g. the model file was removed), an error message is shown in the chat and you can select another model manually.
 
+On phones and narrow windows the model library sits above the chat. Once a model is chosen it folds into a one-line bar showing the model name, so the chat comes first; tap ▾ to open the library and switch models.
+
 The conversation (including answer sources) is also kept in browser storage until you press **Restart Conversation**. **Regenerate** replaces the last answer instead of appending a duplicate question. If generation fails, the error is shown in the answer bubble; if the model was unloaded meanwhile, select it again in the model library.
 
 ## 3c. Searching Everything
