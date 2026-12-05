@@ -566,7 +566,15 @@ const formatArchitectureLabel = (value) => {
   const normalized = String(value || '').trim().toLowerCase()
   if (!normalized) return null
 
-  const family = { qwen2: 'Qwen2', llama: 'Llama', phi3: 'Phi-3' }[normalized] || value
+  const family = {
+    qwen2: 'Qwen2',
+    qwen3: 'Qwen3',
+    lfm2: 'LFM2',
+    gemma3: 'Gemma 3',
+    llama: 'Llama',
+    phi: 'Phi',
+    phi3: 'Phi-3',
+  }[normalized] || value
   return t('content.curated.family', { family })
 }
 

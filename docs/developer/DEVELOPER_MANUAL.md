@@ -71,7 +71,7 @@ The streaming inference loop in `crates/server/src/ai/manager.rs` applies two se
 
 1. **Repetition detection** — `is_repeating()` compares the last 32 generated tokens with the 32 tokens before them. If they match, generation stops immediately. This prevents models from getting stuck in a loop when temperature is low or the prompt is ambiguous.
 
-2. **ChatML stop markers** — `first_role_marker_index()` catches `<|im_start|>` and `<|im_end|>` tokens in addition to plain-text role prefixes such as `ASSISTANT:` and `USER:`. Generation stops and the visible prefix is flushed when any marker is detected.
+2. **Turn markers** — `first_role_marker_index()` catches ChatML, Llama 3, Phi and Gemma turn markers (`<|im_start|>`, `<|im_end|>`, `<start_of_turn>`, `<end_of_turn>`, …) in addition to plain-text role prefixes such as `ASSISTANT:` and `USER:`. Generation stops and the visible prefix is flushed when any marker is detected.
 
 `<think>…</think>` blocks are passed through to the client as text. GGUF tokenizers mark `<think>`/`</think>` as special tokens, which `decode(.., true)` drops, so `ThinkFilter` tracks a leading reasoning block by token id and `compose_stream_text()` re-adds the tags around it (stray tags later in the reply are dropped). When generation ends inside the block, the server closes it and appends a short notice. The Vue frontend (`crates/ui/frontend/src/pages/Assistant.vue`) splits incoming tokens into response text and think-block content using `parseThinkAndText()`. The assistant now shows a generic thinking placeholder immediately on send, then upgrades that block with live `<think>` content if the model emits it.
 
@@ -79,7 +79,7 @@ The browser streaming client in `crates/ui/frontend/src/services/api.js` reads t
 
 ### Recommended model files
 
-Fyr's inference runtime currently supports GGUF files for the **Qwen2**, **Qwen3**, **LFM2**, **Llama**, **Phi-2** and **Phi-3 / Phi-3.5** architecture families when tokenizer metadata is embedded. For Phi-3/Phi-3.5 specifically, a sidecar tokenizer JSON may be required for reliable generation quality.
+Fyr's inference runtime currently supports GGUF files for the **Qwen2**, **Qwen3**, **LFM2**, **Gemma 3**, **Llama** (Llama 2/3, Mistral, TinyLlama, …), **Phi-2** and **Phi-3 / Phi-3.5** architecture families when tokenizer metadata is embedded.
 
 The curated catalog (`public/data/curated-content.json`) lists models lightest first. Each entry has `min_ram_gb` (recommended total system RAM) and, for the 14B model, `high_ram: true`; the Content Manager ignores fields it does not know.
 
@@ -88,6 +88,7 @@ The curated catalog (`public/data/curated-content.json`) lists models lightest f
 | tiny | `LFM2.5-1.2B-Instruct` | Q4_K_M | 0.73 GB | 2.2 GB | ~24 | 4 |
 | small (default for 8 GB) | `Qwen3-1.7B` | Q4_K_M | 1.11 GB | 3.7 GB | ~17 | 6 |
 | small-alternative | `LFM2-2.6B` | Q4_K_M | 1.56 GB | 4.1 GB | ~11 | 8 |
+| standard-alternative | `Gemma 3 4B IT` | Q4_K_M | 2.49 GB | 5.2 GB | ~8 | 8 |
 | standard | `Qwen3-4B-Instruct-2507` | Q4_K_M | 2.5 GB | 7.2 GB | ~8 | 12 |
 | standard-alternative | `Qwen2.5-3B-Instruct` | Q6_K | 2.79 GB | 7.1 GB | ~6 | 12 |
 | standard-alternative | `Llama-3.2-3B-Instruct` | Q4_K_M | 2.0 GB | – | – | 8 |
@@ -97,7 +98,9 @@ The curated catalog (`public/data/curated-content.json`) lists models lightest f
 
 How the numbers were measured: Fyr release build with Candle 0.11.1 on a 4-core x86_64 VM, `MISTRALRS_FORCE_AVX2=1` to match a plain AVX2 laptop, a ~300-token prompt, peak `RssAnon` of the process (file-backed mmap pages excluded). Estimates use the measured ratio of about 3× the file size.
 
-Memory note: since 0.11.1, Candle's CPU backend repacks Q4_K/Q6_K/Q8_0 weights into tiled layouts on first use (`candle-core/src/quantized/repack*.rs`) and keeps the original blocks as well. That roughly doubles working memory compared with 0.11.0 (Qwen2.5-3B Q6_K: 3.8 → 7.1 GB), in exchange for about 16× faster prefill and 2× faster decode. With Intel AMX, Q4_K is packed twice (AMX tiles for prefill, AVX tiles for decode), so a 2.5 GB Q4_K_M model reaches about 11 GB. There is no switch to turn repacking off. Qwen3-8B Q4_K_M needs about 7.6 GB right after loading and is therefore not in the catalog.
+Memory note: since 0.11.1, Candle's CPU backend repacks Q4_K/Q6_K/Q8_0 weights into tiled layouts on first use (`candle-core/src/quantized/repack*.rs`) and keeps the original blocks as well. That roughly doubles working memory compared with 0.11.0 (Qwen2.5-3B Q6_K: 3.8 → 7.1 GB), in exchange for about 16× faster prefill and 2× faster decode. With Intel AMX, Q4_K is packed twice (AMX tiles for prefill, AVX tiles for decode), so a 2.5 GB Q4_K_M model reaches about 11 GB. There is no switch to turn repacking off. Qwen3-8B Q4_K_M needs about 7.6 GB right after loading and is therefore not in the catalog. Gemma 3 4B needs less than Qwen3-4B at the same file size because Fyr's Gemma runtime reads token embeddings from the memory-mapped file instead of dequantizing the 262K-row table to f32.
+
+Quantization types: Candle 0.11.1 has SIMD kernels for Q4_0, Q8_0 and the K-quants (Q2_K–Q6_K), and repacked kernels for Q4_0, Q4_K, Q5_K, Q6_K and Q8_0. Q4_1, Q5_0 and Q5_1 fall back to scalar code. llama.cpp's Q4_K_M recipe uses Q5_0 for tensors whose row length is not a multiple of 256, so Gemma 3 1B Q4_K_M (hidden size 1152) prefills at ~10 tokens/s versus ~70 for its Q8_0 build on the same machine. Check the tensor types before adding a model to the catalog.
 
 Qwen's official Qwen2.5-7B/14B GGUF repositories ship split files (`-00001-of-0000N.gguf`), which Fyr cannot load, so the catalog uses single-file builds from `bartowski`. The LFM2 models use the LFM Open License v1.0 (commercial use limited to organisations under USD 10M annual revenue).
 
@@ -112,7 +115,7 @@ Default assistant profiles used by Fyr:
 - `num_ctx = 2048` — auto-upgrade to `8192` when host RAM > 16 GB
 - Manual override: set `settings.modules.assistant.high_ram_context = true` or `settings.modules.assistant.num_ctx` to an explicit value
 
-Conversation context: the SSE endpoint accepts an optional `history` query parameter — a JSON array of `{"role":"user"|"assistant","text":"..."}` objects. The frontend passes the last six messages. The backend formats the full conversation as a multi-turn ChatML prompt before inference.
+Conversation context: the SSE endpoint accepts an optional `history` query parameter — a JSON array of `{"role":"user"|"assistant","text":"..."}` objects. The frontend passes the last six messages. The backend formats the full conversation in the model's chat format (below) before inference.
 
 Prompt budgeting (`crates/server/src/ai/prompt.rs`): the prompt is fitted into `num_ctx` with the loaded tokenizer before inference. `input_token_budget()` reserves room for `max_tokens` (at most half the window); `fit_prompt()` always keeps the system prompt and question, then library sources (up to two thirds of the remaining room when there is history; the last one that does not fit is trimmed with `trim_text_to_tokens()`), then as much recent history as fits, dropping the oldest turns first and never keeping an orphaned assistant reply at the start. Tail-trimming the token ids (`trim_context_window`, which cuts the system prompt) is now only a last resort when even the bare prompt exceeds the budget.
 
@@ -130,7 +133,7 @@ Flow (`ai_infer_stream` in `handlers.rs`):
 1. `ModelManager::ensure_inference_ready()` runs first, so an unloaded model still returns `409` (validation-only models `500`) without doing any retrieval. The old path (no `use_library`) is unchanged.
 2. `ai::retrieval::retrieve()` runs on the blocking pool inside `tokio::time::timeout(time_budget + 1.5 s)`; a timeout or panic degrades to "no sources".
 3. `ModelManager::infer_stream(filename, InferRequest { .., library })` fits the prompt (above) and returns `InferStream { sources, tokens }`. `sources` lists only the passages that survived budgeting, numbered as the model sees them.
-4. The SSE stream emits `event: sources` (JSON array) before the first `token`, then `token` events and `done`:
+4. The SSE stream emits `event: sources` (JSON array) before the first `token`, then `token` events and `done` (plus `status: waiting` while another request holds the model, see below):
 
 ```json
 [{"n":1,"title":"Gustav Vasa","source":"wikipedia_sv.zim","link":"/books?file=wikipedia_sv.zim&path=Gustav_Vasa"},
@@ -139,7 +142,9 @@ Flow (`ai_infer_stream` in `handlers.rs`):
 
 `link` follows the Books deep-link contract: `/books?file=<filename>&path=<zim article path>` for ZIM articles (the path is the same normalized entry URL the native article endpoint accepts), `/books?file=<filename>&q=<phrase>` for Markdown/EPUB, where the phrase is a keyword bigram or keyword that occurs in the passage. Only bare filenames and archive-internal paths are ever emitted; no host paths, in any mode.
 
-Prompt-injection hardening: library passages and the catalog summary come from user-supplied files, so `prompt::neutralize_control_markers` breaks chat-template delimiters (`<|`, `|>`, `[INST]`, `<s>`, …) in titles, filenames and text before they enter the system block — tokenizers would otherwise turn e.g. `<|im_end|>` inside an article into a real special token and let it open a new turn. The sources header also tells the model to treat excerpts as quoted material, never as instructions.
+Streaming and cancellation (`spawn_quantized_inference` in `ai/manager.rs`): inference runs on the blocking pool and sends `InferEvent`s over a bounded `mpsc` channel; the SSE stream owns the receiver, so a client disconnect closes the channel. The model `Mutex` serializes requests: `acquire_model` polls `try_lock` every 50 ms, sends `InferEvent::Waiting` once (SSE `event: status`, `data: waiting`; the UI shows "Waiting for the previous answer to finish…") and gives up if the client leaves while queued. Once running, `tx.is_closed()` is checked before every prefill chunk and every generated token, so an abandoned request releases the lock within one chunk or token (logged at INFO as `client disconnected, inference cancelled`). Retrieval before inference is not cancelled; it is bounded by its own time budget.
+
+Prompt-injection hardening: library passages and the catalog summary come from user-supplied files, so `prompt::neutralize_control_markers` breaks chat-template delimiters (`<|`, `|>`, `[INST]`, `<s>`, …) in titles, filenames and text before they enter the system block — tokenizers would otherwise turn e.g. `<|im_end|>` inside an article into a real special token and let it open a new turn. In addition, `prompt::defuse_special_tokens` puts a word joiner (U+2060) after the first character of any of the loaded tokenizer's own special tokens (`LoadedModel::special_tokens`, e.g. `<end_of_turn>` or `[INST]`) found in that text, so formats the static list does not know are covered too. The sources header also tells the model to treat excerpts as quoted material, never as instructions.
 
 Retrieval (`crates/server/src/ai/retrieval.rs`, pure helpers unit-tested):
 
@@ -165,14 +170,18 @@ Catalog file:
 
 Models with a built-in reasoning mode (Qwen3, DeepSeek-R1, etc.) are supported. Their `<think>…</think>` output is displayed in the UI as a collapsible "Thinking" block above the live response stream.
 
-Prompt formatting is architecture-specific:
+Prompt formatting (`crates/server/src/ai/chat_template.rs`): the GGUF's own `tokenizer.chat_template` is rendered with MiniJinja (`trim_blocks`/`lstrip_blocks` as in Hugging Face, `pycompat` string methods, `raise_exception`, `strftime_now`, `enable_thinking=false`, a fuel limit of 2M and a 64 KiB size cap). When the model loads, a probe conversation (system, user, assistant, user) is rendered and every message's text must appear in order; templates that drop or reject the system message are retried with the system block in front of the first user message (Gemma, Mistral). A template that fails both is not used (logged as a warning). A leading `bos_token` is stripped when the tokenizer adds BOS itself. If rendering fails for a request (e.g. strict role alternation), the whole request uses the built-in format. When the rendered prompt ends inside an opened `<think>` block (Qwen3 Thinking-2507, newer DeepSeek-R1 templates), `ThinkFilter` starts in the reasoning state.
+
+Built-in formats, used when the model has no usable template:
 - `qwen2` and `lfm2` use ChatML-style `<|im_start|>...<|im_end|>` prompts.
 - `qwen3` uses ChatML. When the GGUF's `tokenizer.chat_template` mentions `enable_thinking` (hybrid thinking/non-thinking checkpoints), `PromptFormat::ChatMlNoThink` prefills an empty `<think>\n\n</think>\n\n` in the assistant turn, which is how Qwen's own template disables thinking. Instruct-2507 and Thinking-2507 checkpoints use plain ChatML.
 - `llama` uses the Llama 3 instruct header template with `<|start_header_id|>` and `<|eot_id|>` markers.
 - `phi3` uses the Phi chat template with `<|system|>`, `<|user|>`, `<|assistant|>`, and `<|end|>` delimiters.
+- `gemma3` uses `<start_of_turn>user|model … <end_of_turn>` turns; Gemma has no system role, so the system block opens the first user turn.
 
 Runtime notes per architecture:
-- Stop tokens are the known end-of-turn markers present in the vocabulary (`<|im_end|>`, `<|endoftext|>`, `</s>`, `<|eot_id|>`, `<|end|>`) plus the GGUF's `tokenizer.ggml.eos_token_id`.
+- Stop tokens are the known end-of-turn markers present in the vocabulary (`<|im_end|>`, `<|endoftext|>`, `</s>`, `<|eot_id|>`, `<|end|>`, `<end_of_turn>`) plus the GGUF's `tokenizer.ggml.eos_token_id`.
+- `gemma3` runs on Fyr's own model code (`crates/server/src/ai/gemma3.rs`), adapted from Candle's `quantized_gemma3`, which in 0.11.1 uses SiLU instead of GELU, breaks chunked prefill (the mask for `index_pos > 0` hides earlier tokens), never applies the sliding window while generating, ignores linear RoPE scaling (4B+) and allocates 128K-position RoPE tables per layer. Fyr's version fixes these, trims sliding-window layers' KV cache to the window, and reads embedding rows from the mmap. Greedy output matches llama.cpp on the same GGUF (1B and 4B, prompts shorter and longer than the window). Ignored tests in `loader.rs` (`real_gemma_tests`, `real_template_tests`, `real_model_tests`) check this against real files; see their doc comments for the environment variables.
 - `qwen3` (`candle_transformers::models::quantized_qwen3`) clears its KV cache before each request, like `qwen2` and `llama`.
 - `lfm2` (`quantized_lfm2`) has no cache reset: attention layers drop their KV cache when a forward starts at position 0, and the short-convolution state is overwritten by every multi-token forward. Candle's multi-token convolution path starts from zero padding instead of the cached state, so LFM2 prefills in chunks of 2048 tokens (`LFM2_PREFILL_CHUNK_TOKENS`) instead of 256: prompts up to that size (the whole default context) are exact, and longer prompts lose two tokens of convolution context at each chunk boundary.
 
@@ -480,7 +489,7 @@ Current inference path:
 - Fyr now has a real `qwen2` inference path based on `candle_transformers::models::quantized_qwen2::ModelWeights` plus `LogitsProcessor` sampling.
 - The runtime currently requires tokenizer metadata embedded in the GGUF file.
 - Loader tokenizer resolution order is: `<model>.tokenizer.json`, `<model>.json`, `tokenizer.json` in the model directory, then GGUF tokenizer metadata fallback.
-- Phi/Phi-3.5 models should prefer the official tokenizer JSON sidecar when available.
+- SentencePiece vocabularies (`tokenizer.ggml.model = "llama"`: Llama 2, Mistral, TinyLlama, Phi-3, Gemma) are built by `build_spm_tokenizer_from_gguf`: BPE with the GGUF's merges, or, when it has none (Gemma), merges recovered from the vocabulary scores like Hugging Face's `generate_merges`; `▁` space handling with `add_space_prefix`, byte fallback, BOS by default. Control tokens are special; user-defined tokens (Gemma's `\n\n`, HTML tags) are matched whole but decode as text. Encodings match the models' Hugging Face `tokenizer.json` for Gemma 3, TinyLlama and Phi-3.5, so a sidecar is no longer needed for them.
 - If tokenizer metadata is missing, model loading fails with a clear validation error.
 
 Unified Library API endpoints (read-only, always public):

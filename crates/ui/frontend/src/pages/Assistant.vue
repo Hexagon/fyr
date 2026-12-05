@@ -68,7 +68,7 @@
               >
                 <details v-if="shouldShowThinkingBlock(message)" class="think-block" :open="message.isThinking || message.waitingForFirstToken">
                   <summary class="think-summary">{{ message.isThinking || message.waitingForFirstToken ? t('assistant.thinkingActive') : t('assistant.thinking') }}</summary>
-                  <div class="think-content">{{ message.thinkText || t('assistant.preparing') }}<span v-if="message.isThinking || message.waitingForFirstToken" class="think-cursor">▌</span></div>
+                  <div class="think-content">{{ message.thinkText || (message.waitingForModel ? t('assistant.waitingForModel') : t('assistant.preparing')) }}<span v-if="message.isThinking || message.waitingForFirstToken" class="think-cursor">▌</span></div>
                 </details>
                 <div v-html="renderAssistantMarkdown(message)" @click="onMarkdownClick"></div>
                 <p v-if="message.error" class="bubble-error">{{ message.error }}</p>
@@ -412,6 +412,7 @@ const sendPrompt = () => {
     thinkText: '',
     isThinking: false,
     waitingForFirstToken: true,
+    waitingForModel: false,
     streaming: true,
     sources: null,
     error: ''
@@ -439,8 +440,14 @@ const sendPrompt = () => {
       onSources: (sources) => {
         assistantMessage.sources = sources
       },
+      onStatus: (status) => {
+        if (status === 'waiting') {
+          assistantMessage.waitingForModel = true
+        }
+      },
       onToken: (token) => {
         assistantMessage.waitingForFirstToken = false
+        assistantMessage.waitingForModel = false
         assistantMessage.rawText += token
         const parsed = parseThinkAndText(assistantMessage.rawText)
         assistantMessage.text = parsed.text
@@ -478,6 +485,12 @@ const describeStreamError = (error) => {
   const status = error?.response?.status
   if (status === 409) {
     return t('assistant.errors.unloaded')
+  }
+  // fetch() rejects with a TypeError when the connection drops mid-stream
+  // (phone screen off, Wi-Fi blip). The server stops generating once it
+  // notices the client is gone.
+  if (!status && error instanceof TypeError) {
+    return t('assistant.errors.connectionLost')
   }
   return t('assistant.errors.generation', { error: apiService.handleError(error) })
 }

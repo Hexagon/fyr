@@ -14,6 +14,7 @@
       "qwen2",
       "qwen3",
       "lfm2",
+      "gemma3",
       "llama",
       "phi",
       "phi3"
@@ -81,6 +82,23 @@
         "source": "https://huggingface.co/LiquidAI/LFM2-2.6B-GGUF",
         "download_url": "https://huggingface.co/LiquidAI/LFM2-2.6B-GGUF/resolve/main/LFM2-2.6B-Q4_K_M.gguf",
         "sha256": "384bc877b6c37064982f96885bef69e4475919f5969218ed4e3b9399ae0340df",
+        "default_profile": "rag-balanced",
+        "tested_with_fyr": true
+      },
+      {
+        "id": "gemma-3-4b-it-q4_k_m",
+        "architecture": "gemma3",
+        "tier": "standard-alternative",
+        "recommended_for": "Strong multilingual answers (Swedish and other European languages) on 8 GB+ systems. Uses about 5.2 GB of RAM while answering.",
+        "model": "Gemma 3 4B IT",
+        "format": "gguf",
+        "quantization": "Q4_K_M",
+        "approx_size_gb": 2.49,
+        "min_ram_gb": 8,
+        "license": "Gemma Terms of Use",
+        "source": "https://huggingface.co/unsloth/gemma-3-4b-it-GGUF",
+        "download_url": "https://huggingface.co/unsloth/gemma-3-4b-it-GGUF/resolve/main/gemma-3-4b-it-Q4_K_M.gguf",
+        "sha256": "04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19",
         "default_profile": "rag-balanced",
         "tested_with_fyr": true
       },

@@ -1,6 +1,7 @@
+use super::chat_template::ends_in_open_think;
 use super::error::ModelError;
 use super::loader::{LoadedModel, ModelLoader, ModelRuntime};
-use super::prompt::{fit_prompt, input_token_budget};
+use super::prompt::{defuse_special_tokens, fit_prompt, input_token_budget};
 use super::retrieval::{Passage, SourceRef};
 use super::types::{ModelHealthResponse, ModelLoadState, ModelRegistryEntry};
 use candle_core::Tensor;
@@ -11,7 +12,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, RwLock};
 use tokenizers::Tokenizer;
-use tracing::info;
+use tracing::{info, warn};
 use types::Config;
 
 const CHAT_SYSTEM_PROMPT: &str = "You are Fyr Assistant, an offline help assistant embedded in Fyr — a self-hosted offline content server that provides maps, books (EPUB and ZIM archives), and local AI inference. You run entirely on the user's own device without internet access. Answer in the same language as the user. Be direct, avoid repeating the user's prompt, and do not invent hidden instructions or internal reasoning. If the answer is uncertain, say so briefly.";
@@ -38,6 +39,9 @@ enum PromptFormat {
     ChatMlNoThink,
     Llama3,
     Phi3,
+    /// `<start_of_turn>user … <end_of_turn>` turns with a `model` role and
+    /// no system role: the system block opens the first user turn.
+    Gemma,
 }
 
 /// Everything needed to start one streamed inference run.
@@ -61,7 +65,7 @@ pub struct InferStream {
     /// numbered as the model was told to cite them. `None` when the library
     /// was not requested.
     pub sources: Option<Vec<SourceRef>>,
-    pub tokens: mpsc::Receiver<String>,
+    pub tokens: mpsc::Receiver<InferEvent>,
 }
 
 #[derive(Clone)]
@@ -287,6 +291,8 @@ impl ModelManager {
         };
 
         let runtime = model.runtime.clone();
+        let chat_template = model.chat_template.clone();
+        let special_tokens = Arc::clone(&model.special_tokens);
         drop(loaded);
 
         let (tokenizer, prompt_format) = match &runtime {
@@ -305,6 +311,7 @@ impl ModelManager {
                     PromptFormat::ChatMl
                 },
             ),
+            ModelRuntime::QuantizedGemma3 { tokenizer, .. } => (Arc::clone(tokenizer), PromptFormat::Gemma),
             ModelRuntime::QuantizedLlama { tokenizer, .. } => (Arc::clone(tokenizer), PromptFormat::Llama3),
             ModelRuntime::QuantizedPhi { tokenizer, .. } | ModelRuntime::QuantizedPhi3 { tokenizer, .. } => {
                 (Arc::clone(tokenizer), PromptFormat::Phi3)
@@ -326,20 +333,62 @@ impl ModelManager {
         // Tokenizing the candidate prompts is CPU work; keep it off the async
         // workers like the inference itself.
         let fitted = tokio::task::spawn_blocking(move || {
+            // Text from the user's files must not spell out this model's
+            // special tokens (`<end_of_turn>`, `[INST]`, ...).
+            let app_context = defuse_special_tokens(&app_context, &special_tokens);
+            let library = library.map(|passages| {
+                passages
+                    .into_iter()
+                    .map(|passage| Passage {
+                        title: defuse_special_tokens(&passage.title, &special_tokens),
+                        file: defuse_special_tokens(&passage.file, &special_tokens),
+                        text: defuse_special_tokens(&passage.text, &special_tokens),
+                        ..passage
+                    })
+                    .collect::<Vec<_>>()
+            });
             let count = |text: &str| {
                 tokenizer
                     .encode(text, true)
                     .map(|encoding| encoding.len())
                     .unwrap_or_else(|_| text.len() / 3 + 1)
             };
-            fit_prompt(
-                |hist, system_context| format_prompt(hist, &prompt, system_context, prompt_format),
+            let template_failed = std::cell::Cell::new(false);
+            let fitted = fit_prompt(
+                |hist, system_context| {
+                    if let Some(template) = chat_template.as_deref().filter(|_| !template_failed.get()) {
+                        match template.render(&system_block(system_context), hist, &prompt) {
+                            Ok(text) => return text,
+                            Err(error) => {
+                                // E.g. a template that only accepts strictly
+                                // alternating roles. Use the built-in format
+                                // for the whole request.
+                                warn!("chat template failed to render ({error}); using the built-in prompt format");
+                                template_failed.set(true);
+                            }
+                        }
+                    }
+                    format_prompt(hist, &prompt, system_context, prompt_format)
+                },
                 count,
                 &app_context,
                 &history,
                 library.as_deref(),
                 input_budget,
-            )
+            );
+            if template_failed.get() {
+                // Candidates rendered before the failure used the template;
+                // render the chosen one again in the built-in format.
+                return fit_prompt(
+                    |hist, system_context| format_prompt(hist, &prompt, system_context, prompt_format),
+                    count,
+                    &app_context,
+                    &history,
+                    library.as_deref(),
+                    input_budget,
+                );
+            }
+            fitted
         })
         .await
         .map_err(|e| ModelError::Internal(format!("prompt preparation task failed: {}", e)))?;
@@ -352,8 +401,9 @@ impl ModelManager {
                 .collect::<Vec<_>>()
         });
         let formatted_prompt = fitted.text;
+        let reasoning_prefilled = ends_in_open_think(&formatted_prompt);
 
-        let (tx, rx) = mpsc::channel::<String>(32);
+        let (tx, rx) = mpsc::channel::<InferEvent>(32);
 
         match runtime {
             ModelRuntime::QuantizedQwen2 {
@@ -367,6 +417,7 @@ impl ModelManager {
                     eos_token_ids,
                     tx,
                     formatted_prompt,
+                    reasoning_prefilled,
                     temperature,
                     max_tokens,
                     input_budget,
@@ -387,6 +438,7 @@ impl ModelManager {
                     eos_token_ids,
                     tx,
                     formatted_prompt,
+                    reasoning_prefilled,
                     temperature,
                     max_tokens,
                     input_budget,
@@ -406,6 +458,7 @@ impl ModelManager {
                     eos_token_ids,
                     tx,
                     formatted_prompt,
+                    reasoning_prefilled,
                     temperature,
                     max_tokens,
                     input_budget,
@@ -415,6 +468,26 @@ impl ModelManager {
                     // short-convolution state is overwritten by every
                     // multi-token forward (a chat prompt is never one token).
                     |_| {},
+                    |model, input, index_pos| model.forward(input, index_pos),
+                );
+            }
+            ModelRuntime::QuantizedGemma3 {
+                model,
+                tokenizer,
+                eos_token_ids,
+            } => {
+                spawn_quantized_inference(
+                    model,
+                    tokenizer,
+                    eos_token_ids,
+                    tx,
+                    formatted_prompt,
+                    reasoning_prefilled,
+                    temperature,
+                    max_tokens,
+                    input_budget,
+                    PREFILL_CHUNK_TOKENS,
+                    |model| model.clear_kv_cache(),
                     |model, input, index_pos| model.forward(input, index_pos),
                 );
             }
@@ -429,6 +502,7 @@ impl ModelManager {
                     eos_token_ids,
                     tx,
                     formatted_prompt,
+                    reasoning_prefilled,
                     temperature,
                     max_tokens,
                     input_budget,
@@ -448,6 +522,7 @@ impl ModelManager {
                     eos_token_ids,
                     tx,
                     formatted_prompt,
+                    reasoning_prefilled,
                     temperature,
                     max_tokens,
                     input_budget,
@@ -467,6 +542,7 @@ impl ModelManager {
                     eos_token_ids,
                     tx,
                     formatted_prompt,
+                    reasoning_prefilled,
                     temperature,
                     max_tokens,
                     input_budget,
@@ -576,12 +652,69 @@ fn tokens_per_second(tokens: usize, elapsed: Duration) -> f64 {
     }
 }
 
+/// One item of an inference stream.
+#[derive(Clone, Debug, PartialEq)]
+pub enum InferEvent {
+    /// Another request holds the model; this one waits for it to finish.
+    /// Sent at most once, before any token.
+    Waiting,
+    /// Streamed text (answer, reasoning tags, or an error message).
+    Token(String),
+}
+
+/// How often a request waiting for the model checks whether its client is
+/// still connected.
+const MODEL_WAIT_POLL: Duration = Duration::from_millis(50);
+
+/// True when the client dropped the stream (closed tab, lost connection).
+/// Inference stops at the next prefill chunk or token so the model lock is
+/// released for the next request instead of computing an answer nobody reads.
+fn client_disconnected(tx: &mpsc::Sender<InferEvent>) -> bool {
+    if tx.is_closed() {
+        info!("client disconnected, inference cancelled");
+        true
+    } else {
+        false
+    }
+}
+
+/// Lock the model for one request. While another request holds it, the client
+/// is told once ([`InferEvent::Waiting`]) and the wait ends early if the client
+/// disconnects, so abandoned requests never queue up behind a busy model.
+fn acquire_model<'a, M>(
+    model: &'a std::sync::Mutex<M>,
+    tx: &mpsc::Sender<InferEvent>,
+) -> Option<std::sync::MutexGuard<'a, M>> {
+    let mut notified = false;
+    loop {
+        match model.try_lock() {
+            Ok(guard) => return Some(guard),
+            Err(std::sync::TryLockError::Poisoned(_)) => {
+                let _ = tx.blocking_send(InferEvent::Token("Model lock poisoned during inference.".to_string()));
+                return None;
+            }
+            Err(std::sync::TryLockError::WouldBlock) => {
+                if !notified {
+                    notified = true;
+                    let _ = tx.blocking_send(InferEvent::Waiting);
+                }
+                if client_disconnected(tx) {
+                    return None;
+                }
+                std::thread::sleep(MODEL_WAIT_POLL);
+            }
+        }
+    }
+}
+
 fn spawn_quantized_inference<M, FReset, FForward>(
     model: Arc<std::sync::Mutex<M>>,
     tokenizer: Arc<Tokenizer>,
     eos_token_ids: Vec<u32>,
-    tx: mpsc::Sender<String>,
+    tx: mpsc::Sender<InferEvent>,
     formatted_prompt: String,
+    // The prompt ends inside an opened `<think>` block.
+    reasoning_prefilled: bool,
     temperature: f64,
     max_tokens: usize,
     // Prompt token budget (num_ctx minus the reserved output room); the
@@ -590,14 +723,15 @@ fn spawn_quantized_inference<M, FReset, FForward>(
     prefill_chunk_tokens: usize,
     reset_cache: FReset,
     forward: FForward,
-) where
+) -> tokio::task::JoinHandle<()>
+where
     M: Send + 'static,
     FReset: Fn(&mut M) + Send + 'static,
     FForward: Fn(&mut M, &Tensor, usize) -> candle_core::Result<Tensor> + Send + 'static,
 {
     tokio::task::spawn_blocking(move || {
-        let send_error = |message: String, tx: &mpsc::Sender<String>| {
-            let _ = tx.blocking_send(message);
+        let send_error = |message: String, tx: &mpsc::Sender<InferEvent>| {
+            let _ = tx.blocking_send(InferEvent::Token(message));
         };
 
         let encoding = match tokenizer.encode(formatted_prompt, true) {
@@ -619,13 +753,12 @@ fn spawn_quantized_inference<M, FReset, FForward>(
         // performance debugging (see AGENTS.md CPU optimization notes).
         let mut timing = InferenceTiming::new();
 
-        let mut model = match model.lock() {
-            Ok(model) => model,
-            Err(_) => {
-                send_error("Model lock poisoned during inference.".to_string(), &tx);
-                return;
-            }
+        let Some(mut model) = acquire_model(&model, &tx) else {
+            return;
         };
+        if client_disconnected(&tx) {
+            return;
+        }
 
         reset_cache(&mut model);
 
@@ -636,13 +769,16 @@ fn spawn_quantized_inference<M, FReset, FForward>(
         let mut generated_ids: Vec<u32> = Vec::new();
         let mut emitted_len = 0usize;
         let mut last_logits = None;
-        let mut think_filter = ThinkFilter::new(&tokenizer);
+        let mut think_filter = ThinkFilter::new(&tokenizer, reasoning_prefilled);
         let mut reasoning_ids: Vec<u32> = Vec::new();
         let mut reasoning_text = String::new();
         let mut answer_text = String::new();
 
         // Prefill the KV cache in chunks to avoid very large one-shot tensors/masks on long prompts.
         for chunk in token_ids.chunks(prefill_chunk_tokens.max(1)) {
+            if client_disconnected(&tx) {
+                return;
+            }
             let input = match Tensor::new(chunk, &device).and_then(|tensor| tensor.unsqueeze(0)) {
                 Ok(tensor) => tensor,
                 Err(error) => {
@@ -664,12 +800,17 @@ fn spawn_quantized_inference<M, FReset, FForward>(
                 Err(_) => logits,
             });
 
-                        index_pos += chunk.len();
+            index_pos += chunk.len();
         }
 
         timing.mark_prefill_done(token_ids.len());
 
         for _ in 0..max_tokens {
+            // A delta is not sent for every token (reasoning tags, partial
+            // UTF-8), so a failed send alone would notice a disconnect late.
+            if client_disconnected(&tx) {
+                return;
+            }
             let Some(logits) = last_logits.take() else {
                 send_error("Inference failed: no logits available after prompt prefill.".to_string(), &tx);
                 return;
@@ -719,7 +860,8 @@ fn spawn_quantized_inference<M, FReset, FForward>(
 
             if stream_text.len() > emitted_len && stream_text.is_char_boundary(emitted_len) {
                 let delta = &stream_text[emitted_len..];
-                if tx.blocking_send(delta.to_string()).is_err() {
+                if tx.blocking_send(InferEvent::Token(delta.to_string())).is_err() {
+                    info!("client disconnected, inference cancelled");
                     return;
                 }
                 emitted_len = stream_text.len();
@@ -753,9 +895,9 @@ fn spawn_quantized_inference<M, FReset, FForward>(
         }
 
         if think_filter.in_reasoning() {
-            let _ = tx.blocking_send(format!("</think>{REASONING_EXHAUSTED_NOTICE}"));
+            let _ = tx.blocking_send(InferEvent::Token(format!("</think>{REASONING_EXHAUSTED_NOTICE}")));
         }
-    });
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -790,8 +932,20 @@ struct ThinkFilter {
 }
 
 impl ThinkFilter {
-    fn new(tokenizer: &Tokenizer) -> Self {
+    fn new(tokenizer: &Tokenizer, reasoning_prefilled: bool) -> Self {
         Self::from_ids(tokenizer.token_to_id("<think>"), tokenizer.token_to_id("</think>"))
+            .with_prefilled_reasoning(reasoning_prefilled)
+    }
+
+    /// The prompt already opened the `<think>` block (the model's chat
+    /// template does that for some reasoning models), so generation starts
+    /// inside the reasoning.
+    fn with_prefilled_reasoning(mut self, prefilled: bool) -> Self {
+        if prefilled && self.close.is_some() {
+            self.state = ThinkState::Reasoning;
+            self.saw_reasoning = true;
+        }
+        self
     }
 
     fn from_ids(open: Option<u32>, close: Option<u32>) -> Self {
@@ -869,17 +1023,22 @@ fn format_chat_prompt(history: &[(String, String)], prompt: &str, app_context: &
     format_prompt(history, prompt, app_context, PromptFormat::ChatMl)
 }
 
+/// Fyr's system prompt followed by the catalog and library context.
+fn system_block(app_context: &str) -> String {
+    if app_context.is_empty() {
+        CHAT_SYSTEM_PROMPT.to_string()
+    } else {
+        format!("{}\n\n{}", CHAT_SYSTEM_PROMPT, app_context)
+    }
+}
+
 fn format_prompt(
     history: &[(String, String)],
     prompt: &str,
     app_context: &str,
     prompt_format: PromptFormat,
 ) -> String {
-    let system_block = if app_context.is_empty() {
-        CHAT_SYSTEM_PROMPT.to_string()
-    } else {
-        format!("{}\n\n{}", CHAT_SYSTEM_PROMPT, app_context)
-    };
+    let system_block = system_block(app_context);
 
     match prompt_format {
         PromptFormat::ChatMl => format_chatml_prompt(history, prompt, &system_block),
@@ -890,6 +1049,7 @@ fn format_prompt(
         }
         PromptFormat::Llama3 => format_llama3_prompt(history, prompt, &system_block),
         PromptFormat::Phi3 => format_phi3_prompt(history, prompt, &system_block),
+        PromptFormat::Gemma => format_gemma_prompt(history, prompt, &system_block),
     }
 }
 
@@ -965,6 +1125,29 @@ fn format_phi3_prompt(history: &[(String, String)], prompt: &str, system_block: 
     output
 }
 
+/// Gemma's chat format: the system block opens the first user turn, as
+/// Gemma's own template does. The tokenizer adds `<bos>` itself.
+fn format_gemma_prompt(history: &[(String, String)], prompt: &str, system_block: &str) -> String {
+    let system = system_block.trim();
+    let mut pending_system = !system.is_empty();
+    let mut output = String::new();
+    let turns = history
+        .iter()
+        .map(|(role, text)| (if role == "assistant" { "model" } else { "user" }, text.as_str()))
+        .chain(std::iter::once(("user", prompt)));
+    for (role, text) in turns {
+        let text = text.trim();
+        if role == "user" && pending_system {
+            pending_system = false;
+            output.push_str(&format!("<start_of_turn>user\n{system}\n\n{text}<end_of_turn>\n"));
+        } else {
+            output.push_str(&format!("<start_of_turn>{role}\n{text}<end_of_turn>\n"));
+        }
+    }
+    output.push_str("<start_of_turn>model\n");
+    output
+}
+
 fn first_role_marker_index(text: &str) -> Option<usize> {
     // Text-style role prefixes that are only valid at line start
     const LINE_MARKERS: [&str; 8] = [
@@ -978,7 +1161,9 @@ fn first_role_marker_index(text: &str) -> Option<usize> {
         "\nUSER:",
     ];
     // ChatML control tokens – stop at any position in the output
-    const CONTROL_MARKERS: [&str; 8] = [
+    const CONTROL_MARKERS: [&str; 10] = [
+        "<start_of_turn>",
+        "<end_of_turn>",
         "<|im_start|>",
         "<|im_end|>",
         "<|start_header_id|>",
@@ -1135,6 +1320,20 @@ mod tests {
     }
 
     #[test]
+    fn format_gemma_prompt_merges_system_into_first_user_turn() {
+        let history = vec![
+            ("user".to_string(), "Hi".to_string()),
+            ("assistant".to_string(), "Hello!".to_string()),
+        ];
+        let result = format_prompt(&history, "Thanks", "", PromptFormat::Gemma);
+        assert!(result.starts_with("<start_of_turn>user\nYou are Fyr Assistant"));
+        assert!(result.contains("\n\nHi<end_of_turn>\n<start_of_turn>model\nHello!<end_of_turn>\n"));
+        assert!(result.ends_with("<start_of_turn>user\nThanks<end_of_turn>\n<start_of_turn>model\n"));
+        assert_eq!(result.matches("You are Fyr Assistant").count(), 1);
+        assert!(!result.contains("system"));
+    }
+
+    #[test]
     fn format_chatml_no_think_prefills_empty_think_block() {
         let history = vec![("assistant".to_string(), "Earlier answer".to_string())];
         let result = format_prompt(&history, "Hello", "", PromptFormat::ChatMlNoThink);
@@ -1183,6 +1382,19 @@ mod tests {
         let mut filter = ThinkFilter::from_ids(Some(OPEN), Some(CLOSE));
         assert_eq!(routes(&mut filter, &[1, OPEN, 2, CLOSE]), vec![Answer, Tag, Answer, Tag]);
         assert_eq!(compose_stream_text(&filter, "", "  Hi"), "  Hi");
+    }
+
+    #[test]
+    fn think_filter_starts_in_reasoning_when_template_opened_the_block() {
+        let mut filter = ThinkFilter::from_ids(Some(10), Some(11)).with_prefilled_reasoning(true);
+        assert!(filter.in_reasoning());
+        assert_eq!(
+            routes(&mut filter, &[1, 2, 11, 3]),
+            vec![ThinkRoute::Reasoning, ThinkRoute::Reasoning, ThinkRoute::Tag, ThinkRoute::Answer]
+        );
+        assert_eq!(compose_stream_text(&filter, "plan", "\n\nHello"), "<think>plan</think>Hello");
+        let inert = ThinkFilter::from_ids(None, None).with_prefilled_reasoning(true);
+        assert!(!inert.in_reasoning(), "no closing token, nothing to fold");
     }
 
     #[test]
@@ -1283,7 +1495,13 @@ mod tests {
     #[test]
     fn prompt_with_sources_numbers_them_in_every_template() {
         let sources = sample_sources();
-        for format in [PromptFormat::ChatMl, PromptFormat::ChatMlNoThink, PromptFormat::Llama3, PromptFormat::Phi3] {
+        for format in [
+            PromptFormat::ChatMl,
+            PromptFormat::ChatMlNoThink,
+            PromptFormat::Llama3,
+            PromptFormat::Phi3,
+            PromptFormat::Gemma,
+        ] {
             let context = crate::ai::prompt::compose_system_context("Catalog", Some(&sources));
             let prompt = format_prompt(&[], "Vem var Gustav Vasa?", &context, format);
             let system_end = prompt.find("Vem var Gustav Vasa?").unwrap();
@@ -1349,5 +1567,134 @@ mod tests {
     fn trim_context_window_keeps_full_prompt_when_under_limit() {
         let tokens: Vec<u32> = (0..4).collect();
         assert_eq!(trim_context_window(&tokens, 8), tokens);
+    }
+
+    // --- Client disconnect cancels inference (#100) ---
+
+    mod cancellation {
+        use super::super::{spawn_quantized_inference, InferEvent};
+        use candle_core::Tensor;
+        use std::collections::HashMap;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::{Arc, Mutex};
+        use tokenizers::models::wordlevel::WordLevel;
+        use tokenizers::pre_tokenizers::whitespace::Whitespace;
+        use tokenizers::Tokenizer;
+        use tokio::sync::mpsc;
+
+        struct Dummy;
+
+        fn tokenizer() -> Arc<Tokenizer> {
+            let vocab: HashMap<String, u32> =
+                [("a", 0), ("b", 1), ("<unk>", 2)].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+            let model = WordLevel::builder().vocab(vocab.into_iter().collect()).unk_token("<unk>".to_string()).build().unwrap();
+            let mut tokenizer = Tokenizer::new(model);
+            tokenizer.with_pre_tokenizer(Some(Whitespace {}));
+            Arc::new(tokenizer)
+        }
+
+        /// Runs inference on a dummy model whose forward call number `pause_at`
+        /// waits for `go`; returns the forward call counter.
+        fn run(
+            model: Arc<Mutex<Dummy>>,
+            tx: mpsc::Sender<InferEvent>,
+            prompt_tokens: usize,
+            chunk: usize,
+            pause_at: usize,
+            go: std::sync::mpsc::Receiver<()>,
+        ) -> (Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
+            let calls = Arc::new(AtomicUsize::new(0));
+            let counter = Arc::clone(&calls);
+            let go = Mutex::new(go);
+            let prompt = vec!["a"; prompt_tokens].join(" ");
+            let handle = spawn_quantized_inference(
+                model,
+                tokenizer(),
+                vec![],
+                tx,
+                prompt,
+                false,
+                0.0,
+                64,
+                4096,
+                chunk,
+                |_| {},
+                move |_, _, _| {
+                    let call = counter.fetch_add(1, Ordering::SeqCst) + 1;
+                    if call == pause_at {
+                        let _ = go.lock().unwrap().recv();
+                    }
+                    Tensor::zeros((1, 3), candle_core::DType::F32, &candle_core::Device::Cpu)
+                },
+            );
+            (calls, handle)
+        }
+
+        #[tokio::test]
+        async fn closed_stream_never_runs_the_model() {
+            let (tx, rx) = mpsc::channel(32);
+            drop(rx);
+            let (_go_tx, go) = std::sync::mpsc::channel();
+            let (calls, handle) = run(Arc::new(Mutex::new(Dummy)), tx, 4, 1, 0, go);
+            handle.await.unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 0);
+        }
+
+        #[tokio::test]
+        async fn disconnect_during_prefill_stops_at_next_chunk() {
+            let (tx, rx) = mpsc::channel(32);
+            let (go_tx, go) = std::sync::mpsc::channel();
+            // Eight prompt tokens in chunks of one; the second chunk pauses.
+            let (calls, handle) = run(Arc::new(Mutex::new(Dummy)), tx, 8, 1, 2, go);
+            while calls.load(Ordering::SeqCst) < 2 {
+                tokio::task::yield_now().await;
+            }
+            drop(rx);
+            go_tx.send(()).unwrap();
+            handle.await.unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 2);
+        }
+
+        #[tokio::test]
+        async fn disconnect_during_decode_stops_at_next_token() {
+            let (tx, mut rx) = mpsc::channel(32);
+            let (go_tx, go) = std::sync::mpsc::channel();
+            // One prefill call, then the first decode forward pauses.
+            let (calls, handle) = run(Arc::new(Mutex::new(Dummy)), tx, 2, 512, 2, go);
+            assert_eq!(rx.recv().await, Some(InferEvent::Token("a".to_string())));
+            while calls.load(Ordering::SeqCst) < 2 {
+                tokio::task::yield_now().await;
+            }
+            drop(rx);
+            go_tx.send(()).unwrap();
+            handle.await.unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 2);
+        }
+
+        #[tokio::test]
+        async fn waiting_request_reports_busy_model_and_gives_up_when_client_leaves() {
+            let model = Arc::new(Mutex::new(Dummy));
+            let busy = Arc::clone(&model);
+            let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+            let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+            let holder = std::thread::spawn(move || {
+                let _guard = busy.lock().unwrap();
+                locked_tx.send(()).unwrap();
+                let _ = release_rx.recv();
+            });
+            locked_rx.recv().unwrap();
+
+            let (tx, mut rx) = mpsc::channel(32);
+            let (_go_tx, go) = std::sync::mpsc::channel();
+            let (calls, handle) = run(Arc::clone(&model), tx, 4, 1, 0, go);
+            assert_eq!(rx.recv().await, Some(InferEvent::Waiting));
+            drop(rx);
+            // The abandoned request leaves the queue without waiting for the lock.
+            handle.await.unwrap();
+            release_tx.send(()).unwrap();
+            holder.join().unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 0);
+            assert!(model.try_lock().is_ok());
+        }
     }
 }

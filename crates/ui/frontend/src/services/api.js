@@ -117,6 +117,10 @@ const dispatchInferenceEvent = (parsed, handlers = {}) => {
       // Library sources ("ask your library"); sent once, before any token.
       handlers.onSources?.(parseSourcesEvent(parsed.data))
       return false
+    case 'status':
+      // `waiting`: another request holds the model; sent before any token.
+      handlers.onStatus?.(parsed.data)
+      return false
     case 'done':
       handlers.onDone?.()
       return true

@@ -1,4 +1,6 @@
+use super::chat_template::ChatTemplate;
 use super::error::ModelError;
+use super::gemma3;
 use super::types::ModelMetadata;
 use candle_core::quantized::gguf_file;
 use candle_core::quantized::gguf_file::Value;
@@ -15,22 +17,15 @@ use std::fs::File;
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use tokenizers::tokenizer::SplitDelimiterBehavior;
+use tracing::{info, warn};
 use tokenizers::{
-    decoders::metaspace::{Metaspace as MetaspaceDecoder, PrependScheme},
-    decoders::{byte_level::ByteLevel as ByteLevelDecoder, DecoderWrapper},
+    decoders::sequence::Sequence as DecoderSequence,
+    decoders::{byte_fallback::ByteFallback, fuse::Fuse, strip::Strip, DecoderWrapper},
     models::bpe::{BPE, Vocab},
-    models::unigram::Unigram,
-    normalizers::{unicode::NFC, NormalizerWrapper},
-    pre_tokenizers::{
-        byte_level::ByteLevel as ByteLevelPre,
-        metaspace::Metaspace,
-        sequence::Sequence,
-        split::{Split, SplitPattern},
-        PreTokenizerWrapper,
+    normalizers::{
+        prepend::Prepend, replace::Replace, utils::Sequence as NormalizerSequence, NormalizerWrapper,
     },
-    processors::sequence::Sequence as ProcessorSequence,
-    processors::{byte_level::ByteLevel as ByteLevelProcessor, PostProcessorWrapper},
+    processors::PostProcessorWrapper,
     AddedToken, Tokenizer,
 };
 
@@ -40,6 +35,12 @@ const PHI3_MAX_CONTEXT_LENGTH: u32 = 8192;
 pub struct LoadedModel {
     pub metadata: ModelMetadata,
     pub runtime: ModelRuntime,
+    /// The GGUF's own chat template, when it renders correctly; otherwise
+    /// the architecture's built-in prompt format is used.
+    pub chat_template: Option<Arc<ChatTemplate>>,
+    /// Special-token strings of the tokenizer. Library text containing one
+    /// is defused before it goes into a prompt.
+    pub special_tokens: Arc<Vec<String>>,
 }
 
 #[derive(Clone)]
@@ -64,6 +65,11 @@ pub enum ModelRuntime {
         tokenizer: Arc<Tokenizer>,
         eos_token_ids: Vec<u32>,
     },
+    QuantizedGemma3 {
+        model: Arc<Mutex<gemma3::ModelWeights>>,
+        tokenizer: Arc<Tokenizer>,
+        eos_token_ids: Vec<u32>,
+    },
     QuantizedLlama {
         model: Arc<Mutex<quantized_llama::ModelWeights>>,
         tokenizer: Arc<Tokenizer>,
@@ -81,6 +87,21 @@ pub enum ModelRuntime {
     },
 }
 
+impl ModelRuntime {
+    pub fn tokenizer(&self) -> Option<&Arc<Tokenizer>> {
+        match self {
+            ModelRuntime::ValidationOnly { .. } => None,
+            ModelRuntime::QuantizedQwen2 { tokenizer, .. }
+            | ModelRuntime::QuantizedQwen3 { tokenizer, .. }
+            | ModelRuntime::QuantizedLfm2 { tokenizer, .. }
+            | ModelRuntime::QuantizedGemma3 { tokenizer, .. }
+            | ModelRuntime::QuantizedLlama { tokenizer, .. }
+            | ModelRuntime::QuantizedPhi { tokenizer, .. }
+            | ModelRuntime::QuantizedPhi3 { tokenizer, .. } => Some(tokenizer),
+        }
+    }
+}
+
 impl LoadedModel {
     pub fn supports_inference(&self) -> bool {
         matches!(
@@ -88,6 +109,7 @@ impl LoadedModel {
             ModelRuntime::QuantizedQwen2 { .. }
                 | ModelRuntime::QuantizedQwen3 { .. }
                 | ModelRuntime::QuantizedLfm2 { .. }
+                | ModelRuntime::QuantizedGemma3 { .. }
                 | ModelRuntime::QuantizedLlama { .. }
                 | ModelRuntime::QuantizedPhi { .. }
                 | ModelRuntime::QuantizedPhi3 { .. }
@@ -100,6 +122,7 @@ impl LoadedModel {
             ModelRuntime::QuantizedQwen2 { .. }
             | ModelRuntime::QuantizedQwen3 { .. }
             | ModelRuntime::QuantizedLfm2 { .. }
+            | ModelRuntime::QuantizedGemma3 { .. }
             | ModelRuntime::QuantizedLlama { .. }
             | ModelRuntime::QuantizedPhi { .. }
             | ModelRuntime::QuantizedPhi3 { .. } => None,
@@ -158,15 +181,25 @@ impl ModelLoader {
             .unwrap_or("unknown.gguf")
             .to_string();
 
-                let runtime = match architecture.as_deref() {
+        let template_source = chat_template(&content);
+        let token_text = |key: &str| {
+            let tokens = content.metadata.get("tokenizer.ggml.tokens")?.to_vec().ok()?;
+            let id = gguf_value_to_u32(content.metadata.get(key)?).ok()?;
+            tokens.get(id as usize)?.to_string().ok().cloned()
+        };
+        let bos_token = token_text("tokenizer.ggml.bos_token_id");
+        let eos_token = token_text("tokenizer.ggml.eos_token_id");
+
+        let runtime = match architecture.as_deref() {
             Some("qwen2") => load_quantized_qwen2_runtime(path, &mmap, content, &filename)?,
             Some("qwen3") => load_quantized_qwen3_runtime(path, &mmap, content, &filename)?,
             Some("lfm2") => load_quantized_lfm2_runtime(path, &mmap, content, &filename)?,
+            Some("gemma3") => load_quantized_gemma3_runtime(path, &mmap, content, &filename)?,
             Some("llama") => load_quantized_llama_runtime(path, &mmap, content, &filename)?,
             Some("phi") => load_quantized_phi_runtime(path, &mmap, content, &filename)?,
             Some("phi3") => load_quantized_phi3_runtime(path, &mmap, content, &filename)?,
             _ => ModelRuntime::ValidationOnly {
-                reason: Some("Inference is not implemented for this model architecture in Fyr yet. Supported architectures are qwen2, qwen3, lfm2, llama, phi, and phi3.".to_string()),
+                reason: Some("Inference is not implemented for this model architecture in Fyr yet. Supported architectures are qwen2, qwen3, lfm2, gemma3, llama, phi, and phi3.".to_string()),
             },
         };
 
@@ -178,9 +211,35 @@ impl ModelLoader {
             has_tokenizer_metadata,
         };
 
+        let tokenizer = runtime.tokenizer().cloned();
+        let chat_template = match (&tokenizer, template_source) {
+            (Some(tokenizer), Some(source)) => {
+                let adds_bos = tokenizer_adds_bos(tokenizer, bos_token.as_deref());
+                match ChatTemplate::new(&source, bos_token, eos_token, adds_bos) {
+                    Ok(template) => {
+                        info!(model = %metadata.filename, "using the model's chat template");
+                        Some(Arc::new(template))
+                    }
+                    Err(reason) => {
+                        warn!(
+                            model = %metadata.filename,
+                            "not using the model's chat template ({reason}); using the built-in prompt format"
+                        );
+                        None
+                    }
+                }
+            }
+            _ => None,
+        };
+        let special_tokens = tokenizer
+            .map(|tokenizer| special_token_strings(&tokenizer))
+            .unwrap_or_default();
+
         Ok(LoadedModel {
             metadata,
             runtime,
+            chat_template,
+            special_tokens: Arc::new(special_tokens),
         })
     }
 }
@@ -247,6 +306,55 @@ fn load_quantized_lfm2_runtime(
         tokenizer: Arc::new(tokenizer.clone()),
         eos_token_ids: eos_token_ids(&tokenizer, eos_id),
     })
+}
+
+fn load_quantized_gemma3_runtime(
+    path: &Path,
+    mmap: &Arc<Mmap>,
+    content: gguf_file::Content,
+    filename: &str,
+) -> Result<ModelRuntime, ModelError> {
+    let tokenizer = load_tokenizer(path, &content, filename)?;
+    let eos_id = metadata_eos_token_id(&content);
+    let device = candle_core::Device::Cpu;
+    let mut cursor = Cursor::new(&mmap[..]);
+    let model = gemma3::ModelWeights::from_gguf(Arc::clone(mmap), content, &mut cursor, &device)
+        .map_err(|e| ModelError::GgufParse(e.to_string()))?;
+
+    Ok(ModelRuntime::QuantizedGemma3 {
+        model: Arc::new(Mutex::new(model)),
+        tokenizer: Arc::new(tokenizer.clone()),
+        eos_token_ids: eos_token_ids(&tokenizer, eos_id),
+    })
+}
+
+/// Whether encoding text adds the BOS token by itself.
+fn tokenizer_adds_bos(tokenizer: &Tokenizer, bos_token: Option<&str>) -> bool {
+    let Some(bos_id) = bos_token.and_then(|token| tokenizer.token_to_id(token)) else {
+        return false;
+    };
+    tokenizer
+        .encode("a", true)
+        .map(|encoding| encoding.get_ids().first() == Some(&bos_id))
+        .unwrap_or(false)
+}
+
+/// Special tokens that could be spelled out in plain text (`<|im_end|>`,
+/// `<end_of_turn>`, `[INST]`, ...).
+fn special_token_strings(tokenizer: &Tokenizer) -> Vec<String> {
+    let mut tokens: Vec<String> = tokenizer
+        .get_added_tokens_decoder()
+        .values()
+        .filter(|token| token.special)
+        .map(|token| token.content.clone())
+        .filter(|content| {
+            content.chars().count() >= 3
+                && content.chars().any(|c| !c.is_alphanumeric() && !c.is_whitespace())
+        })
+        .collect();
+    tokens.sort();
+    tokens.dedup();
+    tokens
 }
 
 fn chat_template(content: &gguf_file::Content) -> Option<String> {
@@ -366,8 +474,10 @@ fn load_tokenizer(
         Err(error) => {
             let model_kind = tokenizer_model_kind(content).unwrap_or_else(|| "unknown".to_string());
             if model_kind == "llama" {
-                // Candle 0.11 only accepts `gpt2` here; some Phi GGUFs expose the same BPE metadata under `llama`.
-                return build_bpe_tokenizer_from_gguf(content).map_err(|fallback_error| {
+                // Candle 0.11 only accepts `gpt2` here. `llama` is
+                // SentencePiece (Llama 2, Mistral, Phi-3, Gemma), with or
+                // without a merges list.
+                return build_spm_tokenizer_from_gguf(content).map_err(|fallback_error| {
                     ModelError::InferenceFailed(format!(
                         "failed to build tokenizer from GGUF metadata for {filename}: {error}; llama-compat fallback failed: {fallback_error}"
                     ))
@@ -401,33 +511,6 @@ fn load_sidecar_tokenizer(model_path: &Path) -> Option<Tokenizer> {
     }
 
     None
-}
-
-struct TokenizerPipeline {
-    normalizer: Option<NormalizerWrapper>,
-    pretokenizer: Option<PreTokenizerWrapper>,
-    decoder: Option<DecoderWrapper>,
-    post_processor: Option<PostProcessorWrapper>,
-}
-
-impl TokenizerPipeline {
-    fn apply(self, tokenizer: &mut Tokenizer) -> Result<(), ModelError> {
-        if let Some(normalizer) = self.normalizer {
-            tokenizer
-                .with_normalizer(Some(normalizer))
-                .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
-        }
-        if let Some(pretokenizer) = self.pretokenizer {
-            tokenizer.with_pre_tokenizer(Some(pretokenizer));
-        }
-        if let Some(decoder) = self.decoder {
-            tokenizer.with_decoder(Some(decoder));
-        }
-        if let Some(post_processor) = self.post_processor {
-            tokenizer.with_post_processor(Some(post_processor));
-        }
-        Ok(())
-    }
 }
 
 fn tokenizer_model_kind(content: &gguf_file::Content) -> Option<String> {
@@ -516,52 +599,6 @@ fn merges_from_value(value: &gguf_file::Value) -> Result<Vec<(String, String)>, 
         .collect()
 }
 
-fn pre_tokenizer_sequence(
-    regex: &str,
-    byte_level: ByteLevelPre,
-) -> Result<PreTokenizerWrapper, ModelError> {
-    let split = Split::new(
-        SplitPattern::Regex(regex.to_string()),
-        SplitDelimiterBehavior::Isolated,
-        false,
-    )
-    .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
-
-    Ok(Sequence::new(vec![split.into(), byte_level.into()]).into())
-}
-
-fn pipeline_from_pre(pre: &str) -> Result<TokenizerPipeline, ModelError> {
-    const REGEX_QWEN2: &str = r"(?:'[sS]|'[tT]|'[rR][eE]|'[vV][eE]|'[mM]|'[lL][lL]|'[dD])|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
-    const REGEX_LLAMA3: &str = r"(?:'[sS]|'[tT]|'[rR][eE]|'[vV][eE]|'[mM]|'[lL][lL]|'[dD])|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+";
-
-    Ok(match pre {
-        "qwen2" => TokenizerPipeline {
-            normalizer: Some(NFC.into()),
-            pretokenizer: Some(pre_tokenizer_sequence(
-                REGEX_QWEN2,
-                ByteLevelPre::new(false, false, false),
-            )?),
-            decoder: Some(ByteLevelDecoder::new(false, false, false).into()),
-            post_processor: Some(ByteLevelProcessor::new(false, false, false).into()),
-        },
-        "smaug-bpe" | "lfm2" | "llama3" => TokenizerPipeline {
-            normalizer: None,
-            pretokenizer: Some(pre_tokenizer_sequence(
-                REGEX_LLAMA3,
-                ByteLevelPre::new(false, true, false),
-            )?),
-            decoder: Some(ByteLevelDecoder::new(true, true, true).into()),
-            post_processor: Some(ByteLevelProcessor::new(true, false, true).into()),
-        },
-        _ => TokenizerPipeline {
-            normalizer: None,
-            pretokenizer: Some(ByteLevelPre::default().into()),
-            decoder: Some(ByteLevelDecoder::default().into()),
-            post_processor: Some(ByteLevelProcessor::default().into()),
-        },
-    })
-}
-
 fn template_processor(
     tokens: &[String],
     bos_id: Option<u32>,
@@ -625,200 +662,90 @@ fn template_processor(
     Some(PostProcessorWrapper::Template(processor))
 }
 
-fn build_bpe_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tokenizer, ModelError> {
-    let model_kind = metadata_value(content, "tokenizer.ggml.model")?
-        .to_string()
-        .map_err(|error| ModelError::InferenceFailed(error.to_string()))?
-        .to_lowercase();
-
-    if model_kind != "gpt2" && model_kind != "llama" {
-        return Err(ModelError::InferenceFailed(format!(
-            "unsupported tokenizer model `{model_kind}`"
-        )));
-    }
-
+/// SentencePiece (`tokenizer.ggml.model = "llama"`) vocabularies without a
+/// merges list, such as Gemma, Llama 2 and Mistral. SentencePiece BPE merges
+/// the adjacent pair whose merged piece scores highest, so the merges are
+/// recovered from the vocabulary and its scores, the same way Hugging Face
+/// converts these models (`generate_merges`) and llama.cpp tokenizes them.
+fn build_spm_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tokenizer, ModelError> {
     let tokens = value_to_string_array(
         metadata_value(content, "tokenizer.ggml.tokens")?,
         "tokenizer.ggml.tokens",
     )?;
+    let scores: Vec<f64> = match metadata_value(content, "tokenizer.ggml.scores") {
+        Ok(value) => value
+            .to_vec()
+            .map_err(|error| {
+                ModelError::InferenceFailed(format!("`tokenizer.ggml.scores` is not an array: {error}"))
+            })?
+            .iter()
+            .map(gguf_value_to_f64)
+            .collect::<Result<_, _>>()?,
+        // Without scores the vocabulary order is the merge priority.
+        Err(_) => (0..tokens.len()).map(|id| -(id as f64)).collect(),
+    };
+    let token_types: Vec<u32> = match metadata_value(content, "tokenizer.ggml.token_type") {
+        Ok(gguf_file::Value::Array(values)) => values
+            .iter()
+            .map(gguf_value_to_u32)
+            .collect::<Result<_, _>>()?,
+        _ => Vec::new(),
+    };
+
+    let merges = match metadata_value(content, "tokenizer.ggml.merges") {
+        Ok(value) => merges_from_value(value)?,
+        Err(_) => spm_merges(&tokens, &scores),
+    };
     let vocab: Vocab = tokens
         .iter()
         .enumerate()
         .map(|(index, token)| (token.clone(), index as u32))
         .collect();
-    let merges = match metadata_value(content, "tokenizer.ggml.merges") {
-        Ok(value) => merges_from_value(value)?,
-        Err(_) => {
-            return build_unigram_tokenizer_from_gguf(content);
-        }
-    };
-
-    let mut builder = BPE::builder().vocab_and_merges(vocab, merges);
-
-    if let Ok(value) = metadata_value(content, "tokenizer.ggml.unk_token_id") {
-        let token_id = gguf_value_to_u32(value)?;
-        if let Some(token) = tokens.get(token_id as usize) {
-            builder = builder.unk_token(token.clone());
-        }
+    let mut builder = BPE::builder()
+        .vocab_and_merges(vocab, merges)
+        .fuse_unk(true)
+        .byte_fallback(tokens.iter().any(|token| is_byte_token(token)));
+    let unk_id = metadata_value(content, "tokenizer.ggml.unknown_token_id")
+        .or_else(|_| metadata_value(content, "tokenizer.ggml.unk_token_id"))
+        .and_then(gguf_value_to_u32)
+        .ok();
+    if let Some(token) = unk_id.and_then(|id| tokens.get(id as usize)) {
+        builder = builder.unk_token(token.clone());
     }
-
-    if let Ok(value) = metadata_value(content, "tokenizer.ggml.byte_fallback") {
-        let byte_fallback = value
-            .to_bool()
-            .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
-        builder = builder.byte_fallback(byte_fallback);
-    }
-
-    if let Ok(value) = metadata_value(content, "tokenizer.ggml.ignore_merges") {
-        let ignore_merges = value
-            .to_bool()
-            .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
-        builder = builder.ignore_merges(ignore_merges);
-    }
-
     let bpe = builder
         .build()
         .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
     let mut tokenizer = Tokenizer::new(bpe);
 
-    let pre = metadata_value(content, "tokenizer.ggml.pre")
-        .and_then(|value| {
-            value
-                .to_string()
-                .map(|pre| pre.to_string())
-                .map_err(|error| ModelError::InferenceFailed(error.to_string()))
-        })
-        .unwrap_or_else(|_| "gpt2".to_string());
-    let pipeline = pipeline_from_pre(pre.as_str())?;
-    let post_processor_base = pipeline.post_processor.clone();
-
-    let add_bos = metadata_value(content, "tokenizer.ggml.add_bos_token")
+    // SentencePiece encodes spaces as `▁` and, unless the model says
+    // otherwise, prefixes the text with one (Gemma does not).
+    let add_space_prefix = metadata_value(content, "tokenizer.ggml.add_space_prefix")
         .and_then(|value| {
             value
                 .to_bool()
                 .map_err(|error| ModelError::InferenceFailed(error.to_string()))
         })
-        .unwrap_or(false);
-    let add_eos = metadata_value(content, "tokenizer.ggml.add_eos_token")
-        .and_then(|value| {
-            value
-                .to_bool()
-                .map_err(|error| ModelError::InferenceFailed(error.to_string()))
-        })
-        .unwrap_or(false);
-    let bos_id = metadata_value(content, "tokenizer.ggml.bos_token_id")
-        .and_then(gguf_value_to_u32)
-        .ok();
-    let eos_id = metadata_value(content, "tokenizer.ggml.eos_token_id")
-        .and_then(gguf_value_to_u32)
-        .ok();
-
-    pipeline.apply(&mut tokenizer)?;
-
-    let template = template_processor(&tokens, bos_id, eos_id, add_bos, add_eos);
-    if template.is_some() || post_processor_base.is_some() {
-        let mut processors = Vec::new();
-        if let Some(processor) = post_processor_base {
-            processors.push(processor);
-        }
-        if let Some(processor) = template {
-            processors.push(processor);
-        }
-        let post_processor = if processors.len() == 1 {
-            processors.pop().expect("single processor exists")
-        } else {
-            ProcessorSequence::new(processors).into()
-        };
-        tokenizer.with_post_processor(Some(post_processor));
+        .unwrap_or(true);
+    let replace = |from: &str, to: &str| {
+        Replace::new(from, to).map_err(|error| ModelError::InferenceFailed(error.to_string()))
+    };
+    let mut normalizers: Vec<NormalizerWrapper> = Vec::new();
+    if add_space_prefix {
+        normalizers.push(Prepend::new("▁".to_string()).into());
     }
-
-    if let Ok(gguf_file::Value::Array(values)) = metadata_value(content, "tokenizer.ggml.token_type") {
-        let mut special_tokens = Vec::new();
-        for (index, value) in values.iter().enumerate() {
-            let token_type = gguf_value_to_u32(value)?;
-            let is_special = matches!(token_type, 2..=5);
-            if is_special {
-                if let Some(token) = tokens.get(index) {
-                    special_tokens.push(AddedToken::from(token.clone(), true));
-                }
-            }
-        }
-        if !special_tokens.is_empty() {
-            tokenizer
-                .add_special_tokens(special_tokens)
-                .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
-        }
-    }
-
-    let mut explicit_special_ids = HashSet::new();
-    for key in [
-        "tokenizer.ggml.bos_token_id",
-        "tokenizer.ggml.eos_token_id",
-        "tokenizer.ggml.pad_token_id",
-        "tokenizer.ggml.sep_token_id",
-        "tokenizer.ggml.unk_token_id",
-    ] {
-        if let Ok(value) = metadata_value(content, key) {
-            explicit_special_ids.insert(gguf_value_to_u32(value)?);
-        }
-    }
-    if !explicit_special_ids.is_empty() {
-        let special_tokens: Vec<_> = explicit_special_ids
-            .into_iter()
-            .filter_map(|id| tokens.get(id as usize))
-            .map(|token| AddedToken::from(token.clone(), true))
-            .collect();
-        if !special_tokens.is_empty() {
-            tokenizer
-                .add_special_tokens(special_tokens)
-                .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
-        }
-    }
-
-    Ok(tokenizer)
-}
-
-fn build_unigram_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tokenizer, ModelError> {
-    let tokens = value_to_string_array(
-        metadata_value(content, "tokenizer.ggml.tokens")?,
-        "tokenizer.ggml.tokens",
-    )?;
-
-    let scores_value = metadata_value(content, "tokenizer.ggml.scores")?;
-    let scores = scores_value.to_vec().map_err(|error| {
-        ModelError::InferenceFailed(format!("`tokenizer.ggml.scores` is not an array: {error}"))
-    })?;
-
-    let pieces: Vec<(String, f64)> = tokens
-        .iter()
-        .enumerate()
-        .map(|(index, token)| {
-            let score = scores
-                .get(index)
-                .map(gguf_value_to_f64)
-                .transpose()?
-                .unwrap_or(0.0);
-            Ok((token.clone(), score))
-        })
-        .collect::<Result<Vec<_>, ModelError>>()?;
-
-    let unk_id = metadata_value(content, "tokenizer.ggml.unknown_token_id")
-        .or_else(|_| metadata_value(content, "tokenizer.ggml.unk_token_id"))
-        .and_then(gguf_value_to_u32)
-        .ok()
-        .map(|id| id as usize);
-
-    let model = Unigram::from(pieces, unk_id, false)
+    normalizers.push(replace(" ", "▁")?.into());
+    tokenizer
+        .with_normalizer(Some(NormalizerSequence::new(normalizers)))
         .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
-    let mut tokenizer = Tokenizer::new(model);
-
-    let metaspace = Metaspace::new('▁', PrependScheme::Always, true);
-    tokenizer.with_pre_tokenizer(Some(PreTokenizerWrapper::from(metaspace.clone())));
-    tokenizer.with_decoder(Some(DecoderWrapper::from(MetaspaceDecoder::new(
-        '▁',
-        PrependScheme::Always,
-        true,
-    ))));
+    let mut decoders: Vec<DecoderWrapper> = vec![
+        replace("▁", " ")?.into(),
+        ByteFallback::default().into(),
+        Fuse::default().into(),
+    ];
+    if add_space_prefix {
+        decoders.push(Strip::new(' ', 1, 0).into());
+    }
+    tokenizer.with_decoder(Some(DecoderSequence::new(decoders)));
 
     let add_bos = metadata_value(content, "tokenizer.ggml.add_bos_token")
         .and_then(|value| {
@@ -826,7 +753,7 @@ fn build_unigram_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tok
                 .to_bool()
                 .map_err(|error| ModelError::InferenceFailed(error.to_string()))
         })
-        .unwrap_or(false);
+        .unwrap_or(true); // llama.cpp's default for SentencePiece
     let add_eos = metadata_value(content, "tokenizer.ggml.add_eos_token")
         .and_then(|value| {
             value
@@ -840,42 +767,99 @@ fn build_unigram_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tok
     let eos_id = metadata_value(content, "tokenizer.ggml.eos_token_id")
         .and_then(gguf_value_to_u32)
         .ok();
-
     if let Some(template) = template_processor(&tokens, bos_id, eos_id, add_bos, add_eos) {
         tokenizer.with_post_processor(Some(template));
     }
 
-    let mut explicit_special_ids = HashSet::new();
+    // Control tokens (type 3) are special and dropped when decoding.
+    // User-defined tokens (type 4, e.g. Gemma's "\n\n" and HTML tags) are
+    // matched whole in the input but are ordinary text when decoding.
+    let mut special_ids: HashSet<u32> = token_types
+        .iter()
+        .enumerate()
+        .filter(|(_, kind)| matches!(**kind, 2 | 3))
+        .map(|(index, _)| index as u32)
+        .collect();
     for key in [
         "tokenizer.ggml.bos_token_id",
         "tokenizer.ggml.eos_token_id",
         "tokenizer.ggml.pad_token_id",
         "tokenizer.ggml.padding_token_id",
-        "tokenizer.ggml.sep_token_id",
         "tokenizer.ggml.unk_token_id",
         "tokenizer.ggml.unknown_token_id",
     ] {
         if let Ok(value) = metadata_value(content, key) {
-            explicit_special_ids.insert(gguf_value_to_u32(value)?);
+            special_ids.insert(gguf_value_to_u32(value)?);
         }
     }
-    if !explicit_special_ids.is_empty() {
-        let special_tokens: Vec<_> = explicit_special_ids
-            .into_iter()
-            .filter_map(|id| tokens.get(id as usize))
-            .map(|token| AddedToken::from(token.clone(), true))
-            .collect();
-        if !special_tokens.is_empty() {
-            tokenizer
-                .add_special_tokens(special_tokens)
-                .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
-        }
-    }
+    let mut special_ids: Vec<u32> = special_ids.into_iter().collect();
+    special_ids.sort_unstable();
+    let special_tokens: Vec<AddedToken> = special_ids
+        .into_iter()
+        .filter_map(|id| tokens.get(id as usize))
+        .map(|token| AddedToken::from(token.clone(), true))
+        .collect();
+    let user_tokens: Vec<AddedToken> = token_types
+        .iter()
+        .enumerate()
+        .filter(|(_, kind)| **kind == 4)
+        .filter_map(|(index, _)| tokens.get(index))
+        .map(|token| AddedToken::from(token.clone(), false).normalized(false))
+        .collect();
+    tokenizer
+        .add_special_tokens(special_tokens)
+        .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
+    tokenizer
+        .add_tokens(user_tokens)
+        .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
 
     Ok(tokenizer)
 }
 
-fn open_runtime_reader(path: &Path) -> Result<Mmap, ModelError> {
+fn is_byte_token(token: &str) -> bool {
+    token.len() == 6 && token.starts_with("<0x") && token.ends_with('>')
+}
+
+/// Merge rules for a SentencePiece BPE vocabulary: every split of a piece
+/// into two pieces of the vocabulary, ranked by the merged piece's score
+/// (then the longer left and right parts first), as Hugging Face's
+/// `generate_merges` does.
+fn spm_merges(tokens: &[String], scores: &[f64]) -> Vec<(String, String)> {
+    let index: std::collections::HashMap<&str, usize> = tokens
+        .iter()
+        .enumerate()
+        .map(|(id, token)| (token.as_str(), id))
+        .collect();
+    let mut merges: Vec<(usize, usize, f64)> = Vec::new();
+    let mut local: Vec<(usize, usize)> = Vec::new();
+    for (id, piece) in tokens.iter().enumerate() {
+        local.clear();
+        for (split, _) in piece.char_indices().skip(1) {
+            if let (Some(&left), Some(&right)) =
+                (index.get(&piece[..split]), index.get(&piece[split..]))
+            {
+                local.push((left, right));
+            }
+        }
+        local.sort_unstable();
+        let score = scores.get(id).copied().unwrap_or(0.0);
+        merges.extend(local.iter().map(|&(left, right)| (left, right, score)));
+    }
+    let chars = |id: usize| tokens[id].chars().count();
+    // Stable sort, highest priority first.
+    merges.sort_by(|a, b| {
+        b.2.partial_cmp(&a.2)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| chars(b.0).cmp(&chars(a.0)))
+            .then_with(|| chars(b.1).cmp(&chars(a.1)))
+    });
+    merges
+        .into_iter()
+        .map(|(left, right, _)| (tokens[left].clone(), tokens[right].clone()))
+        .collect()
+}
+
+fn open_runtime_reader(path: &Path) -> Result<Arc<Mmap>, ModelError> {
     let file = File::open(path)
         .map_err(|e| ModelError::ImportFailed(format!("{} ({})", path.display(), e)))?;
 
@@ -884,13 +868,21 @@ fn open_runtime_reader(path: &Path) -> Result<Mmap, ModelError> {
     // the usual mmap caveat (undefined behavior if the backing file changes
     // size concurrently) does not apply in normal operation.
     unsafe { Mmap::map(&file) }
+        .map(Arc::new)
         .map_err(|e| ModelError::ImportFailed(format!("{} ({})", path.display(), e)))
 }
 
 /// Stop tokens: the well-known end-of-turn markers the vocabulary has, plus
 /// the GGUF's own `tokenizer.ggml.eos_token_id`.
 fn eos_token_ids(tokenizer: &Tokenizer, metadata_eos: Option<u32>) -> Vec<u32> {
-    let mut ids: Vec<u32> = ["<|im_end|>", "<|endoftext|>", "</s>", "<|eot_id|>", "<|end|>"]
+    let mut ids: Vec<u32> = [
+        "<|im_end|>",
+        "<|endoftext|>",
+        "</s>",
+        "<|eot_id|>",
+        "<|end|>",
+        "<end_of_turn>",
+    ]
         .into_iter()
         .filter_map(|token| tokenizer.token_to_id(token))
         .collect();
@@ -912,5 +904,234 @@ mod tests {
         assert!(template_supports_thinking_toggle(hybrid));
         let instruct = "{%- for message in messages %}<|im_start|>{{ message.role }}{%- endfor %}";
         assert!(!template_supports_thinking_toggle(instruct));
+    }
+}
+
+/// Checks against real model files, skipped unless the paths are set:
+///
+/// ```sh
+/// FYR_TEST_SPM_GGUF=/path/model.gguf FYR_TEST_SPM_TOKENIZER=/path/tokenizer.json \
+///   cargo test -p server --release spm_tokenizer_matches_reference -- --ignored --nocapture
+/// ```
+#[cfg(test)]
+mod real_model_tests {
+    use super::*;
+
+    const SAMPLES: &[&str] = &[
+        "Hello world",
+        " leading space and  double  spaces ",
+        "Gustav Vasa var kung av Sverige 1523–1560. Ölands södra udde, Åre, Malmö!",
+        "Line one\n\nLine two\n\n\n\tTabbed   text\r\nWindows",
+        "Numbers 1234567 and 3.14159, code: fn main() { println!(\"hi\"); }",
+        "Emoji 🚀🔥 and CJK 東京は日本の首都です。 Привет мир",
+        "<start_of_turn>user\nWhat is <b>bold</b>?<end_of_turn>\n<start_of_turn>model\n",
+        "Ünïcödé ﬁ ligature, zero\u{200b}width, a\u{0301} combining",
+        "   ",
+        "",
+    ];
+
+    #[test]
+    #[ignore]
+    fn spm_tokenizer_matches_reference() {
+        let (Ok(gguf), Ok(reference)) = (
+            std::env::var("FYR_TEST_SPM_GGUF"),
+            std::env::var("FYR_TEST_SPM_TOKENIZER"),
+        ) else {
+            eprintln!("FYR_TEST_SPM_GGUF / FYR_TEST_SPM_TOKENIZER not set; skipping");
+            return;
+        };
+        let mmap = open_runtime_reader(Path::new(&gguf)).unwrap();
+        let content = gguf_file::Content::read(&mut Cursor::new(&mmap[..])).unwrap();
+        let started = std::time::Instant::now();
+        let ours = build_spm_tokenizer_from_gguf(&content).unwrap();
+        eprintln!("built tokenizer in {:?}", started.elapsed());
+        let reference = Tokenizer::from_file(&reference).unwrap();
+
+        let mut long = String::new();
+        if let Ok(path) = std::env::var("FYR_TEST_SPM_TEXT") {
+            long = std::fs::read_to_string(path).unwrap();
+        }
+        let mut mismatches = 0;
+        for text in SAMPLES.iter().copied().chain(long.split("\n\n")) {
+            let a = ours.encode(text, true).unwrap();
+            let b = reference.encode(text, true).unwrap();
+            if a.get_ids() != b.get_ids() {
+                mismatches += 1;
+                eprintln!("MISMATCH {text:?}\n ours: {:?}\n  ref: {:?}", a.get_tokens(), b.get_tokens());
+            }
+            let decoded = ours.decode(a.get_ids(), true).unwrap();
+            let expected = reference.decode(b.get_ids(), true).unwrap();
+            assert_eq!(decoded, expected, "decode differs for {text:?}");
+        }
+        assert_eq!(mismatches, 0);
+    }
+}
+
+/// Runs a real Gemma 3 GGUF, skipped unless `FYR_TEST_GEMMA_GGUF` is set:
+/// prints greedy continuations (for comparison with llama.cpp) and checks
+/// that chunked prefill gives the same logits as a single pass.
+#[cfg(test)]
+mod real_gemma_tests {
+    use super::*;
+    use candle_core::Tensor;
+
+    fn greedy(
+        model: &mut gemma3::ModelWeights,
+        tokenizer: &Tokenizer,
+        eos: &[u32],
+        prompt: &str,
+        chunk: usize,
+        steps: usize,
+    ) -> (Vec<u32>, Vec<f32>) {
+        let device = candle_core::Device::Cpu;
+        let ids = tokenizer.encode(prompt, true).unwrap().get_ids().to_vec();
+        eprintln!("prompt tokens: {}", ids.len());
+        model.clear_kv_cache();
+        let started = std::time::Instant::now();
+        let mut pos = 0;
+        let mut logits = None;
+        for part in ids.chunks(chunk) {
+            let input = Tensor::new(part, &device).unwrap().unsqueeze(0).unwrap();
+            logits = Some(model.forward(&input, pos).unwrap().squeeze(0).unwrap());
+            pos += part.len();
+        }
+        eprintln!("prefill {} tokens (chunk {chunk}) in {:?}", ids.len(), started.elapsed());
+        let first_logits = logits.clone().unwrap().to_vec1::<f32>().unwrap();
+        let started = std::time::Instant::now();
+        let mut out = Vec::new();
+        for _ in 0..steps {
+            let next = logits
+                .take()
+                .unwrap()
+                .argmax(0)
+                .unwrap()
+                .to_scalar::<u32>()
+                .unwrap();
+            if eos.contains(&next) {
+                break;
+            }
+            out.push(next);
+            let input = Tensor::new(&[next], &device).unwrap().unsqueeze(0).unwrap();
+            logits = Some(model.forward(&input, pos).unwrap().squeeze(0).unwrap());
+            pos += 1;
+        }
+        eprintln!("decode {} tokens in {:?}", out.len(), started.elapsed());
+        (out, first_logits)
+    }
+
+    #[test]
+    #[ignore]
+    fn gemma3_generates_and_chunked_prefill_matches() {
+        let Ok(path) = std::env::var("FYR_TEST_GEMMA_GGUF") else {
+            eprintln!("FYR_TEST_GEMMA_GGUF not set; skipping");
+            return;
+        };
+        let loaded = ModelLoader::load(Path::new(&path)).unwrap();
+        let template = loaded.chat_template.as_ref().expect("Gemma's own template is usable");
+        let history = vec![
+            ("user".to_string(), "Hi".to_string()),
+            ("assistant".to_string(), "Hello!".to_string()),
+        ];
+        assert_eq!(
+            template.render("System text", &history, "Thanks").unwrap(),
+            "<start_of_turn>user\nSystem text\n\nHi<end_of_turn>\n<start_of_turn>model\nHello!<end_of_turn>\n<start_of_turn>user\nThanks<end_of_turn>\n<start_of_turn>model\n"
+        );
+        assert!(loaded.special_tokens.iter().any(|token| token == "<end_of_turn>"));
+        let ModelRuntime::QuantizedGemma3 {
+            model,
+            tokenizer,
+            eos_token_ids,
+        } = loaded.runtime
+        else {
+            panic!("not a Gemma 3 runtime");
+        };
+        let mut model = model.lock().unwrap();
+        let steps = std::env::var("FYR_TEST_STEPS").ok().and_then(|v| v.parse().ok()).unwrap_or(40);
+
+        let prompt = "<start_of_turn>user\nWhat is the capital of Sweden? Answer in one sentence.<end_of_turn>\n<start_of_turn>model\n";
+        let (ids, _) = greedy(&mut model, &tokenizer, &eos_token_ids, prompt, 256, steps);
+        eprintln!("SHORT ids: {ids:?}\nSHORT text: {:?}", tokenizer.decode(&ids, true).unwrap());
+
+        // A prompt longer than the 512-token sliding window, prefilled in one
+        // pass and in 100-token chunks.
+        let repeat = std::env::var("FYR_TEST_REPEAT").ok().and_then(|v| v.parse().ok()).unwrap_or(60);
+        let filler = "The quick brown fox jumps over the lazy dog near the river bank. ".repeat(repeat);
+        let long = format!("<start_of_turn>user\n{filler}\nHow many times did the fox jump? Reply briefly.<end_of_turn>\n<start_of_turn>model\n");
+        let (one_ids, one_logits) = greedy(&mut model, &tokenizer, &eos_token_ids, &long, 4096, steps);
+        let (chunk_ids, chunk_logits) = greedy(&mut model, &tokenizer, &eos_token_ids, &long, 100, steps);
+        eprintln!("LONG ids: {one_ids:?}\nLONG text: {:?}", tokenizer.decode(&one_ids, true).unwrap());
+        eprintln!("CHUNKED ids: {chunk_ids:?}");
+        let max_diff = one_logits
+            .iter()
+            .zip(&chunk_logits)
+            .map(|(a, b)| (a - b).abs())
+            .fold(0f32, f32::max);
+        eprintln!("max logit diff one-pass vs chunked: {max_diff}");
+        if let Ok(dir) = std::env::var("FYR_TEST_DUMP_DIR") {
+            let dump = |name: &str, values: &[f32]| {
+                let text: Vec<String> = values.iter().map(|v| v.to_string()).collect();
+                std::fs::write(format!("{dir}/{name}"), text.join("\n")).unwrap();
+            };
+            dump("one.txt", &one_logits);
+            dump("chunked.txt", &chunk_logits);
+        }
+        // Candle picks different quantized matmul kernels for different
+        // batch sizes, so logits are not bit-identical (Candle's own Llama
+        // differs by ~0.6 here too); a masking error would change the
+        // answer, not just shift logits.
+        let argmax = |v: &[f32]| v.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).unwrap().0;
+        assert_eq!(argmax(&one_logits), argmax(&chunk_logits));
+        assert!(max_diff < 5.0, "{max_diff}");
+        assert_eq!(one_ids.first(), chunk_ids.first());
+    }
+}
+
+
+/// Renders the chat template of every GGUF in `FYR_TEST_TEMPLATE_DIR`
+/// (headers are enough: the first ~30 MB of each file).
+#[cfg(test)]
+mod real_template_tests {
+    use super::*;
+
+    #[test]
+    #[ignore]
+    fn gguf_chat_templates_render() {
+        let Ok(dir) = std::env::var("FYR_TEST_TEMPLATE_DIR") else {
+            eprintln!("FYR_TEST_TEMPLATE_DIR not set; skipping");
+            return;
+        };
+        let mut paths: Vec<_> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).collect();
+        paths.sort();
+        let history = vec![
+            ("user".to_string(), "Hi".to_string()),
+            ("assistant".to_string(), "Hello!".to_string()),
+        ];
+        for path in paths {
+            let mmap = open_runtime_reader(&path).unwrap();
+            let content = gguf_file::Content::read(&mut Cursor::new(&mmap[..])).unwrap();
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            let tokenizer = load_tokenizer(&path, &content, &name).unwrap();
+            let token_text = |key: &str| {
+                let tokens = content.metadata.get("tokenizer.ggml.tokens")?.to_vec().ok()?;
+                let id = gguf_value_to_u32(content.metadata.get(key)?).ok()?;
+                tokens.get(id as usize)?.to_string().ok().cloned()
+            };
+            let bos = token_text("tokenizer.ggml.bos_token_id");
+            let adds_bos = tokenizer_adds_bos(&tokenizer, bos.as_deref());
+            let Some(source) = chat_template(&content) else {
+                eprintln!("==== {name}: no chat template");
+                continue;
+            };
+            match ChatTemplate::new(&source, bos, token_text("tokenizer.ggml.eos_token_id"), adds_bos) {
+                Ok(template) => {
+                    let text = template.render("SYSTEM", &history, "Thanks").unwrap();
+                    eprintln!(
+                        "==== {name} (adds_bos={adds_bos}, open_think={})\n{text}",
+                        super::super::chat_template::ends_in_open_think(&text)
+                    );
+                }
+                Err(reason) => eprintln!("==== {name}: REJECTED {reason}"),
+            }
+        }
     }
 }

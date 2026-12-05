@@ -41,6 +41,7 @@ describe('inference SSE dispatch', () => {
       handlers: {
         onToken: (t) => calls.push(['token', t]),
         onSources: (s) => calls.push(['sources', s]),
+        onStatus: (s) => calls.push(['status', s]),
         onDone: () => calls.push(['done'])
       }
     }
@@ -77,6 +78,13 @@ describe('inference SSE dispatch', () => {
     expect(dispatchInferenceEvent(parseSseFrame('event: sources\ndata: {oops'), handlers)).toBe(false)
     expect(dispatchInferenceEvent(parseSseFrame('event: ping\ndata: x'), handlers)).toBe(false)
     expect(calls).toEqual([['sources', []]])
+  })
+
+  it('reports a busy model before tokens', () => {
+    const { calls, handlers } = recorder()
+    expect(dispatchInferenceEvent(parseSseFrame('event: status\ndata: waiting'), handlers)).toBe(false)
+    expect(dispatchInferenceEvent(parseSseFrame('event: token\ndata: Hi'), handlers)).toBe(false)
+    expect(calls).toEqual([['status', 'waiting'], ['token', 'Hi']])
   })
 
   it('works without optional handlers', () => {
