@@ -250,72 +250,109 @@ Remove-Item Env:RUSTFLAGS
 <li><p><strong>ChatML stop markers</strong> — <code>first_role_marker_index()</code> catches <code>&lt;|im_start|&gt;</code> and <code>&lt;|im_end|&gt;</code> tokens in addition to plain-text role prefixes such as <code>ASSISTANT:</code> and <code>USER:</code>. Generation stops and the visible prefix is flushed when any marker is detected.</p>
 </li>
 </ol>
-<p><code>&lt;think&gt;…&lt;/think&gt;</code> blocks are passed through to the client as-is. The Vue frontend (<code>crates/ui/frontend/src/pages/Assistant.vue</code>) splits incoming tokens into response text and think-block content using <code>parseThinkAndText()</code>. The assistant now shows a generic thinking placeholder immediately on send, then upgrades that block with live <code>&lt;think&gt;</code> content if the model emits it.</p>
+<p><code>&lt;think&gt;…&lt;/think&gt;</code> blocks are passed through to the client as text. GGUF tokenizers mark <code>&lt;think&gt;</code>/<code>&lt;/think&gt;</code> as special tokens, which <code>decode(.., true)</code> drops, so <code>ThinkFilter</code> tracks a leading reasoning block by token id and <code>compose_stream_text()</code> re-adds the tags around it (stray tags later in the reply are dropped). When generation ends inside the block, the server closes it and appends a short notice. The Vue frontend (<code>crates/ui/frontend/src/pages/Assistant.vue</code>) splits incoming tokens into response text and think-block content using <code>parseThinkAndText()</code>. The assistant now shows a generic thinking placeholder immediately on send, then upgrades that block with live <code>&lt;think&gt;</code> content if the model emits it.</p>
 <p>The browser streaming client in <code>crates/ui/frontend/src/services/api.js</code> reads the SSE response body with <code>fetch()</code> and a <code>ReadableStream</code> reader rather than relying on <code>EventSource</code>. This avoids the chunked final-render behavior seen in some environments and keeps stop/error handling explicit.</p>
 <h3 id="recommended-model-files">Recommended model files<a class="heading-anchor" href="#recommended-model-files" aria-label="Link to this section">#</a></h3>
-<p>Fyr&#39;s inference runtime currently supports GGUF files for the <strong>Qwen2</strong>, <strong>Llama</strong>, and <strong>Phi-3 / Phi-3.5</strong> architecture families when tokenizer metadata is embedded. For Phi-3/Phi-3.5 specifically, a sidecar tokenizer JSON may be required for reliable generation quality.</p>
+<p>Fyr&#39;s inference runtime currently supports GGUF files for the <strong>Qwen2</strong>, <strong>Qwen3</strong>, <strong>LFM2</strong>, <strong>Llama</strong>, <strong>Phi-2</strong> and <strong>Phi-3 / Phi-3.5</strong> architecture families when tokenizer metadata is embedded. For Phi-3/Phi-3.5 specifically, a sidecar tokenizer JSON may be required for reliable generation quality.</p>
+<p>The curated catalog (<code>public/data/curated-content.json</code>) lists models lightest first. Each entry has <code>min_ram_gb</code> (recommended total system RAM) and, for the 14B model, <code>high_ram: true</code>; the Content Manager ignores fields it does not know.</p>
 <div class="overflow-x-auto"><table>
 <thead>
 <tr>
 <th>Tier</th>
-<th>Suggested model</th>
-<th>Quantization</th>
-<th>Approx. size</th>
-<th>Notes</th>
+<th>Model</th>
+<th>Quant</th>
+<th>File</th>
+<th>RAM (measured)</th>
+<th>Decode tok/s</th>
+<th><code>min_ram_gb</code></th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Small</td>
-<td><code>Qwen2.5-1.5B-Instruct</code></td>
-<td>Q8_0</td>
-<td>~1.7 GB</td>
-<td>Fast/simple answers, workable on 4 GB Raspberry Pi 5 systems</td>
+<td>tiny</td>
+<td><code>LFM2.5-1.2B-Instruct</code></td>
+<td>Q4_K_M</td>
+<td>0.73 GB</td>
+<td>2.2 GB</td>
+<td>~24</td>
+<td>4</td>
 </tr>
 <tr>
-<td>Standard</td>
+<td>small (default for 8 GB)</td>
+<td><code>Qwen3-1.7B</code></td>
+<td>Q4_K_M</td>
+<td>1.11 GB</td>
+<td>3.7 GB</td>
+<td>~17</td>
+<td>6</td>
+</tr>
+<tr>
+<td>small-alternative</td>
+<td><code>LFM2-2.6B</code></td>
+<td>Q4_K_M</td>
+<td>1.56 GB</td>
+<td>4.1 GB</td>
+<td>~11</td>
+<td>8</td>
+</tr>
+<tr>
+<td>standard</td>
+<td><code>Qwen3-4B-Instruct-2507</code></td>
+<td>Q4_K_M</td>
+<td>2.5 GB</td>
+<td>7.2 GB</td>
+<td>~8</td>
+<td>12</td>
+</tr>
+<tr>
+<td>standard-alternative</td>
 <td><code>Qwen2.5-3B-Instruct</code></td>
 <td>Q6_K</td>
-<td>~2.6 GB</td>
-<td>Recommended default for Raspberry Pi 5 RAG usage</td>
+<td>2.79 GB</td>
+<td>7.1 GB</td>
+<td>~6</td>
+<td>12</td>
 </tr>
 <tr>
-<td>Large</td>
-<td><code>Qwen2.5-7B-Instruct</code></td>
-<td>Q4_K_M</td>
-<td>~4.5 GB</td>
-<td>Intended for 8 GB Raspberry Pi 5 systems</td>
-</tr>
-<tr>
-<td>Extra large</td>
-<td><code>Qwen2.5-14B-Instruct</code></td>
-<td>Q4_K_M</td>
-<td>~9.8 GB</td>
-<td>Desktop-grade RAG quality on 16 GB+ systems</td>
-</tr>
-<tr>
-<td>Extra large (alt)</td>
-<td><code>Qwen2.5-7B-Instruct</code></td>
-<td>Q8_0</td>
-<td>~8.5 GB</td>
-<td>Smaller desktop alternative when 14B is too heavy</td>
-</tr>
-<tr>
-<td>Llama alternative</td>
+<td>standard-alternative</td>
 <td><code>Llama-3.2-3B-Instruct</code></td>
 <td>Q4_K_M</td>
-<td>~2.0 GB</td>
-<td>Good cross-domain instruct model; some downloads require Hugging Face license acceptance</td>
+<td>2.0 GB</td>
+<td>–</td>
+<td>–</td>
+<td>8</td>
 </tr>
 <tr>
-<td>Phi alternative</td>
+<td>small-reasoning</td>
 <td><code>Phi-3.5-mini-instruct</code></td>
 <td>Q4_K_M</td>
-<td>~2.4 GB</td>
-<td>Compact reasoning-oriented option with <code>phi3</code> GGUF architecture</td>
+<td>2.4 GB</td>
+<td>–</td>
+<td>–</td>
+<td>8</td>
+</tr>
+<tr>
+<td>large</td>
+<td><code>Qwen2.5-7B-Instruct</code></td>
+<td>Q4_K_M</td>
+<td>4.68 GB</td>
+<td>~14 GB (est.)</td>
+<td>–</td>
+<td>16</td>
+</tr>
+<tr>
+<td>extra-large (high RAM)</td>
+<td><code>Qwen2.5-14B-Instruct</code></td>
+<td>Q4_K_M</td>
+<td>8.99 GB</td>
+<td>~27 GB (est.)</td>
+<td>–</td>
+<td>32</td>
 </tr>
 </tbody></table>
 </div>
-<p>GGUF files for these models are commonly published on <a href="https://huggingface.co/models?library=gguf" rel="noopener">Hugging Face</a>. Examples used by Fyr&#39;s curated catalog include <code>Qwen/Qwen2.5-3B-Instruct-GGUF</code>, <code>bartowski/Llama-3.2-3B-Instruct-GGUF</code>, and <code>bartowski/Phi-3.5-mini-instruct-GGUF</code>.</p>
+<p>How the numbers were measured: Fyr release build with Candle 0.11.1 on a 4-core x86_64 VM, <code>MISTRALRS_FORCE_AVX2=1</code> to match a plain AVX2 laptop, a ~300-token prompt, peak <code>RssAnon</code> of the process (file-backed mmap pages excluded). Estimates use the measured ratio of about 3× the file size.</p>
+<p>Memory note: since 0.11.1, Candle&#39;s CPU backend repacks Q4_K/Q6_K/Q8_0 weights into tiled layouts on first use (<code>candle-core/src/quantized/repack*.rs</code>) and keeps the original blocks as well. That roughly doubles working memory compared with 0.11.0 (Qwen2.5-3B Q6_K: 3.8 → 7.1 GB), in exchange for about 16× faster prefill and 2× faster decode. With Intel AMX, Q4_K is packed twice (AMX tiles for prefill, AVX tiles for decode), so a 2.5 GB Q4_K_M model reaches about 11 GB. There is no switch to turn repacking off. Qwen3-8B Q4_K_M needs about 7.6 GB right after loading and is therefore not in the catalog.</p>
+<p>Qwen&#39;s official Qwen2.5-7B/14B GGUF repositories ship split files (<code>-00001-of-0000N.gguf</code>), which Fyr cannot load, so the catalog uses single-file builds from <code>bartowski</code>. The LFM2 models use the LFM Open License v1.0 (commercial use limited to organisations under USD 10M annual revenue).</p>
 <p>Default assistant profiles used by Fyr:</p>
 <div class="overflow-x-auto"><table>
 <thead>
@@ -409,9 +446,16 @@ Remove-Item Env:RUSTFLAGS
 <p>Models with a built-in reasoning mode (Qwen3, DeepSeek-R1, etc.) are supported. Their <code>&lt;think&gt;…&lt;/think&gt;</code> output is displayed in the UI as a collapsible &quot;Thinking&quot; block above the live response stream.</p>
 <p>Prompt formatting is architecture-specific:</p>
 <ul>
-<li><code>qwen2</code> uses ChatML-style <code>&lt;|im_start|&gt;...&lt;|im_end|&gt;</code> prompts.</li>
+<li><code>qwen2</code> and <code>lfm2</code> use ChatML-style <code>&lt;|im_start|&gt;...&lt;|im_end|&gt;</code> prompts.</li>
+<li><code>qwen3</code> uses ChatML. When the GGUF&#39;s <code>tokenizer.chat_template</code> mentions <code>enable_thinking</code> (hybrid thinking/non-thinking checkpoints), <code>PromptFormat::ChatMlNoThink</code> prefills an empty <code>&lt;think&gt;\n\n&lt;/think&gt;\n\n</code> in the assistant turn, which is how Qwen&#39;s own template disables thinking. Instruct-2507 and Thinking-2507 checkpoints use plain ChatML.</li>
 <li><code>llama</code> uses the Llama 3 instruct header template with <code>&lt;|start_header_id|&gt;</code> and <code>&lt;|eot_id|&gt;</code> markers.</li>
 <li><code>phi3</code> uses the Phi chat template with <code>&lt;|system|&gt;</code>, <code>&lt;|user|&gt;</code>, <code>&lt;|assistant|&gt;</code>, and <code>&lt;|end|&gt;</code> delimiters.</li>
+</ul>
+<p>Runtime notes per architecture:</p>
+<ul>
+<li>Stop tokens are the known end-of-turn markers present in the vocabulary (<code>&lt;|im_end|&gt;</code>, <code>&lt;|endoftext|&gt;</code>, <code>&lt;/s&gt;</code>, <code>&lt;|eot_id|&gt;</code>, <code>&lt;|end|&gt;</code>) plus the GGUF&#39;s <code>tokenizer.ggml.eos_token_id</code>.</li>
+<li><code>qwen3</code> (<code>candle_transformers::models::quantized_qwen3</code>) clears its KV cache before each request, like <code>qwen2</code> and <code>llama</code>.</li>
+<li><code>lfm2</code> (<code>quantized_lfm2</code>) has no cache reset: attention layers drop their KV cache when a forward starts at position 0, and the short-convolution state is overwritten by every multi-token forward. Candle&#39;s multi-token convolution path starts from zero padding instead of the cached state, so LFM2 prefills in chunks of 2048 tokens (<code>LFM2_PREFILL_CHUNK_TOKENS</code>) instead of 256: prompts up to that size (the whole default context) are exact, and longer prompts lose two tokens of convolution context at each chunk boundary.</li>
 </ul>
 <p>Extending model support:</p>
 <ul>

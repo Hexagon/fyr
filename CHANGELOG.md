@@ -4,7 +4,18 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 
 ## [Unreleased]
 
+### Added
+- Assistant: GGUF models with the `qwen3` (dense Qwen3 models, including Qwen3-2507 Instruct/Thinking) and `lfm2` (Liquid AI LFM2/LFM2.5) architectures can generate text. Small Qwen3 and LFM2 models run noticeably faster than Qwen2.5-3B on older CPU-only machines.
+- Assistant: hybrid Qwen3 models answer with thinking switched off, so replies start right away.
+- Curated model catalog: new recommendations by system, lightest first — LFM2.5-1.2B-Instruct (4 GB), Qwen3-1.7B (8 GB, new default), LFM2-2.6B (8 GB alternative) and Qwen3-4B-Instruct-2507 (12–16 GB) — all with SHA-256 checksums. Entries carry a recommended `min_ram_gb`; the 14B model is flagged `high_ram`. Existing installations keep their own `curated-content.json`: delete it and restart Fyr to get the new list.
+
+### Changed
+- Candle 0.11.1 and tokenizers 0.23: prompt processing is about 16× faster and generation about 2× faster on CPU, but a model now needs roughly three times its file size in RAM (Candle keeps a repacked copy of the weights next to the original). Qwen2.5-3B Q6_K needs about 7 GB instead of 4 GB, so it moved from the default to a 12 GB+ alternative.
+- Curated catalog: Qwen2.5-1.5B Q8_0 and Qwen2.5-7B Q8_0 were removed (superseded by Qwen3-1.7B and too large for their tier).
+
 ### Fixed
+- Curated catalog: the Qwen2.5-7B and 14B download links pointed at files that Qwen's repositories only publish split into parts (404). They now use single-file builds.
+- Assistant: the reasoning of thinking models (DeepSeek-R1 distills, Qwen3 Thinking) leaked into the answer text, because the tokenizer dropped the `<think>` tags. It now shows in the collapsible Thinking block again, and a reply that runs out of length while still reasoning says so instead of staying empty.
 - Assistant on phones and narrow windows: the model library folds into a one-line bar once a model is chosen, so the chat is no longer pushed far down. The stacked layout no longer stretches the library to half the screen, and on desktop the collapsed library frees the space for the chat.
 - Phones: the **More** button in the bottom bar opens the menu sheet again (Assistant, Tools, Content Manager, Settings…). Before, it only dimmed the header.
 - Docker images: the User Manual and Developer Manual are bundled in the image, so they appear in the library instead of startup logging `Skipping managed manual sync: source books directory not found`.
