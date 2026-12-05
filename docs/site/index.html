@@ -68,7 +68,7 @@
       "featureList": [
         "Offline vector and raster maps from PMTiles and MBTiles",
         "Reader for EPUB, PDF, Markdown and Kiwix ZIM archives (e.g. offline Wikipedia)",
-        "Local CPU-only AI assistant for GGUF models (Qwen2, Qwen3, LFM2, Llama, Phi-3)",
+        "Local CPU-only AI assistant for GGUF models (Qwen2, Llama, Phi-3)",
         "Download queue and content manager",
         "Password-protected admin mode and strict read-only kiosk mode",
         "Offline unit converters and encryption tools"
@@ -144,7 +144,7 @@
           "name": "What content can I load into Fyr?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "OpenStreetMap vector and raster tiles (PMTiles and MBTiles), Wikipedia and Kiwix ZIM archives, Project Gutenberg and other EPUB books, PDF and Markdown documents, and GGUF language models (Qwen2.5, Llama 3.2, Phi-3.5, and others). Fyr includes a curated catalog to help you get started."
+            "text": "OpenStreetMap vector and raster tiles (PMTiles and MBTiles), Wikipedia and Kiwix ZIM archives, Project Gutenberg and other EPUB books, PDF and Markdown documents, and GGUF language models (Qwen3, LFM2, Qwen2.5, Llama 3.2, Phi-3.5, and others). Fyr includes a curated catalog to help you get started."
           }
         },
         {
@@ -160,7 +160,7 @@
           "name": "Which AI model should I use on a Raspberry Pi?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Fyr’s curated catalog recommends Qwen2.5-3B-Instruct (Q6_K, about 2.6 GB) as the default on a Raspberry Pi 5, Qwen2.5-1.5B-Instruct (Q8_0) on 4 GB boards, and Qwen2.5-7B-Instruct (Q4_K_M) on 8 GB boards. Inference runs on the CPU — no GPU needed. See the local AI guide."
+            "text": "Fyr’s curated catalog recommends Qwen3-1.7B (Q4_K_M, about 1.1 GB) on a Raspberry Pi 5 with 8 GB RAM and LFM2.5-1.2B-Instruct (Q4_K_M, about 0.7 GB) on 4 GB boards. Machines with 12–16 GB of RAM can step up to Qwen3-4B-Instruct-2507. Inference runs on the CPU — no GPU needed. See the local AI guide."
           }
         },
         {
@@ -331,7 +331,7 @@
                     <a href="/guides/local-ai-assistant-offline/" class="p-6 bg-gray-100 rounded-2xl border border-gray-200 hover:border-brand-500 hover:shadow-md transition-all group block">
                         <p class="text-sm font-semibold text-brand-600 uppercase tracking-wide mb-2">Privacy-first AI</p>
                         <h3 class="text-lg font-semibold text-gray-900 mb-2 group-hover:text-brand-600 transition-colors">A local AI assistant, no GPU</h3>
-                        <p class="text-gray-600 text-sm">Chat with Qwen2.5, Llama 3.2, or Phi-3.5 GGUF models on CPU — prompts never leave your network.</p>
+                        <p class="text-gray-600 text-sm">Chat with Qwen3, LFM2, Qwen2.5, Llama 3.2, or Phi-3.5 GGUF models on CPU — prompts never leave your network.</p>
                     </a>
                 </div>
                 <p class="mt-8 text-center text-gray-600">Schools, libraries, and kiosks can run Fyr in strict read-only mode. Weighing alternatives? See the <a href="/compare/" class="text-brand-600 font-medium hover:underline">comparison with Kiwix, Internet-in-a-Box, and Ollama</a>.</p>
@@ -962,7 +962,7 @@ git checkout main   # or dev, or a specific tag</code></pre>
                 </div>
                 <div class="bg-gray-100 border border-gray-300 rounded-xl p-6">
                     <h3 class="text-xl font-semibold text-gray-900">What content can I load into Fyr?</h3>
-                    <p class="mt-2 text-gray-600">OpenStreetMap vector and raster tiles (PMTiles and MBTiles), Wikipedia and Kiwix ZIM archives, Project Gutenberg and other EPUB books, PDF and Markdown documents, and GGUF language models (Qwen2.5, Llama 3.2, Phi-3.5, and others). Fyr includes a curated catalog to help you get started.</p>
+                    <p class="mt-2 text-gray-600">OpenStreetMap vector and raster tiles (PMTiles and MBTiles), Wikipedia and Kiwix ZIM archives, Project Gutenberg and other EPUB books, PDF and Markdown documents, and GGUF language models (Qwen3, LFM2, Qwen2.5, Llama 3.2, Phi-3.5, and others). Fyr includes a curated catalog to help you get started.</p>
                 </div>
                 <div class="bg-gray-100 border border-gray-300 rounded-xl p-6">
                     <h3 class="text-xl font-semibold text-gray-900">Can multiple devices on my network use Fyr at the same time?</h3>
@@ -970,7 +970,7 @@ git checkout main   # or dev, or a specific tag</code></pre>
                 </div>
                 <div class="bg-gray-100 border border-gray-300 rounded-xl p-6">
                     <h3 class="text-xl font-semibold text-gray-900">Which AI model should I use on a Raspberry Pi?</h3>
-                    <p class="mt-2 text-gray-600">Fyr’s curated catalog recommends Qwen2.5-3B-Instruct (Q6_K, about 2.6 GB) as the default on a Raspberry Pi 5, Qwen2.5-1.5B-Instruct (Q8_0) on 4 GB boards, and Qwen2.5-7B-Instruct (Q4_K_M) on 8 GB boards. Inference runs on the CPU — no GPU needed. See the <a href="/guides/local-ai-assistant-offline/" class="text-brand-600 hover:underline">local AI guide</a>.</p>
+                    <p class="mt-2 text-gray-600">Fyr’s curated catalog recommends Qwen3-1.7B (Q4_K_M, about 1.1 GB) on a Raspberry Pi 5 with 8 GB RAM and LFM2.5-1.2B-Instruct (Q4_K_M, about 0.7 GB) on 4 GB boards. Machines with 12–16 GB of RAM can step up to Qwen3-4B-Instruct-2507. Inference runs on the CPU — no GPU needed. See the <a href="/guides/local-ai-assistant-offline/" class="text-brand-600 hover:underline">local AI guide</a>.</p>
                 </div>
                 <div class="bg-gray-100 border border-gray-300 rounded-xl p-6">
                     <h3 class="text-xl font-semibold text-gray-900">Can I lock Fyr down for guests, classrooms, or a public kiosk?</h3>

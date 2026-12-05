@@ -6,7 +6,7 @@
   "description": "Run a private, offline AI chat assistant on a Raspberry Pi or any PC without a GPU: which GGUF models to pick for 4, 8 and 16 GB of RAM, where to download them, and how to load them in Fyr.",
   "h1": "Run a local AI assistant offline — no GPU required",
   "crumb": "Local AI assistant",
-  "lead": "Chat with Qwen2.5, Llama 3.2, or Phi-3.5 language models entirely on your own CPU — on a Raspberry Pi 5, a mini PC, or a desktop — with prompts that never leave your network.",
+  "lead": "Chat with Qwen3, LFM2, Qwen2.5, Llama 3.2, or Phi-3.5 language models entirely on your own CPU — on a Raspberry Pi 5, a mini PC, or a desktop — with prompts that never leave your network.",
   "published": "2026-10-26",
   "totalTime": "PT30M"
 }
@@ -17,23 +17,24 @@
 <p>Inference uses the CPU's SIMD instructions: <strong>NEON</strong> on ARM (aarch64, including Raspberry Pi 4 and 5) and <strong>AVX2/FMA</strong> on x86_64. Speed depends mostly on model size and memory bandwidth, so small quantized models are the sweet spot for single-board computers. Fyr logs the prompt-processing and generation speed (tokens per second) of every run in its server log, so you can measure your own hardware instead of guessing.</p>
 
 <h2>Pick a model for your RAM</h2>
-<p>These tiers come from Fyr's curated model catalog. All are instruct (chat) models in GGUF format with tokenizer metadata:</p>
+<p>These recommendations come from Fyr's curated model catalog, lightest first. All are instruct (chat) models in GGUF format with tokenizer metadata. <em>RAM while answering</em> is the working memory measured on an x86_64 CPU; leave room for the operating system on top.</p>
 <div class="overflow-x-auto">
 <table>
-<thead><tr><th>Tier</th><th>Model</th><th>Quantization</th><th>Size</th><th>Suggested hardware</th></tr></thead>
+<thead><tr><th>Your system</th><th>Model</th><th>Quantization</th><th>Download</th><th>RAM while answering</th></tr></thead>
 <tbody>
-<tr><td>Small</td><td>Qwen2.5-1.5B-Instruct</td><td>Q8_0</td><td>~1.7 GB</td><td>Raspberry Pi 5 with 4 GB RAM, or fast and simple answers</td></tr>
-<tr><td>Standard (recommended)</td><td>Qwen2.5-3B-Instruct</td><td>Q6_K</td><td>~2.6 GB</td><td>Best balance on Raspberry Pi 5</td></tr>
-<tr><td>Large</td><td>Qwen2.5-7B-Instruct</td><td>Q4_K_M</td><td>~4.5 GB</td><td>Raspberry Pi 5 with 8 GB RAM</td></tr>
-<tr><td>Extra large</td><td>Qwen2.5-14B-Instruct</td><td>Q4_K_M</td><td>~9.8 GB</td><td>Desktops with 16 GB+ RAM</td></tr>
-<tr><td>Extra large (alt)</td><td>Qwen2.5-7B-Instruct</td><td>Q8_0</td><td>~8.5 GB</td><td>Desktops with 16 GB+ RAM</td></tr>
-<tr><td>Llama alternative</td><td>Llama-3.2-3B-Instruct</td><td>Q4_K_M</td><td>~2.0 GB</td><td>Broadly compatible multilingual model</td></tr>
-<tr><td>Phi alternative</td><td>Phi-3.5-mini-instruct</td><td>Q4_K_M</td><td>~2.4 GB</td><td>Compact, reasoning-oriented</td></tr>
+<tr><td>4 GB RAM (Raspberry Pi 4/5 4 GB, old laptops)</td><td>LFM2.5-1.2B-Instruct</td><td>Q4_K_M</td><td>~0.7 GB</td><td>~2.2 GB</td></tr>
+<tr><td>8 GB RAM (Raspberry Pi 5 8 GB, laptops, mini PCs) — recommended</td><td>Qwen3-1.7B</td><td>Q4_K_M</td><td>~1.1 GB</td><td>~3.7 GB</td></tr>
+<tr><td>8 GB RAM, alternative</td><td>LFM2-2.6B</td><td>Q4_K_M</td><td>~1.6 GB</td><td>~4.1 GB</td></tr>
+<tr><td>12–16 GB RAM</td><td>Qwen3-4B-Instruct-2507</td><td>Q4_K_M</td><td>~2.5 GB</td><td>~7.2 GB</td></tr>
+<tr><td>16 GB+ RAM</td><td>Qwen2.5-7B-Instruct</td><td>Q4_K_M</td><td>~4.7 GB</td><td>plan ~14 GB</td></tr>
+<tr><td>32 GB+ RAM</td><td>Qwen2.5-14B-Instruct</td><td>Q4_K_M</td><td>~9.0 GB</td><td>plan ~27 GB</td></tr>
 </tbody>
 </table>
 </div>
-<p>Rule of thumb: larger models and higher-precision quantizations (Q8 vs. Q4) use more memory and run slower. If replies are slow, step down a tier or pick a smaller quantization.</p>
-<p>Fyr's runtime currently supports the <strong>Qwen2</strong>, <strong>Llama</strong>, and <strong>Phi-3/Phi-3.5</strong> GGUF architectures. Models with a reasoning mode that emit <code>&lt;think&gt;…&lt;/think&gt;</code> blocks are shown with a collapsible <em>Thinking</em> section.</p>
+<p>The catalog also lists Qwen2.5-3B-Instruct (Q6_K, the previous default), Llama-3.2-3B-Instruct and Phi-3.5-mini-instruct as alternatives. On a 4-core x86_64 CPU, LFM2.5-1.2B writes about 24 tokens per second, Qwen3-1.7B about 17 and Qwen3-4B-Instruct-2507 about 8.</p>
+<p>Rule of thumb: plan for roughly <strong>three times the model file size</strong> in RAM, because Fyr's CPU runtime repacks the weights into a faster layout and keeps the originals too. Larger models and higher-precision quantizations (Q8 vs. Q4) use more memory and run slower. If replies are slow, step down a tier.</p>
+<p>Fyr's runtime currently supports the <strong>Qwen2</strong>, <strong>Qwen3</strong>, <strong>LFM2</strong> (Liquid AI LFM2/LFM2.5), <strong>Llama</strong>, and <strong>Phi-2/Phi-3/Phi-3.5</strong> GGUF architectures. Hybrid Qwen3 models run with thinking switched off so answers start right away. Models with a reasoning mode that emit <code>&lt;think&gt;…&lt;/think&gt;</code> blocks are shown with a collapsible <em>Thinking</em> section.</p>
+<p>LFM2 models use the LFM Open License v1.0, which limits commercial use to organisations under USD 10M in annual revenue; Qwen3 models are Apache-2.0.</p>
 
 <h2 id="install" data-step>Step 1: Install Fyr</h2>
 <p>Use the hosted installer on the machine that will run the model:</p>
@@ -41,8 +42,9 @@
 <p>Default Docker images are optimized for newer CPUs (AVX2 on x86_64, dotprod on ARM). On older hardware that fails with an <em>illegal instruction</em> error, use the legacy images via the installer's <code>--legacy</code> shortcut. All options are in the <a href="/#installation">installation guide</a>.</p>
 
 <h2 id="download" data-step>Step 2: Download a GGUF model</h2>
-<p>Open <strong>Content Manager → Models</strong>. When the folder is empty, Fyr shows the curated recommendations from its catalog, and entries with a direct download link can be queued with one click. You can also download GGUF files yourself from <a href="https://huggingface.co/models?library=gguf&amp;sort=trending" rel="noopener">Hugging Face</a> — for example from the official <code>Qwen/Qwen2.5-3B-Instruct-GGUF</code> repository — and upload the <code>.gguf</code> file in Content Manager. Fyr checks the GGUF header and moves the file into its <code>models/</code> folder.</p>
-<p>Some Llama downloads require accepting a license on Hugging Face first; in that case Content Manager links to the source page instead of downloading directly.</p>
+<p>Open <strong>Content Manager → Models</strong>. When the folder is empty, Fyr shows the curated recommendations from its catalog, and entries with a direct download link can be queued with one click. You can also download GGUF files yourself from <a href="https://huggingface.co/models?library=gguf&amp;sort=trending" rel="noopener">Hugging Face</a> — for example <code>unsloth/Qwen3-1.7B-GGUF</code> or <code>LiquidAI/LFM2.5-1.2B-Instruct-GGUF</code> — and upload the <code>.gguf</code> file in Content Manager. Fyr checks the GGUF header and moves the file into its <code>models/</code> folder.</p>
+<p>Some Llama downloads require accepting a license on Hugging Face first; in that case Content Manager links to the source page instead of downloading directly. Fyr loads single-file GGUF models only: split downloads (<code>-00001-of-00003.gguf</code>) will not work.</p>
+<p>An existing installation keeps its own copy of the catalog (<code>curated-content.json</code> in the data folder) across upgrades. Delete that file and restart Fyr to get the current recommendations.</p>
 
 <h2 id="chat" data-step>Step 3: Load the model and chat</h2>
 <p>Open <strong>Assistant</strong>, select the model in the Model Library, and send a prompt. Fyr loads the model automatically, shows a <em>Thinking</em> indicator right away, and streams the reply as it is generated. The last model you used is remembered and reloaded next time.</p>
@@ -63,7 +65,7 @@
 
 <h2>Performance tips for Raspberry Pi and small PCs</h2>
 <ul>
-<li>Start with the <strong>Standard</strong> tier on a Pi 5 and only move up if you have 8 GB of RAM and can accept slower replies.</li>
+<li>Start with Qwen3-1.7B (or LFM2.5-1.2B on 4 GB boards) and only move up a tier if you have the RAM and can accept slower replies.</li>
 <li>Fyr sizes its inference thread pool to the CPU cores available to the container; override it with <code>FYR_AI_THREADS=&lt;n&gt;</code> if the machine also has other work to do.</li>
 <li>Check the server startup log: it reports which CPU features the binary uses versus what the hardware supports. On ARM boards that support <code>dotprod</code> but run a build without it, a custom image built with <code>--build-arg RUST_TARGET_FEATURES=+dotprod</code> speeds up quantized inference.</li>
 <li>Building from source on the target machine with <code>RUSTFLAGS="-C target-cpu=native"</code> tunes the binary to that exact CPU (see <em>Advanced Setup</em> in the <a href="/#installation">installation guide</a>).</li>
@@ -72,7 +74,7 @@
 <h2>Troubleshooting</h2>
 <ul>
 <li><strong>Upload rejected:</strong> the file must be a <code>.gguf</code> with GGUF magic bytes and a plain file name.</li>
-<li><strong>Loads but will not generate:</strong> confirm the architecture is Qwen2, Llama, or Phi-3, and that the GGUF includes tokenizer metadata. Phi-3/Phi-3.5 models also need the original <code>tokenizer.json</code> placed next to the model file.</li>
-<li><strong>Slow or out of memory:</strong> choose a smaller model or quantization.</li>
+<li><strong>Loads but will not generate:</strong> confirm the architecture is Qwen2, Qwen3, LFM2, Llama, or Phi-3, and that the GGUF includes tokenizer metadata. Phi-3/Phi-3.5 models also need the original <code>tokenizer.json</code> placed next to the model file.</li>
+<li><strong>Slow or out of memory:</strong> choose a smaller model or quantization. Allow about three times the file size in RAM.</li>
 </ul>
 <p>Full details are in the <a href="/docs/user-manual/#3b-using-the-ai-assistant">AI Assistant section of the User Manual</a> and the <a href="/docs/developer-manual/#11-ai-integration-with-candle">Candle integration notes in the Developer Manual</a>.</p>

@@ -175,7 +175,7 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 > * Larger models and higher quantization levels use more memory.
 > * If responses are slow, try smaller quantized variants (for example Q4 instead of Q8).
 > * Fyr's inference runtime currently supports GGUF models with **Qwen2** (including Qwen2.5), **Qwen3**, **LFM2** (Liquid AI LFM2/LFM2.5), **Llama**, **Phi-2** and **Phi-3/Phi-3.5** architectures. Other architectures such as Gemma can be imported but cannot generate text yet.
-> * Small Qwen3 (0.6B–4B) and LFM2 (350M–2.6B) models are good choices on older CPU-only machines: generation speed mostly follows the model file size.
+> * Small Qwen3 and LFM2 models are good choices on older CPU-only machines: generation speed mostly follows the model file size.
 > * Inference runs entirely on CPU with SIMD acceleration: **NEON** on ARM (aarch64, including Raspberry Pi 4/5) and **AVX2/FMA** on x86\_64. No GPU is needed.
 > * The assistant shows a **Thinking** block immediately after you send a prompt, then streams the visible reply as it arrives.
 > * Models with a built-in reasoning mode (such as the DeepSeek-R1 distills of Qwen2.5 and Llama, or Qwen3 Thinking models) emit a `<think>…</think>` block before their response. Fyr displays that reasoning in the same collapsible **Thinking** section and streams it live while the model reasons. If a model uses up the whole answer length while still reasoning, Fyr says so instead of showing an empty reply.
@@ -185,19 +185,29 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 
 Fyr ships a manually editable curated catalog at `public/data/curated-content.json` (served at `/data/curated-content.json`). It records tested model tiers together with recommended download sources for books and maps, and can also include optional direct `download_url` entries for one-click downloads in Content Manager.
 
-Recommended model tiers from that catalog:
+Recommended models by system, from that catalog (lightest first). RAM figures are the working memory measured while answering on an x86_64 CPU; leave room for the OS and other services on top:
 
-- **Small** — `Qwen2.5-1.5B-Instruct` in `Q8_0` (~1.7 GB) for Raspberry Pi 5 systems with 4 GB RAM or for faster/simple answers.
-- **Standard / Recommended** — `Qwen2.5-3B-Instruct` in `Q6_K` (~2.6 GB) for the best balance on Raspberry Pi 5.
-- **Large** — `Qwen2.5-7B-Instruct` in `Q4_K_M` (~4.5 GB) for Raspberry Pi 5 systems with 8 GB RAM.
-- **Extra large / Desktop** — `Qwen2.5-14B-Instruct` in `Q4_K_M` (~9.8 GB), or `Qwen2.5-7B-Instruct` in `Q8_0` (~8.5 GB), for 16 GB+ systems.
-- **Llama alternative** — `Llama-3.2-3B-Instruct` in `Q4_K_M` (~2.0 GB) when you want a broadly compatible multilingual instruct model.
-- **Phi alternative** — `Phi-3.5-mini-instruct` in `Q4_K_M` (~2.4 GB) when you want a compact reasoning-oriented model.
+| System | Recommended model | Download | RAM while answering |
+|---|---|---|---|
+| 4 GB RAM (Raspberry Pi 4/5 4 GB, old laptops) | `LFM2.5-1.2B-Instruct` `Q4_K_M` | ~0.7 GB | ~2.2 GB |
+| 8 GB RAM (Raspberry Pi 5 8 GB, laptops, mini PCs) — **default** | `Qwen3-1.7B` `Q4_K_M` | ~1.1 GB | ~3.7 GB |
+| 8 GB RAM, alternative | `LFM2-2.6B` `Q4_K_M` | ~1.6 GB | ~4.1 GB |
+| 12–16 GB RAM (laptops, desktops) | `Qwen3-4B-Instruct-2507` `Q4_K_M` | ~2.5 GB | ~7.2 GB |
+| 16 GB+ RAM | `Qwen2.5-7B-Instruct` `Q4_K_M` | ~4.7 GB | plan ~14 GB |
+| 32 GB+ RAM (high-RAM) | `Qwen2.5-14B-Instruct` `Q4_K_M` | ~9.0 GB | plan ~27 GB |
 
-GGUF files can be downloaded from [Hugging Face](https://huggingface.co/models?library=gguf&sort=trending). Recommended search:
+Alternatives in the catalog: `Qwen2.5-3B-Instruct` `Q6_K` (the previous default, ~7.1 GB of RAM and slower than Qwen3-4B-Instruct-2507), `Llama-3.2-3B-Instruct` `Q4_K_M` and `Phi-3.5-mini-instruct` `Q4_K_M` (8 GB+).
 
-- Search: `Qwen2.5 GGUF` — filter by library `GGUF`
-- Well-known publisher: **Qwen** org (`Qwen/Qwen2.5-1.5B-Instruct-GGUF`, `Qwen/Qwen2.5-3B-Instruct-GGUF`, `Qwen/Qwen2.5-7B-Instruct-GGUF`, `Qwen/Qwen2.5-14B-Instruct-GGUF`)
+> * Speed on a 4-core x86_64 CPU, tokens per second while writing the answer: LFM2.5-1.2B ~24, Qwen3-1.7B ~17, LFM2-2.6B ~11, Qwen3-4B-Instruct-2507 ~8, Qwen2.5-3B Q6_K ~6.
+> * Fyr's CPU runtime repacks model weights into a faster layout the first time they are used and keeps the original weights too, so a model needs roughly **three times its file size** in RAM. On CPUs with Intel AMX (recent Xeons) it needs more. Raspberry Pi (aarch64) figures have not been measured yet.
+> * LFM2/LFM2.5 models use the LFM Open License v1.0, which limits commercial use to organisations under USD 10M in annual revenue; read it before using them commercially. Qwen3 models are Apache-2.0.
+> * The catalog in your data folder (`DATA_DIR/curated-content.json`) is never overwritten on upgrade. To get the new recommendations, delete that file and restart Fyr (it is re-created from the bundled copy), or edit it by hand.
+
+GGUF files can be downloaded from [Hugging Face](https://huggingface.co/models?library=gguf&sort=trending). Recommended sources:
+
+- Qwen3: `unsloth/Qwen3-1.7B-GGUF`, `unsloth/Qwen3-4B-Instruct-2507-GGUF`, or Qwen's own `Qwen/Qwen3-*-GGUF` repositories
+- LFM2: Liquid AI's `LiquidAI/LFM2.5-1.2B-Instruct-GGUF` and `LiquidAI/LFM2-2.6B-GGUF`
+- Qwen2.5: `Qwen/Qwen2.5-3B-Instruct-GGUF`; for 7B and 14B use single-file builds such as `bartowski/Qwen2.5-7B-Instruct-GGUF` (Qwen's own 7B/14B repositories split each model into several files, which Fyr cannot load)
 - Search: `Llama 3.2 3B Instruct GGUF` — a common mirror is `bartowski/Llama-3.2-3B-Instruct-GGUF`
 - Search: `Phi-3.5 mini instruct GGUF` — common sources are `bartowski/Phi-3.5-mini-instruct-GGUF` and Microsoft's official `Phi-3` GGUF repositories
 - Fyr's **Balanced** mode uses `temperature=0.2` and `max_tokens=512`; the **Precise** mode uses `temperature=0.1` and `max_tokens=512`; the **Creative** mode uses `temperature=0.7` and `max_tokens=1024`
@@ -383,7 +393,7 @@ The **Maps** page is built to be usable for navigation without network access.
 - Current inference runtime is implemented for GGUF models with `qwen2`, `qwen3`, `lfm2`, `llama`, `phi` (Phi-2) and `phi3` architectures.
 - Prefer models that include tokenizer metadata in GGUF.
 - For `phi3`/`phi-3.5` models, keep a tokenizer sidecar in the same folder (preferred: `public/data/models/Phi-3.5-mini-instruct-Q4_K_M.tokenizer.json`; fallback names: `tokenizer.json` or `<model>.json`).
-- The bundled curated catalog (`public/data/curated-content.json`) lists recommended Qwen2.5, Llama 3.2, and Phi-3.5 GGUF tiers together with their default RAG settings.
+- The bundled curated catalog (`public/data/curated-content.json`) lists recommended LFM2.5, Qwen3, LFM2, Qwen2.5, Llama 3.2 and Phi-3.5 GGUF models, lightest first, with download links, SHA-256 checksums, a recommended minimum RAM (`min_ram_gb`) and their default RAG settings.
 
 ### Misc
 - Use `public/data/misc/` for generic files that are not map/book/poi/model types.

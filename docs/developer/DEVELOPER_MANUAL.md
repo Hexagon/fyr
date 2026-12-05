@@ -81,17 +81,25 @@ The browser streaming client in `crates/ui/frontend/src/services/api.js` reads t
 
 Fyr's inference runtime currently supports GGUF files for the **Qwen2**, **Qwen3**, **LFM2**, **Llama**, **Phi-2** and **Phi-3 / Phi-3.5** architecture families when tokenizer metadata is embedded. For Phi-3/Phi-3.5 specifically, a sidecar tokenizer JSON may be required for reliable generation quality.
 
-| Tier | Suggested model | Quantization | Approx. size | Notes |
-|---|---|---|---|---|
-| Small | `Qwen2.5-1.5B-Instruct` | Q8_0 | ~1.7 GB | Fast/simple answers, workable on 4 GB Raspberry Pi 5 systems |
-| Standard | `Qwen2.5-3B-Instruct` | Q6_K | ~2.6 GB | Recommended default for Raspberry Pi 5 RAG usage |
-| Large | `Qwen2.5-7B-Instruct` | Q4_K_M | ~4.5 GB | Intended for 8 GB Raspberry Pi 5 systems |
-| Extra large | `Qwen2.5-14B-Instruct` | Q4_K_M | ~9.8 GB | Desktop-grade RAG quality on 16 GB+ systems |
-| Extra large (alt) | `Qwen2.5-7B-Instruct` | Q8_0 | ~8.5 GB | Smaller desktop alternative when 14B is too heavy |
-| Llama alternative | `Llama-3.2-3B-Instruct` | Q4_K_M | ~2.0 GB | Good cross-domain instruct model; some downloads require Hugging Face license acceptance |
-| Phi alternative | `Phi-3.5-mini-instruct` | Q4_K_M | ~2.4 GB | Compact reasoning-oriented option with `phi3` GGUF architecture |
+The curated catalog (`public/data/curated-content.json`) lists models lightest first. Each entry has `min_ram_gb` (recommended total system RAM) and, for the 14B model, `high_ram: true`; the Content Manager ignores fields it does not know.
 
-GGUF files for these models are commonly published on [Hugging Face](https://huggingface.co/models?library=gguf). Examples used by Fyr's curated catalog include `Qwen/Qwen2.5-3B-Instruct-GGUF`, `bartowski/Llama-3.2-3B-Instruct-GGUF`, and `bartowski/Phi-3.5-mini-instruct-GGUF`.
+| Tier | Model | Quant | File | RAM (measured) | Decode tok/s | `min_ram_gb` |
+|---|---|---|---|---|---|---|
+| tiny | `LFM2.5-1.2B-Instruct` | Q4_K_M | 0.73 GB | 2.2 GB | ~24 | 4 |
+| small (default for 8 GB) | `Qwen3-1.7B` | Q4_K_M | 1.11 GB | 3.7 GB | ~17 | 6 |
+| small-alternative | `LFM2-2.6B` | Q4_K_M | 1.56 GB | 4.1 GB | ~11 | 8 |
+| standard | `Qwen3-4B-Instruct-2507` | Q4_K_M | 2.5 GB | 7.2 GB | ~8 | 12 |
+| standard-alternative | `Qwen2.5-3B-Instruct` | Q6_K | 2.79 GB | 7.1 GB | ~6 | 12 |
+| standard-alternative | `Llama-3.2-3B-Instruct` | Q4_K_M | 2.0 GB | – | – | 8 |
+| small-reasoning | `Phi-3.5-mini-instruct` | Q4_K_M | 2.4 GB | – | – | 8 |
+| large | `Qwen2.5-7B-Instruct` | Q4_K_M | 4.68 GB | ~14 GB (est.) | – | 16 |
+| extra-large (high RAM) | `Qwen2.5-14B-Instruct` | Q4_K_M | 8.99 GB | ~27 GB (est.) | – | 32 |
+
+How the numbers were measured: Fyr release build with Candle 0.11.1 on a 4-core x86_64 VM, `MISTRALRS_FORCE_AVX2=1` to match a plain AVX2 laptop, a ~300-token prompt, peak `RssAnon` of the process (file-backed mmap pages excluded). Estimates use the measured ratio of about 3× the file size.
+
+Memory note: since 0.11.1, Candle's CPU backend repacks Q4_K/Q6_K/Q8_0 weights into tiled layouts on first use (`candle-core/src/quantized/repack*.rs`) and keeps the original blocks as well. That roughly doubles working memory compared with 0.11.0 (Qwen2.5-3B Q6_K: 3.8 → 7.1 GB), in exchange for about 16× faster prefill and 2× faster decode. With Intel AMX, Q4_K is packed twice (AMX tiles for prefill, AVX tiles for decode), so a 2.5 GB Q4_K_M model reaches about 11 GB. There is no switch to turn repacking off. Qwen3-8B Q4_K_M needs about 7.6 GB right after loading and is therefore not in the catalog.
+
+Qwen's official Qwen2.5-7B/14B GGUF repositories ship split files (`-00001-of-0000N.gguf`), which Fyr cannot load, so the catalog uses single-file builds from `bartowski`. The LFM2 models use the LFM Open License v1.0 (commercial use limited to organisations under USD 10M annual revenue).
 
 Default assistant profiles used by Fyr:
 
