@@ -6,7 +6,7 @@
   "description": "Run a private, offline AI chat assistant on a Raspberry Pi or any PC without a GPU: which GGUF models to pick for 4, 8 and 16 GB of RAM, where to download them, and how to load them in Fyr.",
   "h1": "Run a local AI assistant offline — no GPU required",
   "crumb": "Local AI assistant",
-  "lead": "Chat with Qwen3, LFM2, Qwen2.5, Llama 3.2, or Phi-3.5 language models entirely on your own CPU — on a Raspberry Pi 5, a mini PC, or a desktop — with prompts that never leave your network.",
+  "lead": "Chat with Qwen3, LFM2, Gemma 3, Qwen2.5, Llama 3.2, or Phi-3.5 language models entirely on your own CPU — on a Raspberry Pi 5, a mini PC, or a desktop — with prompts that never leave your network.",
   "published": "2026-10-26",
   "totalTime": "PT30M"
 }
@@ -25,16 +25,17 @@
 <tr><td>4 GB RAM (Raspberry Pi 4/5 4 GB, old laptops)</td><td>LFM2.5-1.2B-Instruct</td><td>Q4_K_M</td><td>~0.7 GB</td><td>~2.2 GB</td></tr>
 <tr><td>8 GB RAM (Raspberry Pi 5 8 GB, laptops, mini PCs) — recommended</td><td>Qwen3-1.7B</td><td>Q4_K_M</td><td>~1.1 GB</td><td>~3.7 GB</td></tr>
 <tr><td>8 GB RAM, alternative</td><td>LFM2-2.6B</td><td>Q4_K_M</td><td>~1.6 GB</td><td>~4.1 GB</td></tr>
+<tr><td>8 GB RAM, multilingual</td><td>Gemma 3 4B IT</td><td>Q4_K_M</td><td>~2.5 GB</td><td>~5.2 GB</td></tr>
 <tr><td>12–16 GB RAM</td><td>Qwen3-4B-Instruct-2507</td><td>Q4_K_M</td><td>~2.5 GB</td><td>~7.2 GB</td></tr>
 <tr><td>16 GB+ RAM</td><td>Qwen2.5-7B-Instruct</td><td>Q4_K_M</td><td>~4.7 GB</td><td>plan ~14 GB</td></tr>
 <tr><td>32 GB+ RAM</td><td>Qwen2.5-14B-Instruct</td><td>Q4_K_M</td><td>~9.0 GB</td><td>plan ~27 GB</td></tr>
 </tbody>
 </table>
 </div>
-<p>The catalog also lists Qwen2.5-3B-Instruct (Q6_K, the previous default), Llama-3.2-3B-Instruct and Phi-3.5-mini-instruct as alternatives. On a 4-core x86_64 CPU, LFM2.5-1.2B writes about 24 tokens per second, Qwen3-1.7B about 17 and Qwen3-4B-Instruct-2507 about 8.</p>
+<p>The catalog also lists Qwen2.5-3B-Instruct (Q6_K, the previous default), Llama-3.2-3B-Instruct and Phi-3.5-mini-instruct as alternatives. On a 4-core x86_64 CPU, LFM2.5-1.2B writes about 24 tokens per second, Qwen3-1.7B about 17, and Gemma 3 4B and Qwen3-4B-Instruct-2507 about 8.</p>
 <p>Rule of thumb: plan for roughly <strong>three times the model file size</strong> in RAM, because Fyr's CPU runtime repacks the weights into a faster layout and keeps the originals too. Larger models and higher-precision quantizations (Q8 vs. Q4) use more memory and run slower. If replies are slow, step down a tier.</p>
-<p>Fyr's runtime currently supports the <strong>Qwen2</strong>, <strong>Qwen3</strong>, <strong>LFM2</strong> (Liquid AI LFM2/LFM2.5), <strong>Llama</strong>, and <strong>Phi-2/Phi-3/Phi-3.5</strong> GGUF architectures. Hybrid Qwen3 models run with thinking switched off so answers start right away. Models with a reasoning mode that emit <code>&lt;think&gt;…&lt;/think&gt;</code> blocks are shown with a collapsible <em>Thinking</em> section.</p>
-<p>LFM2 models use the LFM Open License v1.0, which limits commercial use to organisations under USD 10M in annual revenue; Qwen3 models are Apache-2.0.</p>
+<p>Fyr's runtime currently supports the <strong>Qwen2</strong>, <strong>Qwen3</strong>, <strong>LFM2</strong> (Liquid AI LFM2/LFM2.5), <strong>Gemma 3</strong>, <strong>Llama</strong> (including Mistral and TinyLlama), and <strong>Phi-2/Phi-3/Phi-3.5</strong> GGUF architectures. Prompts use the chat template stored in the model file, so each model gets the format it was trained on. Hybrid Qwen3 models run with thinking switched off so answers start right away. Models with a reasoning mode that emit <code>&lt;think&gt;…&lt;/think&gt;</code> blocks are shown with a collapsible <em>Thinking</em> section.</p>
+<p>LFM2 models use the LFM Open License v1.0, which limits commercial use to organisations under USD 10M in annual revenue; Qwen3 models are Apache-2.0; Gemma 3 models use the Gemma Terms of Use.</p>
 
 <h2 id="install" data-step>Step 1: Install Fyr</h2>
 <p>Use the hosted installer on the machine that will run the model:</p>
@@ -74,7 +75,7 @@
 <h2>Troubleshooting</h2>
 <ul>
 <li><strong>Upload rejected:</strong> the file must be a <code>.gguf</code> with GGUF magic bytes and a plain file name.</li>
-<li><strong>Loads but will not generate:</strong> confirm the architecture is Qwen2, Qwen3, LFM2, Llama, or Phi-3, and that the GGUF includes tokenizer metadata. Phi-3/Phi-3.5 models also need the original <code>tokenizer.json</code> placed next to the model file.</li>
+<li><strong>Loads but will not generate:</strong> confirm the architecture is Qwen2, Qwen3, LFM2, Gemma 3, Llama, or Phi-3, and that the GGUF includes tokenizer metadata.</li>
 <li><strong>Slow or out of memory:</strong> choose a smaller model or quantization. Allow about three times the file size in RAM.</li>
 </ul>
 <p>Full details are in the <a href="/docs/user-manual/#3b-using-the-ai-assistant">AI Assistant section of the User Manual</a> and the <a href="/docs/developer-manual/#11-ai-integration-with-candle">Candle integration notes in the Developer Manual</a>.</p>

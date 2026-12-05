@@ -2,7 +2,7 @@
 
 Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z-<pre>`); the GitHub release notes list every merged pull request.
 
-## [Unreleased]
+## [1.0.0-beta.4] - 2026-12-05
 
 ### Added
 - Assistant: Gemma 3 GGUF models (`gemma3`) can generate text. Greedy output matches llama.cpp on the same file. Fyr uses its own Gemma 3 code because Candle's has several bugs (wrong activation function, broken chunked prompt processing, sliding window and 4B+ position scaling ignored).
@@ -16,7 +16,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Assistant: a dropped connection (phone screen off, Wi-Fi blip) no longer leaves the server generating an answer nobody receives. Generation stops within one step, so the next question is not stuck at "Preparing response…". While another request is still running, the Assistant now says it is waiting for the previous answer, and a lost connection gets a clear message instead of "network error".
 - Assistant: text from your library can no longer imitate a model's own control tokens (such as Gemma's `<end_of_turn>`) to inject turns into the prompt.
 
-## [1.0.0-beta.3]
+## [1.0.0-beta.3] - 2026-12-05
 
 ### Added
 - Assistant: GGUF models with the `qwen3` (dense Qwen3 models, including Qwen3-2507 Instruct/Thinking) and `lfm2` (Liquid AI LFM2/LFM2.5) architectures can generate text. Small Qwen3 and LFM2 models run noticeably faster than Qwen2.5-3B on older CPU-only machines.
@@ -34,7 +34,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Phones: the **More** button in the bottom bar opens the menu sheet again (Assistant, Tools, Content Manager, Settings…). Before, it only dimmed the header.
 - Docker images: the User Manual and Developer Manual are bundled in the image, so they appear in the library instead of startup logging `Skipping managed manual sync: source books directory not found`.
 
-## [1.0.0-beta.2]
+## [1.0.0-beta.2] - 2026-12-05
 
 ### Changed
 - Library reader: the toolbar is a single row (back, title, ZIM ‹ ›, search, bookmark, `⋯`). Text size, theme, the bookmark list, focus mode and file details moved into the `⋯` menu. The "Adapter", "Archive", "Article" and format chips are gone.

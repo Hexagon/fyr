@@ -5,7 +5,7 @@ Fyr is an offline-first content platform for maps, books, and knowledge archives
 It requires no external database, cache server, or other services to run.
 It runs as a local server and is accessed from a browser.
 
-> **Project status:** Fyr 1.0 is in **beta** (`1.0.0-beta.3`). UI details may still change before 1.0.0.
+> **Project status:** Fyr 1.0 is in **beta** (`1.0.0-beta.4`). UI details may still change before 1.0.0.
 
 ### Related documentation
 - Installation and deployment paths: [fyr.guide/#installation](https://fyr.guide/#installation)
