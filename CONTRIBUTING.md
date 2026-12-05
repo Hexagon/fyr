@@ -6,7 +6,7 @@ This guide is intentionally short and points to canonical docs for details.
 ## 1. Before You Start
 
 Prerequisites:
-- Rust 1.70+
+- Rust stable (`Cargo.lock` format v4 needs at least 1.78)
 - Node.js 24
 
 Helpful references:

@@ -169,7 +169,7 @@ Extending model support:
 
 ## 2. Local Development
 ### Prerequisites
-- Rust 1.70+
+- Rust stable (CI and the Docker build use the current stable toolchain; `Cargo.lock` format v4 needs at least Rust 1.78)
 - Node.js 24
 - npm 9+
 
@@ -660,7 +660,7 @@ After a release, confirm the **Release** run's summary lists the expected Docker
 1. Keep implementation details in developer docs, not user docs.
 2. Keep transient delivery/status reports out of permanent docs.
 3. Update docs in the same change set as endpoint or behavior changes.
-4. Canonical docs are restricted to `README.md`, `docs/site/index.html`, `AGENTS.md`, `docs/user/USER_MANUAL.md`, `docs/developer/DEVELOPER_MANUAL.md`, and `CONTRIBUTING.md`.
+4. Canonical docs are restricted to `README.md`, `docs/site/index.html`, `AGENTS.md`, `docs/user/USER_MANUAL.md`, `docs/developer/DEVELOPER_MANUAL.md`, `CONTRIBUTING.md` and `CHANGELOG.md`.
 
 ## 7. Building Documentation Artifacts
 - Source script: `docs/build/build-manuals.js`
@@ -670,6 +670,7 @@ After a release, confirm the **Release** run's summary lists the expected Docker
 
 Runtime note:
 - These two files are treated as system-managed docs and are synchronized into `DATA_DIR/books/` at server startup.
+- The outputs are not committed. The Dockerfile copies the two manuals into `public/data/books/` itself, so images built from a clean checkout (as the release workflows do) still contain them; without them startup logs `Skipping managed manual sync: source books directory not found`.
 
 Run:
 1. `cd docs/build`

@@ -295,7 +295,7 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- --https
 <li><strong>Assistant:</strong> browse local <code>.gguf</code> models and chat offline.</li>
 <li><strong>Search:</strong> one search box for the whole offline library (see <a href="#3c-searching-everything">3c. Searching Everything</a>).</li>
 <li><strong>Messages:</strong> a public Board for everyone on the network plus end-to-end encrypted channels protected by a passphrase (see <a href="#3d-messages">3d. Messages</a>).</li>
-<li><strong>Tools:</strong> unit converters (length, mass, temperature, area, volume, speed, data, angle, pressure, energy, power, time) and encryption/ciphering utilities (AES-256-CBC, Base64, ROT13, SHA-256, MD5). All operations are local and offline-safe—no server communication or admin access required.</li>
+<li><strong>Tools:</strong> unit converters (length, mass, temperature, area, volume, speed, data, angle, pressure, energy, power, time) and encryption/ciphering utilities (AES-256-CBC, Base64, ROT13, SHA-256/SHA-512/SHA-1/MD5 hashes). Everything runs in the browser or on your own Fyr server (see <a href="#9-tools">9. Tools</a>), works offline and needs no admin access.</li>
 </ul>
 <h2 id="3a-access-control-and-admin-login">3a. Access Control and Admin Login<a class="heading-anchor" href="#3a-access-control-and-admin-login" aria-label="Link to this section">#</a></h2>
 <p>Fyr can run in three access modes:</p>
@@ -359,7 +359,7 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <li>Open the Assistant tab from the top navigation.</li>
 <li>Use <strong>Open Content Manager</strong> from the Assistant sidebar to jump to the Models section for <code>.gguf</code> uploads.</li>
 <li>For text generation, use GGUF files that include tokenizer metadata.</li>
-<li>Select a model; Fyr loads it automatically when possible.</li>
+<li>Select a model; Fyr loads it automatically when possible. With <code>FYR_ADMIN_PASSWORD</code> set, only an admin can load or unload models; guests can chat with a model that is already loaded. Loaded models do not survive a restart of Fyr.</li>
 <li>Enter a prompt and send it to start live token streaming.</li>
 </ul>
 <blockquote>
@@ -367,10 +367,10 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <ul>
 <li>Larger models and higher quantization levels use more memory.</li>
 <li>If responses are slow, try smaller quantized variants (for example Q4 instead of Q8).</li>
-<li>Fyr&#39;s inference runtime currently supports GGUF models with <strong>Qwen2</strong>, <strong>Llama</strong>, and <strong>Phi-3/Phi-3.5</strong> architectures.</li>
+<li>Fyr&#39;s inference runtime currently supports GGUF models with <strong>Qwen2</strong> (including Qwen2.5), <strong>Llama</strong>, <strong>Phi-2</strong> and <strong>Phi-3/Phi-3.5</strong> architectures. Newer architectures such as Qwen3 or Gemma are listed but cannot generate text yet.</li>
 <li>Inference runs entirely on CPU with SIMD acceleration: <strong>NEON</strong> on ARM (aarch64, including Raspberry Pi 4/5) and <strong>AVX2/FMA</strong> on x86_64. No GPU is needed.</li>
 <li>The assistant shows a <strong>Thinking</strong> block immediately after you send a prompt, then streams the visible reply as it arrives.</li>
-<li>Models with a built-in reasoning mode (such as Qwen3 or DeepSeek-R1) emit a <code>&lt;think&gt;…&lt;/think&gt;</code> block before their response. Fyr displays that reasoning in the same collapsible <strong>Thinking</strong> section and streams it live while the model reasons.</li>
+<li>Models with a built-in reasoning mode (such as the DeepSeek-R1 distills of Qwen2.5 and Llama) emit a <code>&lt;think&gt;…&lt;/think&gt;</code> block before their response. Fyr displays that reasoning in the same collapsible <strong>Thinking</strong> section and streams it live while the model reasons.</li>
 </ul>
 </blockquote>
 <h3 id="where-to-find-compatible-models">Where to find compatible models<a class="heading-anchor" href="#where-to-find-compatible-models" aria-label="Link to this section">#</a></h3>
@@ -390,7 +390,7 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <li>Well-known publisher: <strong>Qwen</strong> org (<code>Qwen/Qwen2.5-1.5B-Instruct-GGUF</code>, <code>Qwen/Qwen2.5-3B-Instruct-GGUF</code>, <code>Qwen/Qwen2.5-7B-Instruct-GGUF</code>, <code>Qwen/Qwen2.5-14B-Instruct-GGUF</code>)</li>
 <li>Search: <code>Llama 3.2 3B Instruct GGUF</code> — a common mirror is <code>bartowski/Llama-3.2-3B-Instruct-GGUF</code></li>
 <li>Search: <code>Phi-3.5 mini instruct GGUF</code> — common sources are <code>bartowski/Phi-3.5-mini-instruct-GGUF</code> and Microsoft&#39;s official <code>Phi-3</code> GGUF repositories</li>
-<li>Fyr&#39;s <strong>Balanced</strong> mode uses <code>temperature=0.2</code> and <code>max_tokens=512</code>; the <strong>Precise</strong> mode uses <code>temperature=0.1</code>; the <strong>Creative</strong> mode uses <code>temperature=0.7</code> and <code>max_tokens=1024</code></li>
+<li>Fyr&#39;s <strong>Balanced</strong> mode uses <code>temperature=0.2</code> and <code>max_tokens=512</code>; the <strong>Precise</strong> mode uses <code>temperature=0.1</code> and <code>max_tokens=512</code>; the <strong>Creative</strong> mode uses <code>temperature=0.7</code> and <code>max_tokens=1024</code></li>
 <li>Fyr defaults to a <code>num_ctx</code> of <code>2048</code>; on systems with more than 16 GB of RAM it automatically expands to <code>8192</code></li>
 <li>Advanced users can force the larger context window by setting <code>settings.modules.assistant.high_ram_context</code> to <code>true</code></li>
 <li>Some Llama-family downloads are gated by Hugging Face license acceptance. In those cases, Content Manager may link you to the source page rather than providing a one-click direct download.</li>
@@ -667,7 +667,7 @@ pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles world.pmtil
 <ul>
 <li>Open <strong>Content Manager</strong> and upload a <code>.gguf</code> file in the Models section.</li>
 <li>Fyr validates the GGUF header, stores the upload in <code>public/data/inbox/</code>, then imports it into <code>public/data/models/</code>.</li>
-<li>Current inference runtime is implemented for GGUF models with <code>qwen2</code>, <code>llama</code>, and <code>phi3</code> architectures.</li>
+<li>Current inference runtime is implemented for GGUF models with <code>qwen2</code>, <code>llama</code>, <code>phi</code> (Phi-2) and <code>phi3</code> architectures.</li>
 <li>Prefer models that include tokenizer metadata in GGUF.</li>
 <li>For <code>phi3</code>/<code>phi-3.5</code> models, keep a tokenizer sidecar in the same folder (preferred: <code>public/data/models/Phi-3.5-mini-instruct-Q4_K_M.tokenizer.json</code>; fallback names: <code>tokenizer.json</code> or <code>&lt;model&gt;.json</code>).</li>
 <li>The bundled curated catalog (<code>public/data/curated-content.json</code>) lists recommended Qwen2.5, Llama 3.2, and Phi-3.5 GGUF tiers together with their default RAG settings.</li>

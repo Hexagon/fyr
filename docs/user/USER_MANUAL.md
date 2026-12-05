@@ -102,7 +102,7 @@ With your own certificate (`FYR_TLS_CERT`), Fyr also sends `Strict-Transport-Sec
 - **Assistant:** browse local `.gguf` models and chat offline.
 - **Search:** one search box for the whole offline library (see [3c. Searching Everything](#3c-searching-everything)).
 - **Messages:** a public Board for everyone on the network plus end-to-end encrypted channels protected by a passphrase (see [3d. Messages](#3d-messages)).
-- **Tools:** unit converters (length, mass, temperature, area, volume, speed, data, angle, pressure, energy, power, time) and encryption/ciphering utilities (AES-256-CBC, Base64, ROT13, SHA-256, MD5). All operations are local and offline-safe—no server communication or admin access required.
+- **Tools:** unit converters (length, mass, temperature, area, volume, speed, data, angle, pressure, energy, power, time) and encryption/ciphering utilities (AES-256-CBC, Base64, ROT13, SHA-256/SHA-512/SHA-1/MD5 hashes). Everything runs in the browser or on your own Fyr server (see [9. Tools](#9-tools)), works offline and needs no admin access.
 
 ## 3a. Access Control and Admin Login
 
@@ -168,16 +168,16 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 - Open the Assistant tab from the top navigation.
 - Use **Open Content Manager** from the Assistant sidebar to jump to the Models section for `.gguf` uploads.
 - For text generation, use GGUF files that include tokenizer metadata.
-- Select a model; Fyr loads it automatically when possible.
+- Select a model; Fyr loads it automatically when possible. With `FYR_ADMIN_PASSWORD` set, only an admin can load or unload models; guests can chat with a model that is already loaded. Loaded models do not survive a restart of Fyr.
 - Enter a prompt and send it to start live token streaming.
 
 > **Model choice notes:**
 > * Larger models and higher quantization levels use more memory.
 > * If responses are slow, try smaller quantized variants (for example Q4 instead of Q8).
-> * Fyr's inference runtime currently supports GGUF models with **Qwen2**, **Llama**, and **Phi-3/Phi-3.5** architectures.
+> * Fyr's inference runtime currently supports GGUF models with **Qwen2** (including Qwen2.5), **Llama**, **Phi-2** and **Phi-3/Phi-3.5** architectures. Newer architectures such as Qwen3 or Gemma are listed but cannot generate text yet.
 > * Inference runs entirely on CPU with SIMD acceleration: **NEON** on ARM (aarch64, including Raspberry Pi 4/5) and **AVX2/FMA** on x86\_64. No GPU is needed.
 > * The assistant shows a **Thinking** block immediately after you send a prompt, then streams the visible reply as it arrives.
-> * Models with a built-in reasoning mode (such as Qwen3 or DeepSeek-R1) emit a `<think>…</think>` block before their response. Fyr displays that reasoning in the same collapsible **Thinking** section and streams it live while the model reasons.
+> * Models with a built-in reasoning mode (such as the DeepSeek-R1 distills of Qwen2.5 and Llama) emit a `<think>…</think>` block before their response. Fyr displays that reasoning in the same collapsible **Thinking** section and streams it live while the model reasons.
 
 ### Where to find compatible models
 
@@ -198,7 +198,7 @@ GGUF files can be downloaded from [Hugging Face](https://huggingface.co/models?l
 - Well-known publisher: **Qwen** org (`Qwen/Qwen2.5-1.5B-Instruct-GGUF`, `Qwen/Qwen2.5-3B-Instruct-GGUF`, `Qwen/Qwen2.5-7B-Instruct-GGUF`, `Qwen/Qwen2.5-14B-Instruct-GGUF`)
 - Search: `Llama 3.2 3B Instruct GGUF` — a common mirror is `bartowski/Llama-3.2-3B-Instruct-GGUF`
 - Search: `Phi-3.5 mini instruct GGUF` — common sources are `bartowski/Phi-3.5-mini-instruct-GGUF` and Microsoft's official `Phi-3` GGUF repositories
-- Fyr's **Balanced** mode uses `temperature=0.2` and `max_tokens=512`; the **Precise** mode uses `temperature=0.1`; the **Creative** mode uses `temperature=0.7` and `max_tokens=1024`
+- Fyr's **Balanced** mode uses `temperature=0.2` and `max_tokens=512`; the **Precise** mode uses `temperature=0.1` and `max_tokens=512`; the **Creative** mode uses `temperature=0.7` and `max_tokens=1024`
 - Fyr defaults to a `num_ctx` of `2048`; on systems with more than 16 GB of RAM it automatically expands to `8192`
 - Advanced users can force the larger context window by setting `settings.modules.assistant.high_ram_context` to `true`
 - Some Llama-family downloads are gated by Hugging Face license acceptance. In those cases, Content Manager may link you to the source page rather than providing a one-click direct download.
@@ -378,7 +378,7 @@ The **Maps** page is built to be usable for navigation without network access.
 ### Models
 - Open **Content Manager** and upload a `.gguf` file in the Models section.
 - Fyr validates the GGUF header, stores the upload in `public/data/inbox/`, then imports it into `public/data/models/`.
-- Current inference runtime is implemented for GGUF models with `qwen2`, `llama`, and `phi3` architectures.
+- Current inference runtime is implemented for GGUF models with `qwen2`, `llama`, `phi` (Phi-2) and `phi3` architectures.
 - Prefer models that include tokenizer metadata in GGUF.
 - For `phi3`/`phi-3.5` models, keep a tokenizer sidecar in the same folder (preferred: `public/data/models/Phi-3.5-mini-instruct-Q4_K_M.tokenizer.json`; fallback names: `tokenizer.json` or `<model>.json`).
 - The bundled curated catalog (`public/data/curated-content.json`) lists recommended Qwen2.5, Llama 3.2, and Phi-3.5 GGUF tiers together with their default RAG settings.
