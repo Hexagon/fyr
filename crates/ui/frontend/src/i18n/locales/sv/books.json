@@ -22,20 +22,18 @@
     "noBooks": "Inga böcker hittades.",
     "addBooks": "Lägg till böcker",
     "backToLibrary": "Tillbaka till biblioteket",
-    "badges": {
-      "adapter": "Adapter: {mode}",
-      "archive": "Arkiv: {size}",
-      "article": "Artikel: {title}"
-    },
     "focus": {
       "exitHint": "Lämna fokuserat läsläge (Esc)",
       "enterHint": "Gå till fokuserat läsläge",
       "exit": "Lämna fokus",
       "enter": "Fokusläge"
     },
+    "menu": {
+      "open": "Fler läsalternativ",
+      "details": "{format} · {size}"
+    },
     "toolbar": {
       "tools": "Läsverktyg",
-      "history": "Artikelhistorik",
       "previous": "Föregående artikel",
       "next": "Nästa artikel",
       "display": "Visningsinställningar",
@@ -52,14 +50,11 @@
     },
     "bookmark": "Bokmärke",
     "bookmarks": {
-      "title": "Bokmärken",
       "addHere": "Lägg till bokmärke på nuvarande ställe",
       "addHint": "Lägg till bokmärke (b)",
       "unsupported": "Bokmärken finns inte för det här formatet",
-      "add": "Bokmärke",
-      "show": "Visa bokmärken ({count})",
       "count": "Bokmärken ({count})",
-      "empty": "Inga bokmärken än. Använd ”{button}” (eller tryck b) för att spara nuvarande ställe.",
+      "empty": "Inga bokmärken än. Tryck på bokmärkesikonen i verktygsfältet (eller b) för att spara nuvarande ställe.",
       "goTo": "Gå till bokmärke: {title}",
       "removeNamed": "Ta bort bokmärke: {title}",
       "remove": "Ta bort bokmärke",

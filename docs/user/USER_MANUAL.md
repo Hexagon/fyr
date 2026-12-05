@@ -98,7 +98,7 @@ With your own certificate (`FYR_TLS_CERT`), Fyr also sends `Strict-Transport-Sec
 - **Content Manager:** add URL downloads, import local files, and inspect content inventory. Requires admin access when `FYR_ADMIN_PASSWORD` is set.
 - **Settings:** choose the interface language (per browser), configure location and other application-wide preferences. Requires admin access when `FYR_ADMIN_PASSWORD` is set; hidden in read-only mode.
 - **Maps:** map selection, place search by name, coordinates (decimal/DMS), go-to-coordinate, shareable links, distance measuring, GPS track recording, POI editing and GPX import/export (see *Navigating with maps off-grid*).
-- **Books:** browse books, read EPUB/PDF/Markdown/ZIM in a unified reader shell, and use auto-collapse Library focus mode when opening a title.
+- **Books:** browse books and read EPUB/PDF/Markdown/ZIM in a unified reader with a one-row toolbar and an optional focus mode.
 - **Assistant:** browse local `.gguf` models and chat offline.
 - **Search:** one search box for the whole offline library (see [3c. Searching Everything](#3c-searching-everything)).
 - **Messages:** a public Board for everyone on the network plus end-to-end encrypted channels protected by a passphrase (see [3d. Messages](#3d-messages)).
@@ -429,19 +429,21 @@ The **Maps** page is built to be usable for navigation without network access.
 - Password-protected (encrypted) and damaged PDFs show an error message with a link to download the file, so you can open it in another app.
 
 ## 5c. Reader Shell
-- Books uses a unified reader shell with a single top toolbar.
-- The toolbar includes back-to-library, title + filename, format/status badges, and compact metadata chips.
-- EPUB, Markdown, PDF, and ZIM open in the same reader area, while format-specific controls (like ZIM search) appear only when relevant.
-- Opening any book auto-collapses and hides the Library panel so the reader gets maximum space; use the back button in the reader toolbar to return to the full Library list.
-- Reader scrolling is owned by the active reader surface to avoid nested page/reader double-scroll behavior.
+- Books uses one reader for EPUB, Markdown, PDF and ZIM, with a single toolbar row: **←** (back to the library), the title (with the current ZIM article or the file name below it on wide screens), **‹ ›** (ZIM history), the search icon, the bookmark icon and **⋯** (more).
+- **⋯** opens a small menu with text size or zoom and theme (EPUB, Markdown, PDF), **Bookmarks (n)**, **Focus mode**, and the file's format, size and name. Tap outside it or press <kbd>Esc</kbd> to close it.
+- **Search:** on wide screens the in-book search box is always shown under the toolbar. On phones and tablets it is folded away; tap the search icon (or press `/`) to open it. Closing it again (the icon or <kbd>Esc</kbd>) clears the results.
+- Opening a book hides the Library panel so the reader gets the space. On wide screens the panel icon next to **←** shows the Library beside the book again. On phones and tablets (up to 1080 px wide) you see either the Library or the book, never both; on phones the open book fills the screen edge to edge.
+- **Focus mode** (in **⋯**) also hides Fyr's top bar and bottom navigation. Leave it from **⋯** or with <kbd>Esc</kbd>.
+- **Move reading progress** sits at the bottom of the Library panel. The list of supported formats is shown when the library is empty.
+- Each reader surface scrolls on its own; the page around it does not scroll.
 
 ## 5d. Reading Progress, Bookmarks and Links
 - **Resume where you left off:** Fyr remembers your last position per book: the EPUB location, the ZIM article, the Markdown section and the PDF page (including how far down the page you were). Opening the book again takes you back there.
-- **Bookmarks:** use **＋ Bookmark** in the reader toolbar (or press `b`) to save the current position. **Bookmarks (n)** lists saved bookmarks. Click one to jump to it, or use ✕ to remove it. Bookmarks work for EPUB, Markdown, PDF and ZIM. A PDF has at most one bookmark per page (named "Page N").
+- **Bookmarks:** use the bookmark icon in the reader toolbar (or press `b`) to save the current position. **⋯ → Bookmarks (n)** lists saved bookmarks. Click one to jump to it, or use ✕ to remove it. Bookmarks work for EPUB, Markdown, PDF and ZIM. A PDF has at most one bookmark per page (named "Page N").
 - **Continue reading:** the Overview page lists your recently opened books that are still in the library. Click a card to resume reading.
-- **Search inside a book:** EPUB, Markdown, PDF and ZIM have a search box above the reader. Clicking an EPUB result opens its chapter, and clicking a Markdown result scrolls to the matching section and highlights it. PDF search runs in your browser over the PDF's text: it ignores case and accents, lists every match with its page and surrounding text (up to 200 matches), highlights the matches on the pages, and clicking a result scrolls to that match. Searching a long PDF the first time takes a few seconds; the progress is shown while it runs.
+- **Search inside a book:** EPUB, Markdown, PDF and ZIM have a search box above the reader (behind the search icon on phones and tablets). Clicking an EPUB result opens its chapter, and clicking a Markdown result scrolls to the matching section and highlights it. PDF search runs in your browser over the PDF's text: it ignores case and accents, lists every match with its page and surrounding text (up to 200 matches), highlights the matches on the pages, and clicking a result scrolls to that match. Searching a long PDF the first time takes a few seconds; the progress is shown while it runs.
 - **ZIM history:** the ‹ / › buttons (or `[` / `]`) move back and forward between articles you opened in the current archive.
-- **Text size and theme:** for EPUB and Markdown, use A− / A+ (or `-` / `+`) to change the text size, and pick a Light, Sepia or Dark theme. For PDFs the same buttons zoom the page. These settings are saved in your browser.
+- **Text size and theme:** for EPUB and Markdown, use A− / A+ in **⋯** (or `-` / `+`) to change the text size, and pick a Light, Sepia or Dark theme. For PDFs the same buttons zoom the page. ZIM articles keep the archive's own styling, including its dark mode when your device uses one. These settings are saved in your browser.
 - **Links to books:** the address bar follows what you are reading, so you can bookmark or share the link, and reloading the page reopens the same book and article:
   - `/books?file=<filename>` opens a book.
   - `/books?file=<archive>.zim&path=<article path>` opens a specific ZIM article.
@@ -450,7 +452,7 @@ The **Maps** page is built to be usable for navigation without network access.
   - The **←** button (Back to library) closes the book and removes these parameters from the address.
 - Keyboard shortcuts do nothing while you are typing in a text field. They also do not work while focus is inside the book or article content. Click the toolbar area first to use them.
 - **Privacy and storage:** progress, bookmarks and display settings are stored only in this browser's local storage. They are not stored on the server, so they also work for read-only guests. They do not sync between browsers or devices, and clearing site data removes them. Fyr keeps the 200 most recently used books.
-- **Move to another device:** in the Library panel open **Move reading progress**. **Export** saves a JSON file with your positions and bookmarks; **Import** on the other device merges it: books you do not have yet are added, the newer position of each book wins, and bookmarks are combined without duplicates. Nothing is deleted by an import.
+- **Move to another device:** at the bottom of the Library panel open **Move reading progress**. **Export** saves a JSON file with your positions and bookmarks; **Import** on the other device merges it: books you do not have yet are added, the newer position of each book wins, and bookmarks are combined without duplicates. Nothing is deleted by an import.
 
 ## 6. Data Storage Layout
 `public/data/` is created automatically and contains the following directories:

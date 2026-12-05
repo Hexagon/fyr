@@ -148,24 +148,16 @@ const buildRootAttributeString = (attrs) => {
 }
 
 const buildZimSandboxDocument = (headHtml, bodyHtml, rootAttrs = {}) => {
-  const readerDefaults =
-    '<style>' +
-    'a:any-link{color:#0000ee;text-decoration:underline}' +
-    'a:visited{color:#551a8b}' +
-    '</style>'
-
+  // Keep the archive's own scrolling working (some ZIM skins hide scrollbars
+  // or lock overflow) without painting a light scrollbar over dark articles.
+  // Link colours are left to the archive's CSS (or the browser defaults):
+  // forcing them made links unreadable in dark Wikipedia articles.
   const readerStructure =
     '<style>' +
-    'html{height:100%;overflow-x:auto;overflow-y:auto!important;scrollbar-width:auto}' +
+    'html{height:100%;overflow-x:auto;overflow-y:auto!important;scrollbar-width:auto;scrollbar-color:rgba(128,128,128,.6) transparent}' +
     'body{min-height:100%;overflow-x:visible;overflow-y:auto!important;scrollbar-width:auto}' +
     'body,main,article,section,div{scrollbar-width:auto}' +
     'body *{scrollbar-width:auto}' +
-    '::-webkit-scrollbar{width:12px;height:12px}' +
-    'body *::-webkit-scrollbar{width:12px!important;height:12px!important}' +
-    '::-webkit-scrollbar-track{background:#f1f1f1!important}' +
-    'body *::-webkit-scrollbar-track{background:#f1f1f1!important}' +
-    '::-webkit-scrollbar-thumb{background:#767676!important;border:3px solid #f1f1f1;border-radius:6px}' +
-    'body *::-webkit-scrollbar-thumb{background:#767676!important;border:3px solid #f1f1f1;border-radius:6px}' +
     '</style>'
 
   const navScript =
@@ -202,7 +194,6 @@ const buildZimSandboxDocument = (headHtml, bodyHtml, rootAttrs = {}) => {
   return (
     `<!DOCTYPE html><html${htmlAttrs}><head>` +
     '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
-    readerDefaults +
     headHtml +
     readerStructure +
     navScript +
