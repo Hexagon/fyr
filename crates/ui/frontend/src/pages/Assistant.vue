@@ -1,9 +1,12 @@
 <template>
   <div class="assistant-page">
     <div class="assistant-layout">
-      <aside class="model-sidebar" :class="{ collapsed: sidebarCollapsed }">
+      <aside class="model-sidebar" :class="{ collapsed: sidebarCollapsed, narrow: isNarrow }">
         <div class="sidebar-header">
-          <h3>{{ t('assistant.library') }}</h3>
+          <div class="sidebar-title">
+            <h3>{{ t('assistant.library') }}</h3>
+            <span v-if="isNarrow && sidebarCollapsed && selectedModel" class="sidebar-current" :class="{ loaded: hasLoadedModel }" :title="selectedModel.filename">{{ selectedModel.filename }}</span>
+          </div>
           <button
             class="icon-btn"
             :aria-label="sidebarCollapsed ? t('assistant.expandLibrary') : t('assistant.collapseLibrary')"
@@ -11,7 +14,8 @@
             :aria-expanded="String(!sidebarCollapsed)"
             @click="toggleSidebar"
           >
-            {{ sidebarCollapsed ? '»' : '«' }}
+            <template v-if="isNarrow">{{ sidebarCollapsed ? '▾' : '▴' }}</template>
+            <template v-else>{{ sidebarCollapsed ? '»' : '«' }}</template>
           </button>
         </div>
 
@@ -50,7 +54,7 @@
 
       <section class="chat-panel">
         <template v-if="hasLoadedModel">
-          <div class="status-row">
+          <div v-if="!(isNarrow && sidebarCollapsed)" class="status-row">
             <p class="status-model loaded">
               {{ modelStatusText }}
             </p>
@@ -189,6 +193,12 @@ const presets = [
 ]
 
 const sidebarCollapsed = ref(false)
+// Phones/tablets stack the library above the chat; there it folds into a
+// one-line bar once a model is chosen so the chat is not pushed off screen.
+const NARROW_QUERY = '(max-width: 1024px)'
+const narrowMedia = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(NARROW_QUERY) : null
+const isNarrow = ref(!!narrowMedia?.matches)
+const onNarrowChange = (event) => { isNarrow.value = event.matches }
 const models = ref([])
 const selectedModel = ref(null)
 const modelHealth = ref(null)
@@ -373,6 +383,7 @@ const activateModel = async (model) => {
 }
 
 const selectModel = async (model) => {
+  if (isNarrow.value) sidebarCollapsed.value = true
   await activateModel(model)
 }
 
@@ -607,12 +618,17 @@ const restoreDefaultModel = async () => {
 }
 
 onMounted(async () => {
+  narrowMedia?.addEventListener?.('change', onNarrowChange)
   restoreConversation()
   await loadModels()
+  if (isNarrow.value && models.value.some(m => m.filename === readPref(STORAGE_KEY_MODEL))) {
+    sidebarCollapsed.value = true
+  }
   await restoreDefaultModel()
 })
 
 onBeforeUnmount(() => {
+  narrowMedia?.removeEventListener?.('change', onNarrowChange)
   stopGeneration()
   persistConversation()
 })
@@ -636,7 +652,7 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 
 .assistant-layout {
   display: grid;
-  grid-template-columns: 320px 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 1rem;
   min-height: calc(100vh - 230px);
 }
@@ -652,11 +668,22 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 .model-sidebar {
   display: flex;
   flex-direction: column;
+  width: 320px;
+  min-width: 0;
   transition: width 0.2s ease;
 }
 
 .model-sidebar.collapsed {
   width: 64px;
+}
+
+.model-sidebar.collapsed:not(.narrow) .sidebar-header {
+  justify-content: center;
+  padding: 1rem 0;
+}
+
+.model-sidebar.collapsed:not(.narrow) .sidebar-title {
+  display: none;
 }
 
 .sidebar-header {
@@ -669,6 +696,21 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
 
 .sidebar-header h3 {
   margin: 0;
+}
+
+.sidebar-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.sidebar-current {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .icon-btn {
@@ -1104,11 +1146,47 @@ details.think-block[open] .think-summary::before {
 
 @media (max-width: 1024px) {
   .assistant-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
+  .model-sidebar,
   .model-sidebar.collapsed {
     width: 100%;
+  }
+
+  .model-sidebar.collapsed .sidebar-header {
+    padding: 0.6rem 0.9rem;
+    border-bottom: none;
+  }
+
+  .model-sidebar.collapsed .sidebar-header h3 {
+    font-size: 0.95rem;
+  }
+
+  .assistant-layout {
+    gap: 0.75rem;
+    min-height: 0;
+  }
+
+  .model-sidebar.collapsed .sidebar-current.loaded {
+    color: var(--success);
+  }
+}
+
+@media (max-width: 768px) {
+  .chat-panel {
+    padding: 0.75rem;
+    gap: 0.75rem;
+  }
+
+  .preset-row {
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .action-row > .btn {
+    flex: 1 1 auto;
   }
 }
 </style>

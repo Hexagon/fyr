@@ -49,7 +49,7 @@
       "notLoadedTitle": "Modellen är inte inläst",
       "selectBody": "Välj en modell i biblioteket för att börja ett samtal.",
       "loadingNote": "Vänta medan modellen läses in …",
-      "selectNote": "Välj en modell i biblioteket till vänster för att fortsätta.",
+      "selectNote": "Välj en modell i Modellbiblioteket för att fortsätta.",
       "unavailableNote": "Försök välja modellen igen, eller välj en annan.",
       "notLoadedNote": "Modellen måste läsas in innan du kan chatta."
     },
