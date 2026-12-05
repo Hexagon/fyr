@@ -422,7 +422,7 @@ Remove-Item Env:RUSTFLAGS
 <h2 id="2-local-development">2. Local Development<a class="heading-anchor" href="#2-local-development" aria-label="Link to this section">#</a></h2>
 <h3 id="prerequisites">Prerequisites<a class="heading-anchor" href="#prerequisites" aria-label="Link to this section">#</a></h3>
 <ul>
-<li>Rust 1.70+</li>
+<li>Rust stable (CI and the Docker build use the current stable toolchain; <code>Cargo.lock</code> format v4 needs at least Rust 1.78)</li>
 <li>Node.js 24</li>
 <li>npm 9+</li>
 </ul>
@@ -1003,7 +1003,7 @@ git push origin v1.0.0
 <li>Keep implementation details in developer docs, not user docs.</li>
 <li>Keep transient delivery/status reports out of permanent docs.</li>
 <li>Update docs in the same change set as endpoint or behavior changes.</li>
-<li>Canonical docs are restricted to <code>README.md</code>, <code>docs/site/index.html</code>, <code>AGENTS.md</code>, <code>docs/user/USER_MANUAL.md</code>, <code>docs/developer/DEVELOPER_MANUAL.md</code>, and <code>CONTRIBUTING.md</code>.</li>
+<li>Canonical docs are restricted to <code>README.md</code>, <code>docs/site/index.html</code>, <code>AGENTS.md</code>, <code>docs/user/USER_MANUAL.md</code>, <code>docs/developer/DEVELOPER_MANUAL.md</code>, <code>CONTRIBUTING.md</code> and <code>CHANGELOG.md</code>.</li>
 </ol>
 <h2 id="7-building-documentation-artifacts">7. Building Documentation Artifacts<a class="heading-anchor" href="#7-building-documentation-artifacts" aria-label="Link to this section">#</a></h2>
 <ul>
@@ -1017,6 +1017,7 @@ git push origin v1.0.0
 <p>Runtime note:</p>
 <ul>
 <li>These two files are treated as system-managed docs and are synchronized into <code>DATA_DIR/books/</code> at server startup.</li>
+<li>The outputs are not committed. The Dockerfile copies the two manuals into <code>public/data/books/</code> itself, so images built from a clean checkout (as the release workflows do) still contain them; without them startup logs <code>Skipping managed manual sync: source books directory not found</code>.</li>
 </ul>
 <p>Run:</p>
 <ol>
