@@ -12,6 +12,7 @@ Authoritative documentation is limited to these files:
 - [docs/user/USER_MANUAL.md](docs/user/USER_MANUAL.md)
 - [docs/developer/DEVELOPER_MANUAL.md](docs/developer/DEVELOPER_MANUAL.md)
 - [CONTRIBUTING.md](CONTRIBUTING.md)
+- [CHANGELOG.md](CHANGELOG.md) — add user-visible changes under `## [Unreleased]`; the release commit renames it to the version
 
 All other markdown under [docs/](docs/) should be treated as migration stubs only.
 Do not add new standalone docs unless explicitly requested.
@@ -114,9 +115,10 @@ When adding or changing behavior:
 1. Implement code changes in the relevant crate.
 2. Update user-facing behavior in [docs/user/USER_MANUAL.md](docs/user/USER_MANUAL.md) and/or [docs/site/index.html](docs/site/index.html).
 3. Update technical behavior in [docs/developer/DEVELOPER_MANUAL.md](docs/developer/DEVELOPER_MANUAL.md).
-4. If onboarding/quickstart changes, update [README.md](README.md) and/or [docs/site/index.html](docs/site/index.html).
-5. If installation paths, platform setup, or deployment bootstrap steps change, update [docs/site/index.html](docs/site/index.html).
-6. Run validation (`cargo test --workspace --all-targets`, `cargo check -p server`, frontend build, docs build when relevant).
+4. Add user-visible changes to [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]`.
+5. If onboarding/quickstart changes, update [README.md](README.md) and/or [docs/site/index.html](docs/site/index.html).
+6. If installation paths, platform setup, or deployment bootstrap steps change, update [docs/site/index.html](docs/site/index.html).
+7. Run validation (`cargo test --workspace --all-targets`, `cargo check -p server`, frontend build, docs build when relevant).
 
 ### Installer Scripts Constraint
 

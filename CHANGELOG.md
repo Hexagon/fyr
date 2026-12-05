@@ -1,0 +1,15 @@
+# Changelog
+
+Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z-<pre>`); the GitHub release notes list every merged pull request.
+
+## [Unreleased]
+
+### Changed
+- Library reader: the toolbar is a single row (back, title, ZIM ‹ ›, search, bookmark, `⋯`). Text size, theme, the bookmark list, focus mode and file details moved into the `⋯` menu. The "Adapter", "Archive", "Article" and format chips are gone.
+- Library on phones and tablets (≤ 1080 px): the library and the open book are shown one at a time instead of stacked; on phones the book fills the screen edge to edge. The in-book search is folded behind a search icon there (`/` still opens it).
+- Focus mode now also hides Fyr's top bar and bottom navigation.
+- Library panel: **Move reading progress** moved to the bottom of the panel; the supported-formats hint is only shown when the library is empty.
+
+### Fixed
+- ZIM articles: links were forced to dark blue, which made them nearly unreadable in Wikipedia's dark mode; the archive's own link colours are used again.
+- ZIM articles: no more light 12 px scrollbar over dark articles.

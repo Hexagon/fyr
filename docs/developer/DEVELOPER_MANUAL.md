@@ -523,8 +523,11 @@ Native ZIM integration notes:
 
 Reader shell layout notes:
 - `Books.vue` uses a unified reader viewport where each format surface owns its own scroll behavior.
-- Read mode uses a single consolidated top toolbar that merges title, filename, status, ZIM search controls, and compact ZIM metadata chips (adapter/archive/article).
-- The Library panel auto-collapses whenever a book is opened; collapsed mode hides the panel entirely so the reader owns the full stage, and the state remains session-local (no persistence).
+- Read mode has one toolbar row (`.reader-toolbar-row`): back, library toggle (wide layout only), title + subtitle (current ZIM article, else file name), status badge (loading/failed only), ZIM ‹ ›, search toggle, add-bookmark, and a `⋯` popover (`#reader-menu`: text size/zoom, theme, bookmarks panel toggle, focus mode, format · size · file name). The popover has a fixed transparent backdrop so taps over the article iframe also close it; <kbd>Esc</kbd> closes it before it leaves focus mode. There are no metadata chips (the ZIM adapter is always `native`).
+- In-book search: `bookSearchOpen` starts open when `matchMedia('(min-width: 1081px)')` matches and folded otherwise; the `/` shortcut, a `?q=` deep link and route changes with `q` open it. Folding it on a narrow screen clears the query and results and syncs the URL.
+- Layout: above 1080 px the library and reader sit side by side and the library auto-collapses when a book is opened (session-local, not persisted). At ≤ 1080 px the page is master/detail via CSS on `.books-page.has-book` (library hidden while a book is open, the empty reader stage hidden otherwise); at ≤ 640 px the open book is edge to edge (no page padding, stage card or surface border).
+- Focus mode (`.books-page.reader-focus`) hides the app's `.topbar` and `.bottom-nav` with `:global(.app-container:has(...))` rules, so `App.vue` needs no state for it.
+- The ZIM sandbox document (`buildZimSandboxDocument` in `useZimReader.js`) does not set link colours (forcing `#0000ee` broke Wikipedia's dark mode) and only re-enables scrolling with a neutral `scrollbar-color`; no `::-webkit-scrollbar` painting.
 - Legacy dynamic iframe height synchronization for ZIM and cross-surface resize plumbing were removed to avoid nested scrollbar complexity.
 
 Licensing and distribution notes:
@@ -707,6 +710,7 @@ Fyr's 1.0 goal: a household, camp or community can run one box (Pi or homelab) a
 7. **Backup and portability (remaining):** optional server-side reading progress for guests on shared devices; restoring the messages database without a restart.
 8. **Curated catalog checksums:** fill `sha256` for curated downloads so one-click downloads are verified.
 9. **Release engineering:** 1.0 betas are `v1.0.0-beta.N` tags on `dev` (see § 5; 0.9.0 was the last 0.x pre-release). Remaining: verified multi-arch Docker builds, version bump to 1.0.0 (the 0.5.x upgrade guide is in the User Manual §6b; extend it with any new data folders or env vars).
+10. **Library reader cleanup (remaining):** the one-row toolbar, `⋯` menu, master/detail layout on phones/tablets, focus mode that hides the app chrome and the ZIM link/scrollbar fix are done (§ 12, reader shell notes). Open: auto-hide the reader toolbar while scrolling down in focus mode (needs scroll events from the ZIM/EPUB iframes and the PDF viewer); split `Books.vue` (≈ 2 200 lines) into library panel, toolbar/menu and bookmarks panel components; consider moving **Move reading progress** from the bottom of the Library panel into Settings; check the ZIM frame background below short articles in real Wikipedia dark mode (not reproducible with synthetic archives); test the layout on real phones/tablets with a full Wikipedia ZIM.
 
 ### Known gaps
 - Interrupted URL downloads are not resumed automatically after a restart; the user clicks **Resume** (`POST /api/download/:task_id/retry`). Interrupted local imports are not resumable and must be re-imported.

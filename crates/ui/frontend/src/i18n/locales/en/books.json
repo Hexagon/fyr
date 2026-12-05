@@ -22,20 +22,18 @@
     "noBooks": "No books found.",
     "addBooks": "Add books",
     "backToLibrary": "Back to library",
-    "badges": {
-      "adapter": "Adapter: {mode}",
-      "archive": "Archive: {size}",
-      "article": "Article: {title}"
-    },
     "focus": {
       "exitHint": "Exit focused reader mode (Esc)",
       "enterHint": "Enter focused reader mode",
       "exit": "Exit focus",
       "enter": "Focus mode"
     },
+    "menu": {
+      "open": "More reading options",
+      "details": "{format} · {size}"
+    },
     "toolbar": {
       "tools": "Reader tools",
-      "history": "Article history",
       "previous": "Previous article",
       "next": "Next article",
       "display": "Display settings",
@@ -52,14 +50,11 @@
     },
     "bookmark": "Bookmark",
     "bookmarks": {
-      "title": "Bookmarks",
       "addHere": "Add bookmark at the current position",
       "addHint": "Add bookmark (b)",
       "unsupported": "Bookmarks are not available for this format",
-      "add": "Bookmark",
-      "show": "Show bookmarks ({count})",
       "count": "Bookmarks ({count})",
-      "empty": "No bookmarks yet. Use “{button}” (or press b) to save the current position.",
+      "empty": "No bookmarks yet. Tap the bookmark icon in the toolbar (or press b) to save the current spot.",
       "goTo": "Go to bookmark: {title}",
       "removeNamed": "Remove bookmark: {title}",
       "remove": "Remove bookmark",

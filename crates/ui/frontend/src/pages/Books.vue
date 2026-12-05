@@ -1,8 +1,8 @@
 <template>
-  <div class="books-page">
+  <div class="books-page" :class="{ 'reader-focus': readerFocusMode, 'has-book': Boolean(selectedBook) }">
     <div class="books-layout" :class="{ 'library-collapsed': libraryCollapsed }">
       <button
-        v-if="libraryCollapsed"
+        v-if="libraryCollapsed && !selectedBook"
         type="button"
         class="library-toggle library-expand"
         :aria-label="t('books.expandLibrary')"
@@ -19,7 +19,7 @@
           </div>
           <button
             type="button"
-            class="library-toggle"
+            class="library-toggle library-collapse"
             :aria-label="t('books.collapseLibrary')"
             :title="t('books.collapseLibrary')"
             @click="toggleLibrary"
@@ -37,21 +37,6 @@
             class="search-input"
           />
         </div>
-
-        <p class="library-hint">{{ t('books.supported', { formats: '.epub, .pdf, .mobi, .md, .zim' }) }}</p>
-
-        <details class="progress-transfer">
-          <summary>{{ t('books.progress.summary') }}</summary>
-          <p class="library-hint">{{ t('books.progress.intro') }}</p>
-          <div class="progress-transfer-actions">
-            <button type="button" class="progress-transfer-btn" @click="exportProgress">{{ t('books.progress.export') }}</button>
-            <label class="progress-transfer-btn">
-              {{ t('books.progress.import') }}
-              <input type="file" accept=".json,application/json" class="progress-file-input" @change="importProgress" />
-            </label>
-          </div>
-          <p v-if="progressTransferStatus" class="library-hint" role="status">{{ progressTransferStatus }}</p>
-        </details>
 
         <p v-if="booksLoading" class="status-card status-loading" role="status" aria-live="polite" aria-busy="true">{{ t('books.loading') }}</p>
         <p v-else-if="booksError" class="status-card status-error" role="alert" aria-live="assertive">{{ booksError }}</p>
@@ -75,127 +60,186 @@
           </button>
         </div>
 
-        <p v-else class="library-empty">
-          {{ t('books.noBooks') }} <router-link to="/content">{{ t('books.addBooks') }}</router-link>
-        </p>
+        <div v-else class="library-empty">
+          <p>{{ t('books.noBooks') }} <router-link to="/content">{{ t('books.addBooks') }}</router-link></p>
+          <p class="library-hint">{{ t('books.supported', { formats: SUPPORTED_FORMATS }) }}</p>
+        </div>
+
+        <details class="progress-transfer">
+          <summary>{{ t('books.progress.summary') }}</summary>
+          <p class="library-hint">{{ t('books.progress.intro') }}</p>
+          <div class="progress-transfer-actions">
+            <button type="button" class="progress-transfer-btn" @click="exportProgress">{{ t('books.progress.export') }}</button>
+            <label class="progress-transfer-btn">
+              {{ t('books.progress.import') }}
+              <input type="file" accept=".json,application/json" class="progress-file-input" @change="importProgress" />
+            </label>
+          </div>
+          <p v-if="progressTransferStatus" class="library-hint" role="status">{{ progressTransferStatus }}</p>
+        </details>
       </aside>
 
-      <section class="reader-stage" :class="{ 'reader-stage-focused': readerFocusMode }">
+      <section class="reader-stage">
         <p class="visually-hidden" aria-live="polite">{{ liveMessage }}</p>
 
-        <div v-if="selectedBook" class="reader-shell" :class="{ 'reader-shell-focused': readerFocusMode }">
-          <header class="reader-toolbar">
-            <div class="reader-toolbar-main">
+        <div v-if="selectedBook" class="reader-shell">
+          <header class="reader-toolbar" :class="{ 'search-open': bookSearchOpen }">
+            <div class="reader-toolbar-row" role="toolbar" :aria-label="t('books.toolbar.tools')">
               <button
                 type="button"
-                class="reader-back"
+                class="icon-button"
                 :aria-label="t('books.backToLibrary')"
                 :title="t('books.backToLibrary')"
                 @click="returnToLibrary()"
               >
-                ←
+                <Icon name="arrowLeft" :size="18" />
               </button>
-              <div class="reader-title-stack">
-                <h3>{{ selectedBook.title || getDisplayName(selectedBook.filename) }}</h3>
-                <p class="reader-subtitle">{{ selectedBook.filename }}</p>
-              </div>
-              <div class="reader-toolbar-meta">
-                <span class="badge badge-format">{{ activeFormat.toUpperCase() }}</span>
-                <span v-if="showReaderStatusBadge" class="badge" :class="readerStatusClass">{{ compactReaderStatusLabel }}</span>
-                <span v-if="zimAdapter" class="badge">{{ t('books.badges.adapter', { mode: zimAdapter.mode }) }}</span>
-                <span v-if="zimMeta" class="badge">{{ t('books.badges.archive', { size: formatBytes(zimMeta.size_bytes) }) }}</span>
-                <span v-if="shouldUseNativeZimAdapter && zimNativeArticle?.title" class="badge" :title="zimNativeArticle.title">
-                  {{ t('books.badges.article', { title: zimNativeArticle.title }) }}
-                </span>
-                <button
-                  type="button"
-                  class="reader-focus-toggle"
-                  :aria-pressed="String(readerFocusMode)"
-                  :title="readerFocusMode ? t('books.focus.exitHint') : t('books.focus.enterHint')"
-                  @click="toggleReaderFocus"
-                >
-                  {{ readerFocusMode ? t('books.focus.exit') : t('books.focus.enter') }}
-                </button>
-              </div>
-            </div>
+              <button
+                v-if="libraryCollapsed"
+                type="button"
+                class="icon-button toolbar-library-toggle"
+                :aria-label="t('books.expandLibrary')"
+                :title="t('books.expandLibrary')"
+                @click="toggleLibrary"
+              >
+                <Icon name="panelLeft" :size="18" />
+              </button>
 
-            <div class="reader-toolbar-tools" role="toolbar" :aria-label="t('books.toolbar.tools')">
-              <div v-if="isZimSelected" class="toolbar-group" role="group" :aria-label="t('books.toolbar.history')">
+              <div class="reader-title-stack">
+                <h3 :title="selectedBookTitle">{{ selectedBookTitle }}</h3>
+                <p v-if="readerSubtitle" class="reader-subtitle" :title="readerSubtitle">{{ readerSubtitle }}</p>
+              </div>
+              <span v-if="showReaderStatusBadge" class="badge" :class="readerStatusClass">{{ compactReaderStatusLabel }}</span>
+
+              <template v-if="isZimSelected">
                 <button
                   type="button"
-                  class="toolbar-button"
+                  class="icon-button"
                   :aria-label="t('books.toolbar.previous')"
                   :title="`${t('books.toolbar.previous')} ([)`"
                   :disabled="!zimCanBack || zimLoading"
                   @click="zimHistoryBack"
                 >
-                  ‹
+                  <Icon name="chevronLeft" :size="18" />
                 </button>
                 <button
                   type="button"
-                  class="toolbar-button"
+                  class="icon-button"
                   :aria-label="t('books.toolbar.next')"
                   :title="`${t('books.toolbar.next')} (])`"
                   :disabled="!zimCanForward || zimLoading"
                   @click="zimHistoryForward"
                 >
-                  ›
+                  <Icon name="chevron" :size="18" />
                 </button>
-              </div>
+              </template>
 
-              <div v-if="supportsDisplayPrefs" class="toolbar-group" role="group" :aria-label="t('books.toolbar.display')">
-                <button
-                  type="button"
-                  class="toolbar-button"
-                  :aria-label="isPdfSelected ? t('common.zoomOut') : t('books.toolbar.smaller')"
-                  :title="`${isPdfSelected ? t('common.zoomOut') : t('books.toolbar.smaller')} (-)`"
-                  :disabled="readerPrefs.fontScale <= FONT_SCALE_MIN"
-                  @click="changeFontScale(-1)"
-                >
-                  {{ isPdfSelected ? '−' : 'A−' }}
-                </button>
-                <span class="toolbar-value" :aria-label="isPdfSelected ? t('books.toolbar.zoomLevel') : t('books.toolbar.textSize')">{{ readerPrefs.fontScale }}%</span>
-                <button
-                  type="button"
-                  class="toolbar-button"
-                  :aria-label="isPdfSelected ? t('common.zoomIn') : t('books.toolbar.larger')"
-                  :title="`${isPdfSelected ? t('common.zoomIn') : t('books.toolbar.larger')} (+)`"
-                  :disabled="readerPrefs.fontScale >= FONT_SCALE_MAX"
-                  @click="changeFontScale(1)"
-                >
-                  {{ isPdfSelected ? '+' : 'A+' }}
-                </button>
-                <select v-model="themeModel" class="toolbar-select" :aria-label="t('books.toolbar.theme')">
-                  <option v-for="theme in READER_THEMES" :key="theme" :value="theme">{{ themeLabel(theme) }}</option>
-                </select>
-              </div>
-
-              <div class="toolbar-group" role="group" :aria-label="t('books.bookmarks.title')">
-                <button
-                  type="button"
-                  class="toolbar-button"
-                  :aria-label="t('books.bookmarks.addHere')"
-                  :title="supportsBookmarks ? t('books.bookmarks.addHint') : t('books.bookmarks.unsupported')"
-                  :disabled="!canBookmarkNow"
-                  @click="addBookmarkHere"
-                >
-                  ＋ {{ t('books.bookmarks.add') }}
-                </button>
-                <button
-                  type="button"
-                  class="toolbar-button"
-                  :aria-expanded="bookmarksOpen ? 'true' : 'false'"
-                  aria-controls="reader-bookmarks"
-                  :aria-label="t('books.bookmarks.show', { count: bookmarks.length })"
-                  @click="bookmarksOpen = !bookmarksOpen"
-                >
-                  {{ t('books.bookmarks.count', { count: bookmarks.length }) }}
-                </button>
-              </div>
+              <button
+                v-if="showBookSearch"
+                type="button"
+                class="icon-button search-toggle"
+                :class="{ active: bookSearchOpen }"
+                :aria-label="t('books.search.inBook')"
+                :title="`${t('books.search.inBook')} (/)`"
+                :aria-expanded="bookSearchOpen ? 'true' : 'false'"
+                aria-controls="reader-book-search"
+                @click="toggleBookSearch"
+              >
+                <Icon name="search" :size="18" />
+              </button>
+              <button
+                v-if="supportsBookmarks"
+                type="button"
+                class="icon-button"
+                :aria-label="t('books.bookmarks.addHere')"
+                :title="t('books.bookmarks.addHint')"
+                :disabled="!canBookmarkNow"
+                @click="addBookmarkHere"
+              >
+                <Icon name="bookmark" :size="18" />
+              </button>
+              <button
+                ref="readerMenuButtonRef"
+                type="button"
+                class="icon-button"
+                :class="{ active: readerMenuOpen }"
+                :aria-label="t('books.menu.open')"
+                :title="t('books.menu.open')"
+                :aria-expanded="readerMenuOpen ? 'true' : 'false'"
+                aria-controls="reader-menu"
+                @click="readerMenuOpen = !readerMenuOpen"
+              >
+                <Icon name="more" :size="18" />
+              </button>
             </div>
 
+            <template v-if="readerMenuOpen">
+              <div class="reader-menu-backdrop" aria-hidden="true" @click="readerMenuOpen = false"></div>
+              <div id="reader-menu" class="reader-menu" role="group" :aria-label="t('books.menu.open')" @keydown.esc.stop="closeReaderMenu">
+                <div v-if="supportsDisplayPrefs" class="reader-menu-row" role="group" :aria-label="t('books.toolbar.display')">
+                  <span class="reader-menu-label">{{ isPdfSelected ? t('books.toolbar.zoomLevel') : t('books.toolbar.textSize') }}</span>
+                  <div class="reader-menu-controls">
+                    <button
+                      type="button"
+                      class="toolbar-button"
+                      :aria-label="isPdfSelected ? t('common.zoomOut') : t('books.toolbar.smaller')"
+                      :title="`${isPdfSelected ? t('common.zoomOut') : t('books.toolbar.smaller')} (-)`"
+                      :disabled="readerPrefs.fontScale <= FONT_SCALE_MIN"
+                      @click="changeFontScale(-1)"
+                    >
+                      {{ isPdfSelected ? '−' : 'A−' }}
+                    </button>
+                    <span class="toolbar-value">{{ readerPrefs.fontScale }}%</span>
+                    <button
+                      type="button"
+                      class="toolbar-button"
+                      :aria-label="isPdfSelected ? t('common.zoomIn') : t('books.toolbar.larger')"
+                      :title="`${isPdfSelected ? t('common.zoomIn') : t('books.toolbar.larger')} (+)`"
+                      :disabled="readerPrefs.fontScale >= FONT_SCALE_MAX"
+                      @click="changeFontScale(1)"
+                    >
+                      {{ isPdfSelected ? '+' : 'A+' }}
+                    </button>
+                  </div>
+                </div>
+                <label v-if="supportsDisplayPrefs" class="reader-menu-row">
+                  <span class="reader-menu-label">{{ t('books.toolbar.theme') }}</span>
+                  <select v-model="themeModel" class="toolbar-select">
+                    <option v-for="theme in READER_THEMES" :key="theme" :value="theme">{{ themeLabel(theme) }}</option>
+                  </select>
+                </label>
+                <button
+                  v-if="supportsBookmarks"
+                  type="button"
+                  class="reader-menu-item"
+                  :aria-expanded="bookmarksOpen ? 'true' : 'false'"
+                  aria-controls="reader-bookmarks"
+                  @click="toggleBookmarksPanel"
+                >
+                  <Icon name="bookmark" :size="16" />
+                  <span>{{ t('books.bookmarks.count', { count: bookmarks.length }) }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="reader-menu-item"
+                  :aria-pressed="String(readerFocusMode)"
+                  :title="readerFocusMode ? t('books.focus.exitHint') : t('books.focus.enterHint')"
+                  @click="toggleReaderFocus(); closeReaderMenu()"
+                >
+                  <Icon :name="readerFocusMode ? 'minimize' : 'maximize'" :size="16" />
+                  <span>{{ readerFocusMode ? t('books.focus.exit') : t('books.focus.enter') }}</span>
+                </button>
+                <p class="reader-menu-info">
+                  <span>{{ t('books.menu.details', { format: activeFormat.toUpperCase() || fileExt(selectedBook.filename), size: formatBytes(zimMeta?.size_bytes ?? selectedBook.size) }) }}</span>
+                  <span class="reader-menu-filename">{{ selectedBook.filename }}</span>
+                </p>
+              </div>
+            </template>
+
             <form
-              v-if="hasExtension(selectedBook.filename, '.zim') || supportsBookSearch"
+              v-if="showBookSearch"
+              v-show="bookSearchOpen"
+              id="reader-book-search"
               class="reader-toolbar-search"
               role="search"
               @submit.prevent="runBookSearch"
@@ -203,11 +247,12 @@
               <input
                 ref="bookSearchInputRef"
                 v-model="bookSearchQuery"
-                type="text"
+                type="search"
                 class="zim-search-input"
                 :placeholder="bookSearchPlaceholder"
                 :disabled="!supportsBookSearch"
                 :aria-label="t('books.search.inBook')"
+                @keydown.esc.stop="closeBookSearch"
               />
               <button
                 type="submit"
@@ -220,9 +265,7 @@
           </header>
 
           <div v-if="bookmarksOpen" id="reader-bookmarks" class="bookmarks-panel">
-            <p v-if="!bookmarks.length" class="reader-subtle">
-              {{ t('books.bookmarks.empty', { button: `＋ ${t('books.bookmarks.add')}` }) }}
-            </p>
+            <p v-if="!bookmarks.length" class="reader-subtle">{{ t('books.bookmarks.empty') }}</p>
             <ul v-else class="bookmark-list">
               <li v-for="bookmark in bookmarks" :key="bookmark.id" class="bookmark-item">
                 <button
@@ -373,6 +416,14 @@ import {
   saveReaderPrefs
 } from '../modules/library/readerPrefs'
 import { apiService } from '../services/api'
+import Icon from '../components/Icon.vue'
+
+const SUPPORTED_FORMATS = '.epub, .pdf, .mobi, .md, .zim'
+// Below this width the library and the reader are shown one at a time and
+// the in-book search field starts folded behind its toolbar button.
+const WIDE_LAYOUT_QUERY = '(min-width: 1081px)'
+const isWideLayout = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(WIDE_LAYOUT_QUERY).matches
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -422,6 +473,9 @@ const liveMessage = ref('')
 const readerPrefs = ref(loadReaderPrefs())
 const bookmarks = ref([])
 const bookmarksOpen = ref(false)
+const readerMenuOpen = ref(false)
+const readerMenuButtonRef = ref(null)
+const bookSearchOpen = ref(isWideLayout())
 
 const zimHistory = createArticleHistory(100)
 
@@ -499,6 +553,21 @@ const bookSearchPlaceholder = computed(() => {
     return shouldUseNativeZimAdapter.value ? t('books.search.zimPlaceholder') : t('books.search.zimUnavailable')
   }
   return t('books.search.inBook')
+})
+
+/** ZIM archives always show the search (it explains when native search is unavailable). */
+const showBookSearch = computed(() => isZimSelected.value || supportsBookSearch.value)
+
+const selectedBookTitle = computed(() => {
+  const book = selectedBook.value
+  return book ? book.title || getDisplayName(book.filename) : ''
+})
+
+/** Second toolbar line: the open ZIM article, otherwise the file name. */
+const readerSubtitle = computed(() => {
+  const article = isZimSelected.value ? zimNativeArticle.value?.title : ''
+  if (article && article !== selectedBookTitle.value) return article
+  return selectedBook.value?.filename || ''
 })
 
 const supportsDisplayPrefs = computed(
@@ -584,6 +653,42 @@ const toggleReaderFocus = () => {
   setReaderFocus(!readerFocusMode.value)
 }
 
+const closeReaderMenu = ({ restoreFocus = true } = {}) => {
+  if (!readerMenuOpen.value) return
+  readerMenuOpen.value = false
+  if (restoreFocus) nextTick(() => readerMenuButtonRef.value?.focus())
+}
+
+const toggleBookmarksPanel = () => {
+  bookmarksOpen.value = !bookmarksOpen.value
+  closeReaderMenu({ restoreFocus: false })
+}
+
+const openBookSearch = async () => {
+  bookSearchOpen.value = true
+  await nextTick()
+  bookSearchInputRef.value?.focus()
+}
+
+/** Fold the search away; on narrow screens this also clears the results. */
+const closeBookSearch = () => {
+  if (isWideLayout()) {
+    bookSearchInputRef.value?.blur()
+    return
+  }
+  bookSearchOpen.value = false
+  if (bookSearchQuery.value || bookSearchRan.value || lastSearchRun.value) {
+    bookSearchQuery.value = ''
+    clearBookSearch()
+    syncUrl()
+  }
+}
+
+const toggleBookSearch = () => {
+  if (bookSearchOpen.value) closeBookSearch()
+  else openBookSearch()
+}
+
 // ---------------------------------------------------------------------------
 // Announcements (screen readers) and small helpers
 // ---------------------------------------------------------------------------
@@ -655,6 +760,7 @@ const applyRouteQuery = async (query) => {
     }
     if (parsed.q && parsed.q !== lastSearchRun.value) {
       bookSearchQuery.value = parsed.q
+      bookSearchOpen.value = true
       await runBookSearch()
     } else if (!parsed.q && lastSearchRun.value) {
       clearBookSearch()
@@ -1188,6 +1294,10 @@ const openSearchResult = async (result) => {
 // ---------------------------------------------------------------------------
 
 const handleReaderKeyboard = (event) => {
+  if (event.key === 'Escape' && readerMenuOpen.value) {
+    closeReaderMenu()
+    return
+  }
   if (event.key === 'Escape' && readerFocusMode.value) {
     setReaderFocus(false)
     return
@@ -1207,8 +1317,8 @@ const handleReaderKeyboard = (event) => {
   } else if (action === 'bookmark' && canBookmarkNow.value) {
     addBookmarkHere()
     handled = true
-  } else if (action === 'focus-search' && supportsBookSearch.value && bookSearchInputRef.value) {
-    bookSearchInputRef.value.focus()
+  } else if (action === 'focus-search' && supportsBookSearch.value) {
+    openBookSearch()
     handled = true
   } else if (action === 'font-larger' && supportsDisplayPrefs.value) {
     changeFontScale(1)
@@ -1242,6 +1352,8 @@ const resetReaderUi = () => {
   bookSearchQuery.value = ''
   clearBookSearch()
   bookmarksOpen.value = false
+  readerMenuOpen.value = false
+  bookSearchOpen.value = isWideLayout()
   pdfOwner = null
   currentPdfPage.value = 0
   pdfInitialPosition.value = null
@@ -1268,6 +1380,7 @@ const selectBook = async (book, options = {}) => {
     format: fileExt(book.filename).toLowerCase()
   })
   bookSearchQuery.value = options.q || ''
+  if (options.q) bookSearchOpen.value = true
   // Deep-link opens already have the right URL; plain clicks record the file now
   // so a reload during loading reopens the same book.
   const saved = progressStore.getPosition(book.filename)
@@ -1432,15 +1545,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.books-layout.library-collapsed .reader-stage {
-  min-height: 0;
-}
 
-/* The floating "expand library" button sits at the stage's top-left corner;
-   keep the reader toolbar (Back button) out from under it. */
-.books-layout.library-collapsed .reader-toolbar-main {
-  padding-left: 2.6rem;
-}
 
 .library-header {
   display: flex;
@@ -1527,6 +1632,9 @@ onBeforeUnmount(() => {
 }
 
 .progress-transfer {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
   display: grid;
   gap: 0.4rem;
   font-size: 0.85rem;
@@ -1638,90 +1746,17 @@ onBeforeUnmount(() => {
   overflow: hidden;
 }
 
-.reader-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.1rem 0 0.2rem;
-}
 
-.reader-toolbar-main {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  min-width: 0;
-}
 
-.reader-back {
-  width: 2rem;
-  height: 2rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--text);
-  font-size: 1rem;
-  line-height: 1;
-  cursor: pointer;
-  flex-shrink: 0;
-}
 
-.reader-back:hover {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
 
-.reader-back:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
-.reader-title-stack {
-  min-width: 0;
-  flex: 1;
-}
 
-.reader-title-stack h3 {
-  margin: 0;
-  color: var(--text);
-  font-size: 0.98rem;
-  line-height: 1.25;
-}
 
-.reader-subtitle {
-  margin: 0.08rem 0 0;
-  color: var(--muted);
-  font-size: 0.72rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
-.reader-toolbar-meta {
-  display: flex;
-  gap: 0.35rem;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  min-width: 0;
-}
 
-.reader-focus-toggle {
-  border-radius: 999px;
-  border: 1px solid var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 0.7rem;
-  padding: 0.12rem 0.55rem;
-  cursor: pointer;
-}
 
-.reader-focus-toggle:hover {
-  background: var(--accent-soft);
-}
 
-.reader-focus-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
 
 .badge {
   border-radius: 999px;
@@ -1732,11 +1767,6 @@ onBeforeUnmount(() => {
   background: var(--bg);
 }
 
-.badge-format {
-  border-color: rgba(245, 165, 36, 0.5);
-  color: var(--accent);
-  background: rgba(245, 165, 36, 0.2);
-}
 
 .badge-idle { background: var(--surface); }
 .badge-loading { background: var(--surface-2); border-color: var(--border-strong); }
@@ -1782,16 +1812,7 @@ onBeforeUnmount(() => {
   display: flex;
 }
 
-.reader-stage-focused {
-  padding: 0.35rem;
-}
 
-.reader-shell-focused .reader-toolbar {
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 0.45rem;
-}
 
 .reader-canvas > * {
   min-width: 0;
@@ -1949,18 +1970,7 @@ onBeforeUnmount(() => {
 }
 
 
-.reader-toolbar-tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 0.9rem;
-  align-items: center;
-}
 
-.toolbar-group {
-  display: flex;
-  gap: 0.3rem;
-  align-items: center;
-}
 
 .toolbar-button,
 .toolbar-select {
@@ -2120,52 +2130,254 @@ onBeforeUnmount(() => {
   color: var(--accent);
 }
 
-@media (max-width: 1080px) {
-  .books-layout {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
-  }
+.reader-toolbar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.1rem 0 0.2rem;
+}
 
+.reader-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.reader-title-stack {
+  min-width: 0;
+  flex: 1;
+  padding: 0 0.3rem;
+}
+
+.reader-title-stack h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.98rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reader-subtitle {
+  margin: 0.08rem 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.icon-button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled),
+.icon-button.active {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
+.icon-button.active {
+  color: var(--accent);
+}
+
+.icon-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.icon-button:focus-visible,
+.reader-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.reader-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+}
+
+.reader-menu {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  z-index: 41;
+  width: min(19rem, calc(100vw - 1rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.45rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+}
+
+.reader-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.3rem 0.4rem;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.reader-menu-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.reader-menu-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.reader-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  padding: 0.55rem 0.5rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.reader-menu-item:hover {
+  background: var(--surface-2);
+}
+
+.reader-menu-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin: 0.2rem 0 0;
+  padding: 0.45rem 0.5rem 0.15rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.reader-menu-filename {
+  overflow-wrap: anywhere;
+}
+
+.library-empty p {
+  margin: 0 0 0.4rem;
+}
+
+/* Library and reader side by side: the stage is the second column. */
+.toolbar-library-toggle {
+  display: inline-flex;
+}
+
+/* Wide layout: the search box is always shown, so its toggle is not needed. */
+@media (min-width: 1081px) {
+  .search-toggle {
+    display: none;
+  }
+}
+
+/* Focus mode hides the app chrome (top bar, bottom navigation) as well. */
+:global(.app-container:has(.books-page.reader-focus) .topbar),
+:global(.app-container:has(.books-page.reader-focus) .bottom-nav) {
+  display: none;
+}
+
+:global(.app-container:has(.books-page.reader-focus) .page-content) {
+  padding: 0.35rem;
+}
+
+@media (max-width: 1080px) {
+  /* One pane at a time: the library, or the open book. */
+  .books-layout,
   .books-layout.library-collapsed {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 1fr);
   }
 
-  .books-list {
-    max-height: 240px;
-    flex: initial;
+  .books-page.has-book .books-library,
+  .books-page:not(.has-book) .reader-stage,
+  .library-collapse,
+  .library-expand,
+  .toolbar-library-toggle {
+    display: none;
   }
 }
 
 @media (max-width: 640px) {
   :global(.page-content:has(.books-page)) {
-    padding: 0.45rem 0.55rem 0.7rem;
+    padding: 0.45rem 0.55rem 0.55rem;
   }
 
-  .books-library,
-  .reader-stage {
+  /* The open book runs edge to edge: no card around the reader. */
+  :global(.page-content:has(.books-page.has-book)) {
+    padding: 0;
+  }
+
+  .books-library {
     border-radius: 10px;
   }
 
-  .library-toggle {
-    width: 2.4rem;
-    height: 2.4rem;
+  .reader-stage {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    padding: 0;
   }
 
-  .books-layout.library-collapsed .reader-toolbar-main {
-    padding-left: 2.8rem;
+  .reader-shell {
+    gap: 0;
   }
 
-  .reader-toolbar-main {
-    flex-wrap: wrap;
+  .reader-toolbar {
+    padding: 0.35rem 0.45rem;
+    border-bottom: 1px solid var(--line);
   }
 
-  .reader-toolbar-meta {
-    justify-content: flex-start;
+  .reader-toolbar-row {
+    gap: 0.15rem;
   }
 
   .reader-subtitle {
     display: none;
+  }
+
+  .reader-surface {
+    border: none;
+    border-radius: 0;
+  }
+
+  .bookmarks-panel,
+  .zim-search-feedback,
+  .reader-shell > .status-card {
+    margin: 0.4rem 0.45rem 0;
+  }
+
+  .reader-menu {
+    right: 0.45rem;
   }
 }
 </style>
