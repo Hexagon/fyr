@@ -73,13 +73,13 @@ The streaming inference loop in `crates/server/src/ai/manager.rs` applies two se
 
 2. **ChatML stop markers** — `first_role_marker_index()` catches `<|im_start|>` and `<|im_end|>` tokens in addition to plain-text role prefixes such as `ASSISTANT:` and `USER:`. Generation stops and the visible prefix is flushed when any marker is detected.
 
-`<think>…</think>` blocks are passed through to the client as-is. The Vue frontend (`crates/ui/frontend/src/pages/Assistant.vue`) splits incoming tokens into response text and think-block content using `parseThinkAndText()`. The assistant now shows a generic thinking placeholder immediately on send, then upgrades that block with live `<think>` content if the model emits it.
+`<think>…</think>` blocks are passed through to the client as text. GGUF tokenizers mark `<think>`/`</think>` as special tokens, which `decode(.., true)` drops, so `ThinkFilter` tracks a leading reasoning block by token id and `compose_stream_text()` re-adds the tags around it (stray tags later in the reply are dropped). When generation ends inside the block, the server closes it and appends a short notice. The Vue frontend (`crates/ui/frontend/src/pages/Assistant.vue`) splits incoming tokens into response text and think-block content using `parseThinkAndText()`. The assistant now shows a generic thinking placeholder immediately on send, then upgrades that block with live `<think>` content if the model emits it.
 
 The browser streaming client in `crates/ui/frontend/src/services/api.js` reads the SSE response body with `fetch()` and a `ReadableStream` reader rather than relying on `EventSource`. This avoids the chunked final-render behavior seen in some environments and keeps stop/error handling explicit.
 
 ### Recommended model files
 
-Fyr's inference runtime currently supports GGUF files for the **Qwen2**, **Llama**, and **Phi-3 / Phi-3.5** architecture families when tokenizer metadata is embedded. For Phi-3/Phi-3.5 specifically, a sidecar tokenizer JSON may be required for reliable generation quality.
+Fyr's inference runtime currently supports GGUF files for the **Qwen2**, **Qwen3**, **LFM2**, **Llama**, **Phi-2** and **Phi-3 / Phi-3.5** architecture families when tokenizer metadata is embedded. For Phi-3/Phi-3.5 specifically, a sidecar tokenizer JSON may be required for reliable generation quality.
 
 | Tier | Suggested model | Quantization | Approx. size | Notes |
 |---|---|---|---|---|
@@ -158,9 +158,15 @@ Catalog file:
 Models with a built-in reasoning mode (Qwen3, DeepSeek-R1, etc.) are supported. Their `<think>…</think>` output is displayed in the UI as a collapsible "Thinking" block above the live response stream.
 
 Prompt formatting is architecture-specific:
-- `qwen2` uses ChatML-style `<|im_start|>...<|im_end|>` prompts.
+- `qwen2` and `lfm2` use ChatML-style `<|im_start|>...<|im_end|>` prompts.
+- `qwen3` uses ChatML. When the GGUF's `tokenizer.chat_template` mentions `enable_thinking` (hybrid thinking/non-thinking checkpoints), `PromptFormat::ChatMlNoThink` prefills an empty `<think>\n\n</think>\n\n` in the assistant turn, which is how Qwen's own template disables thinking. Instruct-2507 and Thinking-2507 checkpoints use plain ChatML.
 - `llama` uses the Llama 3 instruct header template with `<|start_header_id|>` and `<|eot_id|>` markers.
 - `phi3` uses the Phi chat template with `<|system|>`, `<|user|>`, `<|assistant|>`, and `<|end|>` delimiters.
+
+Runtime notes per architecture:
+- Stop tokens are the known end-of-turn markers present in the vocabulary (`<|im_end|>`, `<|endoftext|>`, `</s>`, `<|eot_id|>`, `<|end|>`) plus the GGUF's `tokenizer.ggml.eos_token_id`.
+- `qwen3` (`candle_transformers::models::quantized_qwen3`) clears its KV cache before each request, like `qwen2` and `llama`.
+- `lfm2` (`quantized_lfm2`) has no cache reset: attention layers drop their KV cache when a forward starts at position 0, and the short-convolution state is overwritten by every multi-token forward. Candle's multi-token convolution path starts from zero padding instead of the cached state, so LFM2 prefills in chunks of 2048 tokens (`LFM2_PREFILL_CHUNK_TOKENS`) instead of 256: prompts up to that size (the whole default context) are exact, and longer prompts lose two tokens of convolution context at each chunk boundary.
 
 Extending model support:
 - Current integration uses GGUF metadata parsing plus quantized variable loading.

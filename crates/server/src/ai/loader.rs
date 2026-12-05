@@ -3,10 +3,12 @@ use super::types::ModelMetadata;
 use candle_core::quantized::gguf_file;
 use candle_core::quantized::gguf_file::Value;
 use candle_core::quantized::tokenizer::TokenizerFromGguf;
+use candle_transformers::models::quantized_lfm2;
 use candle_transformers::models::quantized_llama;
 use candle_transformers::models::quantized_phi;
 use candle_transformers::models::quantized_phi3;
 use candle_transformers::models::quantized_qwen2;
+use candle_transformers::models::quantized_qwen3;
 use memmap2::Mmap;
 use std::collections::HashSet;
 use std::fs::File;
@@ -48,6 +50,20 @@ pub enum ModelRuntime {
         tokenizer: Arc<Tokenizer>,
         eos_token_ids: Vec<u32>,
     },
+    QuantizedQwen3 {
+        model: Arc<Mutex<quantized_qwen3::ModelWeights>>,
+        tokenizer: Arc<Tokenizer>,
+        eos_token_ids: Vec<u32>,
+        /// Hybrid Qwen3 checkpoints think by default; their chat template
+        /// reads `enable_thinking`. Fyr turns thinking off for those by
+        /// prefilling an empty `<think></think>` block.
+        disable_thinking: bool,
+    },
+    QuantizedLfm2 {
+        model: Arc<Mutex<quantized_lfm2::ModelWeights>>,
+        tokenizer: Arc<Tokenizer>,
+        eos_token_ids: Vec<u32>,
+    },
     QuantizedLlama {
         model: Arc<Mutex<quantized_llama::ModelWeights>>,
         tokenizer: Arc<Tokenizer>,
@@ -70,6 +86,8 @@ impl LoadedModel {
         matches!(
             self.runtime,
             ModelRuntime::QuantizedQwen2 { .. }
+                | ModelRuntime::QuantizedQwen3 { .. }
+                | ModelRuntime::QuantizedLfm2 { .. }
                 | ModelRuntime::QuantizedLlama { .. }
                 | ModelRuntime::QuantizedPhi { .. }
                 | ModelRuntime::QuantizedPhi3 { .. }
@@ -80,6 +98,8 @@ impl LoadedModel {
         match &self.runtime {
             ModelRuntime::ValidationOnly { reason } => reason.clone(),
             ModelRuntime::QuantizedQwen2 { .. }
+            | ModelRuntime::QuantizedQwen3 { .. }
+            | ModelRuntime::QuantizedLfm2 { .. }
             | ModelRuntime::QuantizedLlama { .. }
             | ModelRuntime::QuantizedPhi { .. }
             | ModelRuntime::QuantizedPhi3 { .. } => None,
@@ -140,11 +160,13 @@ impl ModelLoader {
 
                 let runtime = match architecture.as_deref() {
             Some("qwen2") => load_quantized_qwen2_runtime(path, &mmap, content, &filename)?,
+            Some("qwen3") => load_quantized_qwen3_runtime(path, &mmap, content, &filename)?,
+            Some("lfm2") => load_quantized_lfm2_runtime(path, &mmap, content, &filename)?,
             Some("llama") => load_quantized_llama_runtime(path, &mmap, content, &filename)?,
             Some("phi") => load_quantized_phi_runtime(path, &mmap, content, &filename)?,
             Some("phi3") => load_quantized_phi3_runtime(path, &mmap, content, &filename)?,
             _ => ModelRuntime::ValidationOnly {
-                reason: Some("Inference is not implemented for this model architecture in Fyr yet. Supported architectures are qwen2, llama, phi, and phi3.".to_string()),
+                reason: Some("Inference is not implemented for this model architecture in Fyr yet. Supported architectures are qwen2, qwen3, lfm2, llama, phi, and phi3.".to_string()),
             },
         };
 
@@ -170,6 +192,7 @@ fn load_quantized_qwen2_runtime(
     filename: &str,
 ) -> Result<ModelRuntime, ModelError> {
     let tokenizer = load_tokenizer(path, &content, filename)?;
+    let eos_id = metadata_eos_token_id(&content);
     let device = candle_core::Device::Cpu;
     let mut cursor = Cursor::new(&mmap[..]);
     let model = quantized_qwen2::ModelWeights::from_gguf(content, &mut cursor, &device)
@@ -178,8 +201,73 @@ fn load_quantized_qwen2_runtime(
     Ok(ModelRuntime::QuantizedQwen2 {
         model: Arc::new(Mutex::new(model)),
         tokenizer: Arc::new(tokenizer.clone()),
-        eos_token_ids: eos_token_ids(&tokenizer),
+        eos_token_ids: eos_token_ids(&tokenizer, eos_id),
     })
+}
+
+fn load_quantized_qwen3_runtime(
+    path: &Path,
+    mmap: &Mmap,
+    content: gguf_file::Content,
+    filename: &str,
+) -> Result<ModelRuntime, ModelError> {
+    let tokenizer = load_tokenizer(path, &content, filename)?;
+    let eos_id = metadata_eos_token_id(&content);
+    let disable_thinking = chat_template(&content)
+        .map(|template| template_supports_thinking_toggle(&template))
+        .unwrap_or(false);
+    let device = candle_core::Device::Cpu;
+    let mut cursor = Cursor::new(&mmap[..]);
+    let model = quantized_qwen3::ModelWeights::from_gguf(content, &mut cursor, &device)
+        .map_err(|e| ModelError::GgufParse(e.to_string()))?;
+
+    Ok(ModelRuntime::QuantizedQwen3 {
+        model: Arc::new(Mutex::new(model)),
+        tokenizer: Arc::new(tokenizer.clone()),
+        eos_token_ids: eos_token_ids(&tokenizer, eos_id),
+        disable_thinking,
+    })
+}
+
+fn load_quantized_lfm2_runtime(
+    path: &Path,
+    mmap: &Mmap,
+    content: gguf_file::Content,
+    filename: &str,
+) -> Result<ModelRuntime, ModelError> {
+    let tokenizer = load_tokenizer(path, &content, filename)?;
+    let eos_id = metadata_eos_token_id(&content);
+    let device = candle_core::Device::Cpu;
+    let mut cursor = Cursor::new(&mmap[..]);
+    let model = quantized_lfm2::ModelWeights::from_gguf(content, &mut cursor, &device)
+        .map_err(|e| ModelError::GgufParse(e.to_string()))?;
+
+    Ok(ModelRuntime::QuantizedLfm2 {
+        model: Arc::new(Mutex::new(model)),
+        tokenizer: Arc::new(tokenizer.clone()),
+        eos_token_ids: eos_token_ids(&tokenizer, eos_id),
+    })
+}
+
+fn chat_template(content: &gguf_file::Content) -> Option<String> {
+    content
+        .metadata
+        .get("tokenizer.chat_template")
+        .and_then(|value| value.to_string().ok())
+        .cloned()
+}
+
+/// Hybrid (thinking/non-thinking) Qwen3 templates read `enable_thinking`;
+/// instruct-only and thinking-only checkpoints do not.
+fn template_supports_thinking_toggle(template: &str) -> bool {
+    template.contains("enable_thinking")
+}
+
+fn metadata_eos_token_id(content: &gguf_file::Content) -> Option<u32> {
+    content
+        .metadata
+        .get("tokenizer.ggml.eos_token_id")
+        .and_then(|value| gguf_value_to_u32(value).ok())
 }
 
 fn load_quantized_llama_runtime(
@@ -189,6 +277,7 @@ fn load_quantized_llama_runtime(
     filename: &str,
 ) -> Result<ModelRuntime, ModelError> {
     let tokenizer = load_tokenizer(path, &content, filename)?;
+    let eos_id = metadata_eos_token_id(&content);
     let device = candle_core::Device::Cpu;
     let mut cursor = Cursor::new(&mmap[..]);
     let model = quantized_llama::ModelWeights::from_gguf(content, &mut cursor, &device)
@@ -197,7 +286,7 @@ fn load_quantized_llama_runtime(
     Ok(ModelRuntime::QuantizedLlama {
         model: Arc::new(Mutex::new(model)),
         tokenizer: Arc::new(tokenizer.clone()),
-        eos_token_ids: eos_token_ids(&tokenizer),
+        eos_token_ids: eos_token_ids(&tokenizer, eos_id),
     })
 }
 
@@ -208,6 +297,7 @@ fn load_quantized_phi_runtime(
     filename: &str,
 ) -> Result<ModelRuntime, ModelError> {
     let tokenizer = load_tokenizer(path, &content, filename)?;
+    let eos_id = metadata_eos_token_id(&content);
     let device = candle_core::Device::Cpu;
     let mut cursor = Cursor::new(&mmap[..]);
     let model = quantized_phi::ModelWeights::from_gguf(content, &mut cursor, &device)
@@ -216,7 +306,7 @@ fn load_quantized_phi_runtime(
     Ok(ModelRuntime::QuantizedPhi {
         model: Arc::new(Mutex::new(model)),
         tokenizer: Arc::new(tokenizer.clone()),
-        eos_token_ids: eos_token_ids(&tokenizer),
+        eos_token_ids: eos_token_ids(&tokenizer, eos_id),
     })
 }
 
@@ -228,6 +318,7 @@ fn load_quantized_phi3_runtime(
 ) -> Result<ModelRuntime, ModelError> {
     cap_phi3_context_length(&mut content);
     let tokenizer = load_tokenizer(path, &content, filename)?;
+    let eos_id = metadata_eos_token_id(&content);
     let device = candle_core::Device::Cpu;
     let mut cursor = Cursor::new(&mmap[..]);
     let model = quantized_phi3::ModelWeights::from_gguf(false, content, &mut cursor, &device)
@@ -236,7 +327,7 @@ fn load_quantized_phi3_runtime(
     Ok(ModelRuntime::QuantizedPhi3 {
         model: Arc::new(Mutex::new(model)),
         tokenizer: Arc::new(tokenizer.clone()),
-        eos_token_ids: eos_token_ids(&tokenizer),
+        eos_token_ids: eos_token_ids(&tokenizer, eos_id),
     })
 }
 
@@ -320,9 +411,11 @@ struct TokenizerPipeline {
 }
 
 impl TokenizerPipeline {
-    fn apply(self, tokenizer: &mut Tokenizer) {
+    fn apply(self, tokenizer: &mut Tokenizer) -> Result<(), ModelError> {
         if let Some(normalizer) = self.normalizer {
-            tokenizer.with_normalizer(Some(normalizer));
+            tokenizer
+                .with_normalizer(Some(normalizer))
+                .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
         }
         if let Some(pretokenizer) = self.pretokenizer {
             tokenizer.with_pre_tokenizer(Some(pretokenizer));
@@ -333,6 +426,7 @@ impl TokenizerPipeline {
         if let Some(post_processor) = self.post_processor {
             tokenizer.with_post_processor(Some(post_processor));
         }
+        Ok(())
     }
 }
 
@@ -619,7 +713,7 @@ fn build_bpe_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tokeniz
         .and_then(gguf_value_to_u32)
         .ok();
 
-    pipeline.apply(&mut tokenizer);
+    pipeline.apply(&mut tokenizer)?;
 
     let template = template_processor(&tokens, bos_id, eos_id, add_bos, add_eos);
     if template.is_some() || post_processor_base.is_some() {
@@ -650,7 +744,9 @@ fn build_bpe_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tokeniz
             }
         }
         if !special_tokens.is_empty() {
-            tokenizer.add_special_tokens(&special_tokens);
+            tokenizer
+                .add_special_tokens(special_tokens)
+                .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
         }
     }
 
@@ -673,7 +769,9 @@ fn build_bpe_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tokeniz
             .map(|token| AddedToken::from(token.clone(), true))
             .collect();
         if !special_tokens.is_empty() {
-            tokenizer.add_special_tokens(&special_tokens);
+            tokenizer
+                .add_special_tokens(special_tokens)
+                .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
         }
     }
 
@@ -768,7 +866,9 @@ fn build_unigram_tokenizer_from_gguf(content: &gguf_file::Content) -> Result<Tok
             .map(|token| AddedToken::from(token.clone(), true))
             .collect();
         if !special_tokens.is_empty() {
-            tokenizer.add_special_tokens(&special_tokens);
+            tokenizer
+                .add_special_tokens(special_tokens)
+                .map_err(|error| ModelError::InferenceFailed(error.to_string()))?;
         }
     }
 
@@ -787,9 +887,30 @@ fn open_runtime_reader(path: &Path) -> Result<Mmap, ModelError> {
         .map_err(|e| ModelError::ImportFailed(format!("{} ({})", path.display(), e)))
 }
 
-fn eos_token_ids(tokenizer: &Tokenizer) -> Vec<u32> {
-    ["<|im_end|>", "<|endoftext|>", "</s>", "<|eot_id|>", "<|end|>"]
+/// Stop tokens: the well-known end-of-turn markers the vocabulary has, plus
+/// the GGUF's own `tokenizer.ggml.eos_token_id`.
+fn eos_token_ids(tokenizer: &Tokenizer, metadata_eos: Option<u32>) -> Vec<u32> {
+    let mut ids: Vec<u32> = ["<|im_end|>", "<|endoftext|>", "</s>", "<|eot_id|>", "<|end|>"]
         .into_iter()
         .filter_map(|token| tokenizer.token_to_id(token))
-        .collect()
+        .collect();
+    if let Some(id) = metadata_eos {
+        if !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    ids
+}
+
+#[cfg(test)]
+mod tests {
+    use super::template_supports_thinking_toggle;
+
+    #[test]
+    fn thinking_toggle_detected_only_for_hybrid_templates() {
+        let hybrid = "{%- if enable_thinking is defined and enable_thinking is false %}{{- '<think>\\n\\n</think>\\n\\n' }}{%- endif %}";
+        assert!(template_supports_thinking_toggle(hybrid));
+        let instruct = "{%- for message in messages %}<|im_start|>{{ message.role }}{%- endfor %}";
+        assert!(!template_supports_thinking_toggle(instruct));
+    }
 }

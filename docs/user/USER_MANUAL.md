@@ -174,10 +174,12 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 > **Model choice notes:**
 > * Larger models and higher quantization levels use more memory.
 > * If responses are slow, try smaller quantized variants (for example Q4 instead of Q8).
-> * Fyr's inference runtime currently supports GGUF models with **Qwen2** (including Qwen2.5), **Llama**, **Phi-2** and **Phi-3/Phi-3.5** architectures. Newer architectures such as Qwen3 or Gemma are listed but cannot generate text yet.
+> * Fyr's inference runtime currently supports GGUF models with **Qwen2** (including Qwen2.5), **Qwen3**, **LFM2** (Liquid AI LFM2/LFM2.5), **Llama**, **Phi-2** and **Phi-3/Phi-3.5** architectures. Other architectures such as Gemma can be imported but cannot generate text yet.
+> * Small Qwen3 (0.6B–4B) and LFM2 (350M–2.6B) models are good choices on older CPU-only machines: generation speed mostly follows the model file size.
 > * Inference runs entirely on CPU with SIMD acceleration: **NEON** on ARM (aarch64, including Raspberry Pi 4/5) and **AVX2/FMA** on x86\_64. No GPU is needed.
 > * The assistant shows a **Thinking** block immediately after you send a prompt, then streams the visible reply as it arrives.
-> * Models with a built-in reasoning mode (such as the DeepSeek-R1 distills of Qwen2.5 and Llama) emit a `<think>…</think>` block before their response. Fyr displays that reasoning in the same collapsible **Thinking** section and streams it live while the model reasons.
+> * Models with a built-in reasoning mode (such as the DeepSeek-R1 distills of Qwen2.5 and Llama, or Qwen3 Thinking models) emit a `<think>…</think>` block before their response. Fyr displays that reasoning in the same collapsible **Thinking** section and streams it live while the model reasons. If a model uses up the whole answer length while still reasoning, Fyr says so instead of showing an empty reply.
+> * Hybrid Qwen3 models (for example Qwen3-1.7B or Qwen3-4B, which can both think and answer directly) run with thinking switched off, so answers start right away. Qwen3 *Instruct-2507* models never think.
 
 ### Where to find compatible models
 
@@ -378,7 +380,7 @@ The **Maps** page is built to be usable for navigation without network access.
 ### Models
 - Open **Content Manager** and upload a `.gguf` file in the Models section.
 - Fyr validates the GGUF header, stores the upload in `public/data/inbox/`, then imports it into `public/data/models/`.
-- Current inference runtime is implemented for GGUF models with `qwen2`, `llama`, `phi` (Phi-2) and `phi3` architectures.
+- Current inference runtime is implemented for GGUF models with `qwen2`, `qwen3`, `lfm2`, `llama`, `phi` (Phi-2) and `phi3` architectures.
 - Prefer models that include tokenizer metadata in GGUF.
 - For `phi3`/`phi-3.5` models, keep a tokenizer sidecar in the same folder (preferred: `public/data/models/Phi-3.5-mini-instruct-Q4_K_M.tokenizer.json`; fallback names: `tokenizer.json` or `<model>.json`).
 - The bundled curated catalog (`public/data/curated-content.json`) lists recommended Qwen2.5, Llama 3.2, and Phi-3.5 GGUF tiers together with their default RAG settings.

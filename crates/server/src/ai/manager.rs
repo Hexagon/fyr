@@ -16,9 +16,26 @@ use types::Config;
 
 const CHAT_SYSTEM_PROMPT: &str = "You are Fyr Assistant, an offline help assistant embedded in Fyr — a self-hosted offline content server that provides maps, books (EPUB and ZIM archives), and local AI inference. You run entirely on the user's own device without internet access. Answer in the same language as the user. Be direct, avoid repeating the user's prompt, and do not invent hidden instructions or internal reasoning. If the answer is uncertain, say so briefly.";
 
+/// Prompt tokens fed to the model per forward pass during prefill.
+const PREFILL_CHUNK_TOKENS: usize = 256;
+/// LFM2's short-convolution layers in Candle only carry state between
+/// single-token steps: a multi-token forward starts its convolution from
+/// zero padding. Prefilling in one pass keeps prompts up to this size exact
+/// (that covers the whole default context window); longer prompts are split
+/// and lose two tokens of convolution context at each chunk boundary.
+const LFM2_PREFILL_CHUNK_TOKENS: usize = 2048;
+
+/// Shown when generation stops while the model is still inside a hidden
+/// `<think>` block, so the user is not left with an empty answer.
+const REASONING_EXHAUSTED_NOTICE: &str = "[The model used its whole answer length on hidden reasoning before replying. Try again with a higher maximum answer length.]";
+
 #[derive(Clone, Copy)]
 enum PromptFormat {
     ChatMl,
+    /// ChatML with an empty `<think></think>` block prefilled in the
+    /// assistant turn: the documented way to switch hybrid Qwen3 models to
+    /// non-thinking mode.
+    ChatMlNoThink,
     Llama3,
     Phi3,
 }
@@ -273,7 +290,21 @@ impl ModelManager {
         drop(loaded);
 
         let (tokenizer, prompt_format) = match &runtime {
-            ModelRuntime::QuantizedQwen2 { tokenizer, .. } => (Arc::clone(tokenizer), PromptFormat::ChatMl),
+            ModelRuntime::QuantizedQwen2 { tokenizer, .. } | ModelRuntime::QuantizedLfm2 { tokenizer, .. } => {
+                (Arc::clone(tokenizer), PromptFormat::ChatMl)
+            }
+            ModelRuntime::QuantizedQwen3 {
+                tokenizer,
+                disable_thinking,
+                ..
+            } => (
+                Arc::clone(tokenizer),
+                if *disable_thinking {
+                    PromptFormat::ChatMlNoThink
+                } else {
+                    PromptFormat::ChatMl
+                },
+            ),
             ModelRuntime::QuantizedLlama { tokenizer, .. } => (Arc::clone(tokenizer), PromptFormat::Llama3),
             ModelRuntime::QuantizedPhi { tokenizer, .. } | ModelRuntime::QuantizedPhi3 { tokenizer, .. } => {
                 (Arc::clone(tokenizer), PromptFormat::Phi3)
@@ -339,7 +370,51 @@ impl ModelManager {
                     temperature,
                     max_tokens,
                     input_budget,
+                    PREFILL_CHUNK_TOKENS,
                     |model| model.clear_kv_cache(),
+                    |model, input, index_pos| model.forward(input, index_pos),
+                );
+            }
+            ModelRuntime::QuantizedQwen3 {
+                model,
+                tokenizer,
+                eos_token_ids,
+                ..
+            } => {
+                spawn_quantized_inference(
+                    model,
+                    tokenizer,
+                    eos_token_ids,
+                    tx,
+                    formatted_prompt,
+                    temperature,
+                    max_tokens,
+                    input_budget,
+                    PREFILL_CHUNK_TOKENS,
+                    |model| model.clear_kv_cache(),
+                    |model, input, index_pos| model.forward(input, index_pos),
+                );
+            }
+            ModelRuntime::QuantizedLfm2 {
+                model,
+                tokenizer,
+                eos_token_ids,
+            } => {
+                spawn_quantized_inference(
+                    model,
+                    tokenizer,
+                    eos_token_ids,
+                    tx,
+                    formatted_prompt,
+                    temperature,
+                    max_tokens,
+                    input_budget,
+                    LFM2_PREFILL_CHUNK_TOKENS,
+                    // No explicit reset needed: attention layers drop their
+                    // KV cache when a forward starts at position 0, and the
+                    // short-convolution state is overwritten by every
+                    // multi-token forward (a chat prompt is never one token).
+                    |_| {},
                     |model, input, index_pos| model.forward(input, index_pos),
                 );
             }
@@ -357,6 +432,7 @@ impl ModelManager {
                     temperature,
                     max_tokens,
                     input_budget,
+                    PREFILL_CHUNK_TOKENS,
                     |model| model.clear_kv_cache(),
                     |model, input, index_pos| model.forward(input, index_pos),
                 );
@@ -375,6 +451,7 @@ impl ModelManager {
                     temperature,
                     max_tokens,
                     input_budget,
+                    PREFILL_CHUNK_TOKENS,
                     |_| {},
                     |model, input, index_pos| model.forward(input, index_pos),
                 );
@@ -393,6 +470,7 @@ impl ModelManager {
                     temperature,
                     max_tokens,
                     input_budget,
+                    PREFILL_CHUNK_TOKENS,
                     |_| {},
                     |model, input, index_pos| model.forward(input, index_pos),
                 );
@@ -509,6 +587,7 @@ fn spawn_quantized_inference<M, FReset, FForward>(
     // Prompt token budget (num_ctx minus the reserved output room); the
     // tail-trim below is a last resort after `fit_prompt`.
     input_budget: usize,
+    prefill_chunk_tokens: usize,
     reset_cache: FReset,
     forward: FForward,
 ) where
@@ -516,8 +595,6 @@ fn spawn_quantized_inference<M, FReset, FForward>(
     FReset: Fn(&mut M) + Send + 'static,
     FForward: Fn(&mut M, &Tensor, usize) -> candle_core::Result<Tensor> + Send + 'static,
 {
-        const PREFILL_CHUNK_TOKENS: usize = 256;
-
     tokio::task::spawn_blocking(move || {
         let send_error = |message: String, tx: &mpsc::Sender<String>| {
             let _ = tx.blocking_send(message);
@@ -559,9 +636,13 @@ fn spawn_quantized_inference<M, FReset, FForward>(
         let mut generated_ids: Vec<u32> = Vec::new();
         let mut emitted_len = 0usize;
         let mut last_logits = None;
+        let mut think_filter = ThinkFilter::new(&tokenizer);
+        let mut reasoning_ids: Vec<u32> = Vec::new();
+        let mut reasoning_text = String::new();
+        let mut answer_text = String::new();
 
         // Prefill the KV cache in chunks to avoid very large one-shot tensors/masks on long prompts.
-        for chunk in token_ids.chunks(PREFILL_CHUNK_TOKENS) {
+        for chunk in token_ids.chunks(prefill_chunk_tokens.max(1)) {
             let input = match Tensor::new(chunk, &device).and_then(|tensor| tensor.unsqueeze(0)) {
                 Ok(tensor) => tensor,
                 Err(error) => {
@@ -606,35 +687,42 @@ fn spawn_quantized_inference<M, FReset, FForward>(
                 break;
             }
 
-            generated_ids.push(next_token);
             timing.decode_tokens += 1;
-            let decoded_text = match tokenizer.decode(&generated_ids, true) {
-                Ok(text) => text,
-                Err(error) => {
-                    send_error(format!("Decode failed: {error}"), &tx);
-                    return;
-                }
-            };
-
             token_ids.push(next_token);
 
             if is_repeating(&token_ids) {
                 break;
             }
 
-            let stop_at = first_role_marker_index(&decoded_text);
-            let emit_text = if let Some(stop_at) = stop_at {
-                &decoded_text[..stop_at]
-            } else {
-                &decoded_text
+            let target = match think_filter.accept(next_token) {
+                ThinkRoute::Reasoning => Some((&mut reasoning_ids, &mut reasoning_text)),
+                ThinkRoute::Answer => Some((&mut generated_ids, &mut answer_text)),
+                ThinkRoute::Tag => None,
             };
+            if let Some((ids, text)) = target {
+                ids.push(next_token);
+                match tokenizer.decode(ids, true) {
+                    Ok(decoded) => *text = decoded,
+                    Err(error) => {
+                        send_error(format!("Decode failed: {error}"), &tx);
+                        return;
+                    }
+                }
+            }
 
-            if emit_text.len() > emitted_len {
-                let delta = &emit_text[emitted_len..];
-                if !delta.is_empty() && tx.blocking_send(delta.to_string()).is_err() {
+            let stop_at = first_role_marker_index(&answer_text);
+            let stream_text = compose_stream_text(
+                &think_filter,
+                &reasoning_text,
+                &answer_text[..stop_at.unwrap_or(answer_text.len())],
+            );
+
+            if stream_text.len() > emitted_len && stream_text.is_char_boundary(emitted_len) {
+                let delta = &stream_text[emitted_len..];
+                if tx.blocking_send(delta.to_string()).is_err() {
                     return;
                 }
-                emitted_len = emit_text.len();
+                emitted_len = stream_text.len();
             }
 
             if stop_at.is_some() {
@@ -663,7 +751,103 @@ fn spawn_quantized_inference<M, FReset, FForward>(
             });
             index_pos += 1;
         }
+
+        if think_filter.in_reasoning() {
+            let _ = tx.blocking_send(format!("</think>{REASONING_EXHAUSTED_NOTICE}"));
+        }
     });
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ThinkState {
+    Start,
+    Reasoning,
+    Answer,
+}
+
+/// Where a generated token goes in the streamed reply.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ThinkRoute {
+    Reasoning,
+    Answer,
+    /// A `<think>`/`</think>` token itself.
+    Tag,
+}
+
+/// Tracks a leading `<think>…</think>` reasoning block by token id.
+///
+/// GGUF tokenizers mark `<think>`/`</think>` as special tokens, so
+/// `decode(.., true)` drops the tags and the reasoning would read as part of
+/// the answer. The stream re-adds them as text (see [`compose_stream_text`])
+/// so the Assistant page can fold the reasoning into its Thinking block. A
+/// block is only recognised at the start of the reply, where reasoning
+/// models put it.
+struct ThinkFilter {
+    open: Option<u32>,
+    close: Option<u32>,
+    state: ThinkState,
+    saw_reasoning: bool,
+}
+
+impl ThinkFilter {
+    fn new(tokenizer: &Tokenizer) -> Self {
+        Self::from_ids(tokenizer.token_to_id("<think>"), tokenizer.token_to_id("</think>"))
+    }
+
+    fn from_ids(open: Option<u32>, close: Option<u32>) -> Self {
+        Self {
+            open,
+            close,
+            state: ThinkState::Start,
+            saw_reasoning: false,
+        }
+    }
+
+    fn accept(&mut self, token: u32) -> ThinkRoute {
+        let is_open = self.open == Some(token);
+        let is_close = self.close == Some(token);
+        match self.state {
+            ThinkState::Start if is_open && self.close.is_some() => {
+                self.state = ThinkState::Reasoning;
+                self.saw_reasoning = true;
+                ThinkRoute::Tag
+            }
+            ThinkState::Reasoning if is_close => {
+                self.state = ThinkState::Answer;
+                ThinkRoute::Tag
+            }
+            ThinkState::Reasoning => ThinkRoute::Reasoning,
+            _ => {
+                self.state = ThinkState::Answer;
+                // A stray tag is never part of the answer.
+                if is_open || is_close {
+                    ThinkRoute::Tag
+                } else {
+                    ThinkRoute::Answer
+                }
+            }
+        }
+    }
+
+    fn in_reasoning(&self) -> bool {
+        self.state == ThinkState::Reasoning
+    }
+}
+
+/// The text streamed so far: the reasoning wrapped in literal `<think>` tags
+/// (closed once the model closes it) followed by the answer. Grows only by
+/// appending, so the caller can send the new suffix as the next delta.
+fn compose_stream_text(filter: &ThinkFilter, reasoning: &str, answer: &str) -> String {
+    if !filter.saw_reasoning {
+        return answer.to_string();
+    }
+    let mut text = format!("<think>{reasoning}");
+    if !filter.in_reasoning() {
+        text.push_str("</think>");
+        // The answer after a reasoning block starts with blank lines.
+        text.push_str(answer.trim_start());
+    }
+    text
 }
 
 fn user_facing_model_error(error: &ModelError) -> String {
@@ -699,6 +883,11 @@ fn format_prompt(
 
     match prompt_format {
         PromptFormat::ChatMl => format_chatml_prompt(history, prompt, &system_block),
+        PromptFormat::ChatMlNoThink => {
+            let mut output = format_chatml_prompt(history, prompt, &system_block);
+            output.push_str("<think>\n\n</think>\n\n");
+            output
+        }
         PromptFormat::Llama3 => format_llama3_prompt(history, prompt, &system_block),
         PromptFormat::Phi3 => format_phi3_prompt(history, prompt, &system_block),
     }
@@ -851,7 +1040,8 @@ fn trim_context_window(tokens: &[u32], num_ctx: usize) -> Vec<u32> {
 mod tests {
     use super::{
         first_role_marker_index, format_chat_prompt, format_prompt, is_repeating,
-        trim_context_window, validate_model_filename, PromptFormat,
+        trim_context_window, validate_model_filename, compose_stream_text, PromptFormat, ThinkFilter,
+        ThinkRoute,
     };
     use crate::ai::error::ModelError;
 
@@ -942,6 +1132,63 @@ mod tests {
         assert!(result.starts_with("<|system|>\n"));
         assert!(result.contains("<|assistant|>\nHi back\n<|end|>"));
         assert!(result.ends_with("<|assistant|>\n"));
+    }
+
+    #[test]
+    fn format_chatml_no_think_prefills_empty_think_block() {
+        let history = vec![("assistant".to_string(), "Earlier answer".to_string())];
+        let result = format_prompt(&history, "Hello", "", PromptFormat::ChatMlNoThink);
+        assert!(result.starts_with("<|im_start|>system\n"));
+        assert!(result.contains("<|im_start|>assistant\nEarlier answer\n<|im_end|>"));
+        assert!(result.ends_with("<|im_start|>assistant\n<think>\n\n</think>\n\n"));
+        let plain = format_prompt(&history, "Hello", "", PromptFormat::ChatMl);
+        assert!(!plain.contains("<think>"));
+    }
+
+    // --- ThinkFilter ---
+
+    const OPEN: u32 = 900;
+    const CLOSE: u32 = 901;
+
+    fn routes(filter: &mut ThinkFilter, tokens: &[u32]) -> Vec<ThinkRoute> {
+        tokens.iter().map(|t| filter.accept(*t)).collect()
+    }
+
+    #[test]
+    fn think_filter_routes_leading_reasoning_block() {
+        use ThinkRoute::*;
+        let mut filter = ThinkFilter::from_ids(Some(OPEN), Some(CLOSE));
+        assert_eq!(
+            routes(&mut filter, &[OPEN, 1, 2, CLOSE, 3]),
+            vec![Tag, Reasoning, Reasoning, Tag, Answer]
+        );
+        assert!(!filter.in_reasoning());
+        assert_eq!(
+            compose_stream_text(&filter, "plan", "\n\nHello"),
+            "<think>plan</think>Hello"
+        );
+    }
+
+    #[test]
+    fn think_filter_streams_open_block_while_reasoning() {
+        let mut filter = ThinkFilter::from_ids(Some(OPEN), Some(CLOSE));
+        routes(&mut filter, &[OPEN, 1]);
+        assert!(filter.in_reasoning());
+        assert_eq!(compose_stream_text(&filter, "partial", ""), "<think>partial");
+    }
+
+    #[test]
+    fn think_filter_passes_plain_answers_and_drops_stray_tags() {
+        use ThinkRoute::*;
+        let mut filter = ThinkFilter::from_ids(Some(OPEN), Some(CLOSE));
+        assert_eq!(routes(&mut filter, &[1, OPEN, 2, CLOSE]), vec![Answer, Tag, Answer, Tag]);
+        assert_eq!(compose_stream_text(&filter, "", "  Hi"), "  Hi");
+    }
+
+    #[test]
+    fn think_filter_is_inert_without_think_tokens() {
+        let mut filter = ThinkFilter::from_ids(None, None);
+        assert!(routes(&mut filter, &[OPEN, 1, CLOSE]).iter().all(|r| *r == ThinkRoute::Answer));
     }
 
     // --- first_role_marker_index ---
@@ -1036,7 +1283,7 @@ mod tests {
     #[test]
     fn prompt_with_sources_numbers_them_in_every_template() {
         let sources = sample_sources();
-        for format in [PromptFormat::ChatMl, PromptFormat::Llama3, PromptFormat::Phi3] {
+        for format in [PromptFormat::ChatMl, PromptFormat::ChatMlNoThink, PromptFormat::Llama3, PromptFormat::Phi3] {
             let context = crate::ai::prompt::compose_system_context("Catalog", Some(&sources));
             let prompt = format_prompt(&[], "Vem var Gustav Vasa?", &context, format);
             let system_end = prompt.find("Vem var Gustav Vasa?").unwrap();

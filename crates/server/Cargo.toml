@@ -25,7 +25,7 @@ tokio-stream.workspace = true
 candle-core.workspace = true
 candle-nn.workspace = true
 candle-transformers.workspace = true
-tokenizers = "0.22"
+tokenizers = "0.23"
 zim = "0.5"
 zip = { version = "0.6", default-features = false, features = ["deflate"] }
 rusqlite = { version = "=0.39.0", features = ["bundled", "hooks"] }
