@@ -222,10 +222,22 @@ watch(() => route.fullPath, () => {
   gap: 1rem;
   height: 3.5rem;
   padding: 0 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+/* The frosted background lives on a pseudo-element: a backdrop-filter on
+   .topbar itself would make it the containing block for position: fixed
+   descendants, trapping the phone "More" sheet and its backdrop inside the
+   header instead of the viewport. */
+.topbar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: rgba(13, 16, 21, 0.78);
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
-  border-bottom: 1px solid var(--border);
+  pointer-events: none;
 }
 
 .brand {

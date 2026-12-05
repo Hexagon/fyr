@@ -16,6 +16,8 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 ### Fixed
 - Curated catalog: the Qwen2.5-7B and 14B download links pointed at files that Qwen's repositories only publish split into parts (404). They now use single-file builds.
 - Assistant: the reasoning of thinking models (DeepSeek-R1 distills, Qwen3 Thinking) leaked into the answer text, because the tokenizer dropped the `<think>` tags. It now shows in the collapsible Thinking block again, and a reply that runs out of length while still reasoning says so instead of staying empty.
+- Assistant on phones and narrow windows: the model library folds into a one-line bar once a model is chosen, so the chat is no longer pushed far down. The stacked layout no longer stretches the library to half the screen, and on desktop the collapsed library frees the space for the chat.
+- Phones: the **More** button in the bottom bar opens the menu sheet again (Assistant, Tools, Content Manager, Settings…). Before, it only dimmed the header.
 - Docker images: the User Manual and Developer Manual are bundled in the image, so they appear in the library instead of startup logging `Skipping managed manual sync: source books directory not found`.
 
 ## [1.0.0-beta.2]

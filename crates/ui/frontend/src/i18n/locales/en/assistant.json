@@ -49,7 +49,7 @@
       "notLoadedTitle": "Model not loaded",
       "selectBody": "Choose a model from the library to begin a conversation.",
       "loadingNote": "Please wait while the model loads…",
-      "selectNote": "Select a model from the library on the left to continue.",
+      "selectNote": "Select a model in the Model Library to continue.",
       "unavailableNote": "Try selecting the model again, or choose a different one.",
       "notLoadedNote": "The model needs to be loaded before you can chat."
     },
