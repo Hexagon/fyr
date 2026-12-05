@@ -27,7 +27,7 @@ const LFM2_PREFILL_CHUNK_TOKENS: usize = 2048;
 
 /// Shown when generation stops while the model is still inside a hidden
 /// `<think>` block, so the user is not left with an empty answer.
-const REASONING_EXHAUSTED_NOTICE: &str = "[The model used its whole answer length on hidden reasoning before replying. Try again with a higher maximum answer length.]";
+const REASONING_EXHAUSTED_NOTICE: &str = "[The model used its whole answer length on reasoning before replying. Try again with a higher maximum answer length.]";
 
 #[derive(Clone, Copy)]
 enum PromptFormat {
