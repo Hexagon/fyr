@@ -23,7 +23,7 @@
 <tr><th scope="row">Offline Wikipedia (ZIM)</th><td>Yes, native reader with title/path search</td><td>Yes, the reference implementation, with full-text search</td><td>Yes (via Kiwix)</td><td>No</td><td>No</td></tr>
 <tr><th scope="row">Ebooks / PDFs</th><td>EPUB, PDF, Markdown</td><td>No (ZIM only)</td><td>Yes, via bundled apps</td><td>No</td><td>Documents for chat context (Open WebUI)</td></tr>
 <tr><th scope="row">Offline maps</th><td>PMTiles and MBTiles in the browser, shared on the LAN</td><td>No</td><td>Yes (OpenStreetMap module)</td><td>Yes, with search and turn-by-turn navigation</td><td>No</td></tr>
-<tr><th scope="row">Local AI chat</th><td>Yes, CPU only, GGUF (Qwen2, Llama, Phi-3)</td><td>No</td><td>Depends on installed apps</td><td>No</td><td>Yes, many model families, GPU acceleration</td></tr>
+<tr><th scope="row">Local AI chat</th><td>Yes, CPU only, GGUF (Qwen3, LFM2, Gemma 3, Qwen2.5, Llama, Phi-3.5)</td><td>No</td><td>Depends on installed apps</td><td>No</td><td>Yes, many model families, GPU acceleration</td></tr>
 <tr><th scope="row">Clients</th><td>Any browser; installable as a home-screen web app</td><td>Any browser; native Kiwix apps for phones and desktops</td><td>Any browser</td><td>Native apps</td><td>Any browser; API for other tools</td></tr>
 <tr><th scope="row">Maturity</th><td>Preview</td><td>Mature</td><td>Mature, large deployments</td><td>Mature</td><td>Mature</td></tr>
 </tbody>
@@ -48,7 +48,7 @@
 <h2>Fyr vs Ollama and Open WebUI</h2>
 <p><a href="https://ollama.com/" rel="noopener">Ollama</a> runs local language models with a simple CLI and API, and <a href="https://openwebui.com/" rel="noopener">Open WebUI</a> adds a feature-rich chat interface on top.</p>
 <p><strong>Choose Ollama and Open WebUI</strong> if AI is the main goal: they support far more model families, use GPUs when available, expose an API for other tools, and offer advanced chat features such as document retrieval, multiple users, and plugins.</p>
-<p><strong>Choose Fyr</strong> if you want a modest assistant as one part of an offline kit: it runs quantized Qwen2, Llama and Phi-3 GGUF models on CPU (NEON on ARM, AVX2 on x86_64) inside the same binary that serves your maps and library, with tested model tiers for Raspberry Pi 5. See the <a href="/guides/local-ai-assistant-offline/">local AI guide</a>.</p>
+<p><strong>Choose Fyr</strong> if you want a modest assistant as one part of an offline kit: it runs quantized Qwen3, LFM2, Gemma 3, Qwen2.5, Llama and Phi-3.5 GGUF models on CPU (NEON on ARM, AVX2 on x86_64) inside the same binary that serves your maps and library, with tested model tiers for Raspberry Pi 5. See the <a href="/guides/local-ai-assistant-offline/">local AI guide</a>.</p>
 
 <h2>Summary</h2>
 <ul>

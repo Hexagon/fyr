@@ -5,7 +5,7 @@
     "collapseLibrary": "Dölj panelen Modellbibliotek",
     "openContentManager": "Öppna Innehållshanteraren",
     "loginToManage": "Logga in för att hantera modeller",
-    "uploadHint": "Ladda upp `.gguf`-modeller från Innehållshanteraren. Fyr lägger dem i /data/inbox och flyttar dem till /data/models.",
+    "uploadHint": "Ladda upp .gguf-modeller från Innehållshanteraren. Fyr lägger dem i /data/inbox och flyttar dem till /data/models.",
     "noModels": "Inga GGUF-modeller hittades i /data/models.",
     "thinkingActive": "Tänker …",
     "thinking": "Tankegång",

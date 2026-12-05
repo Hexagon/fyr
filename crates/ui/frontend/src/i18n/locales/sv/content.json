@@ -91,6 +91,7 @@
     "curated": {
       "family": "Familj: {family}",
       "tier": "Nivå: {tier}",
+      "minRam": "Rekommenderat RAM: {gb} GB+",
       "license": "Licens: {license}",
       "profile": "Profil: {profile}",
       "validated": "Validerad i Fyr",

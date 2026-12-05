@@ -364,7 +364,7 @@ function landingJsonLd(indexHtml) {
       featureList: [
         'Offline vector and raster maps from PMTiles and MBTiles',
         'Reader for EPUB, PDF, Markdown and Kiwix ZIM archives (e.g. offline Wikipedia)',
-        'Local CPU-only AI assistant for GGUF models (Qwen2, Llama, Phi-3)',
+        'Local CPU-only AI assistant for GGUF models (Qwen3, LFM2, Gemma 3, Qwen2.5, Llama, Phi-3.5)',
         'Download queue and content manager',
         'Password-protected admin mode and strict read-only kiosk mode',
         'Offline unit converters and encryption tools',

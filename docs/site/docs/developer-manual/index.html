@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Developer Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Developer Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Implementation and architecture notes for contributors — generated from the canonical <code class="text-brand-400">docs/developer/DEVELOPER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · Fyr v1.0.0-beta.3</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · Fyr v1.0.0-beta.4</p>
         </div>
     </header>
 
@@ -179,7 +179,7 @@
 <p class="not-prose text-sm text-gray-600 bg-gray-200/70 border border-gray-300 rounded-lg px-4 py-3 mb-8">This page is generated from <a class="text-brand-600 underline" href="https://github.com/Hexagon/fyr/blob/main/docs/developer/DEVELOPER_MANUAL.md">docs/developer/DEVELOPER_MANUAL.md</a> on GitHub, the canonical source. Installation steps live on the <a class="text-brand-600 underline" href="/#installation">installation section</a>.</p><h2 id="1-overview">1. Overview<a class="heading-anchor" href="#1-overview" aria-label="Link to this section">#</a></h2>
 <p>Fyr is a Rust workspace with a Vue frontend.</p>
 <blockquote>
-<p><strong>Project status:</strong> Fyr 1.0 is in <strong>beta</strong> (<code>1.0.0-beta.3</code>); prefer additive and backward-compatible changes where practical.</p>
+<p><strong>Project status:</strong> Fyr 1.0 is in <strong>beta</strong> (<code>1.0.0-beta.4</code>); prefer additive and backward-compatible changes where practical.</p>
 </blockquote>
 <p>Documentation map:</p>
 <ul>
@@ -254,7 +254,7 @@ Remove-Item Env:RUSTFLAGS
 <p>The browser streaming client in <code>crates/ui/frontend/src/services/api.js</code> reads the SSE response body with <code>fetch()</code> and a <code>ReadableStream</code> reader rather than relying on <code>EventSource</code>. This avoids the chunked final-render behavior seen in some environments and keeps stop/error handling explicit.</p>
 <h3 id="recommended-model-files">Recommended model files<a class="heading-anchor" href="#recommended-model-files" aria-label="Link to this section">#</a></h3>
 <p>Fyr&#39;s inference runtime currently supports GGUF files for the <strong>Qwen2</strong>, <strong>Qwen3</strong>, <strong>LFM2</strong>, <strong>Gemma 3</strong>, <strong>Llama</strong> (Llama 2/3, Mistral, TinyLlama, …), <strong>Phi-2</strong> and <strong>Phi-3 / Phi-3.5</strong> architecture families when tokenizer metadata is embedded.</p>
-<p>The curated catalog (<code>public/data/curated-content.json</code>) lists models lightest first. Each entry has <code>min_ram_gb</code> (recommended total system RAM) and, for the 14B model, <code>high_ram: true</code>; the Content Manager ignores fields it does not know.</p>
+<p>The curated catalog (<code>public/data/curated-content.json</code>) lists models lightest first. Each entry has <code>min_ram_gb</code> (recommended total system RAM, shown in Content Manager as <em>Recommended RAM</em>) and, for the 14B model, <code>high_ram: true</code>; the Content Manager ignores fields it does not know.</p>
 <div class="overflow-x-auto"><table>
 <thead>
 <tr>
@@ -325,18 +325,18 @@ Remove-Item Env:RUSTFLAGS
 <td>standard-alternative</td>
 <td><code>Llama-3.2-3B-Instruct</code></td>
 <td>Q4_K_M</td>
-<td>2.0 GB</td>
-<td>–</td>
-<td>–</td>
+<td>2.02 GB</td>
+<td>5.9 GB</td>
+<td>~8</td>
 <td>8</td>
 </tr>
 <tr>
 <td>small-reasoning</td>
 <td><code>Phi-3.5-mini-instruct</code></td>
 <td>Q4_K_M</td>
-<td>2.4 GB</td>
-<td>–</td>
-<td>–</td>
+<td>2.39 GB</td>
+<td>5.2 GB</td>
+<td>~8</td>
 <td>8</td>
 </tr>
 <tr>
@@ -460,8 +460,8 @@ Remove-Item Env:RUSTFLAGS
 <ul>
 <li><code>qwen2</code> and <code>lfm2</code> use ChatML-style <code>&lt;|im_start|&gt;...&lt;|im_end|&gt;</code> prompts.</li>
 <li><code>qwen3</code> uses ChatML. When the GGUF&#39;s <code>tokenizer.chat_template</code> mentions <code>enable_thinking</code> (hybrid thinking/non-thinking checkpoints), <code>PromptFormat::ChatMlNoThink</code> prefills an empty <code>&lt;think&gt;\n\n&lt;/think&gt;\n\n</code> in the assistant turn, which is how Qwen&#39;s own template disables thinking. Instruct-2507 and Thinking-2507 checkpoints use plain ChatML.</li>
-<li><code>llama</code> uses the Llama 3 instruct header template with <code>&lt;|start_header_id|&gt;</code> and <code>&lt;|eot_id|&gt;</code> markers.</li>
-<li><code>phi3</code> uses the Phi chat template with <code>&lt;|system|&gt;</code>, <code>&lt;|user|&gt;</code>, <code>&lt;|assistant|&gt;</code>, and <code>&lt;|end|&gt;</code> delimiters.</li>
+<li><code>llama</code> uses the Llama 3 instruct header template with <code>&lt;|start_header_id|&gt;</code> and <code>&lt;|eot_id|&gt;</code> markers. Llama 2, Mistral and TinyLlama GGUFs carry their own template, so they only get this format when that template is missing or unusable.</li>
+<li><code>phi</code> (Phi-2) and <code>phi3</code> use the Phi chat template with <code>&lt;|system|&gt;</code>, <code>&lt;|user|&gt;</code>, <code>&lt;|assistant|&gt;</code>, and <code>&lt;|end|&gt;</code> delimiters.</li>
 <li><code>gemma3</code> uses <code>&lt;start_of_turn&gt;user|model … &lt;end_of_turn&gt;</code> turns; Gemma has no system role, so the system block opens the first user turn.</li>
 </ul>
 <p>Runtime notes per architecture:</p>
@@ -474,7 +474,8 @@ Remove-Item Env:RUSTFLAGS
 <p>Extending model support:</p>
 <ul>
 <li>Current integration uses GGUF metadata parsing plus quantized variable loading.</li>
-<li>Add architecture-specific runtime and prompt formatting in <code>crates/server/src/ai/loader.rs</code> and <code>crates/server/src/ai/manager.rs</code> when introducing new generation backends.</li>
+<li>Add the architecture&#39;s runtime in <code>crates/server/src/ai/loader.rs</code> (own model code, as <code>gemma3.rs</code>, when Candle&#39;s is wrong), its <code>ModelRuntime</code> arm and built-in <code>PromptFormat</code> fallback in <code>crates/server/src/ai/manager.rs</code>, its stop tokens, and the label in <code>ContentManager.vue</code> (<code>formatArchitectureLabel</code>). Prompts come from the GGUF chat template (<code>chat_template.rs</code>) when it passes the load-time probe.</li>
+<li>Before adding a model to the curated catalog, compare greedy output with llama.cpp on the same file, measure RAM and tok/s as described above, and set <code>min_ram_gb</code> and <code>sha256</code>.</li>
 <li>Keep unsupported architectures failing with explicit error messages instead of fallback panics.</li>
 </ul>
 <h2 id="2-local-development">2. Local Development<a class="heading-anchor" href="#2-local-development" aria-label="Link to this section">#</a></h2>
@@ -1343,7 +1344,7 @@ Redirects resolve to their target; duplicates by resolved path are dropped; at m
                     <span aria-hidden="true">&#9733;</span> Star on GitHub <span data-gh-stars hidden class="text-xs bg-white/15 rounded px-2 py-0.5"></span>
                 </a>
             </div>
-            <p class="mt-6 text-sm text-gray-500">Latest release: <a href="https://github.com/Hexagon/fyr/releases" class="text-brand-400 hover:text-brand-200 underline" data-gh-release>v1.0.0-beta.3</a></p>
+            <p class="mt-6 text-sm text-gray-500">Latest release: <a href="https://github.com/Hexagon/fyr/releases" class="text-brand-400 hover:text-brand-200 underline" data-gh-release>v1.0.0-beta.4</a></p>
         </div>
     </section>
 

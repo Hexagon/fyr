@@ -583,8 +583,8 @@ const buildCuratedMeta = (category, item) => {
     return [
       formatArchitectureLabel(item.architecture),
       item.tier ? t('content.curated.tier', { tier: item.tier }) : null,
-      item.quantization || null,
       formatApproximateGigabytes(item.approx_size_gb),
+      Number(item.min_ram_gb) > 0 ? t('content.curated.minRam', { gb: formatNumber(Number(item.min_ram_gb)) }) : null,
       item.license ? t('content.curated.license', { license: item.license }) : null,
       item.default_profile ? t('content.curated.profile', { profile: item.default_profile }) : null,
       typeof item.tested_with_fyr === 'boolean'
