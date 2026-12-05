@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-11-28",
+      "dateModified": "2026-12-05",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Developer Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Developer Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Implementation and architecture notes for contributors — generated from the canonical <code class="text-brand-400">docs/developer/DEVELOPER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-11-28">2026-11-28</time> · Fyr v1.0.0-beta.1</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · Fyr v1.0.0-beta.1</p>
         </div>
     </header>
 
@@ -826,8 +826,11 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <p>Reader shell layout notes:</p>
 <ul>
 <li><code>Books.vue</code> uses a unified reader viewport where each format surface owns its own scroll behavior.</li>
-<li>Read mode uses a single consolidated top toolbar that merges title, filename, status, ZIM search controls, and compact ZIM metadata chips (adapter/archive/article).</li>
-<li>The Library panel auto-collapses whenever a book is opened; collapsed mode hides the panel entirely so the reader owns the full stage, and the state remains session-local (no persistence).</li>
+<li>Read mode has one toolbar row (<code>.reader-toolbar-row</code>): back, library toggle (wide layout only), title + subtitle (current ZIM article, else file name), status badge (loading/failed only), ZIM ‹ ›, search toggle, add-bookmark, and a <code>⋯</code> popover (<code>#reader-menu</code>: text size/zoom, theme, bookmarks panel toggle, focus mode, format · size · file name). The popover has a fixed transparent backdrop so taps over the article iframe also close it; <kbd>Esc</kbd> closes it before it leaves focus mode. There are no metadata chips (the ZIM adapter is always <code>native</code>).</li>
+<li>In-book search: <code>bookSearchOpen</code> starts open when <code>matchMedia(&#39;(min-width: 1081px)&#39;)</code> matches and folded otherwise; the <code>/</code> shortcut, a <code>?q=</code> deep link and route changes with <code>q</code> open it. Folding it on a narrow screen clears the query and results and syncs the URL.</li>
+<li>Layout: above 1080 px the library and reader sit side by side and the library auto-collapses when a book is opened (session-local, not persisted). At ≤ 1080 px the page is master/detail via CSS on <code>.books-page.has-book</code> (library hidden while a book is open, the empty reader stage hidden otherwise); at ≤ 640 px the open book is edge to edge (no page padding, stage card or surface border).</li>
+<li>Focus mode (<code>.books-page.reader-focus</code>) hides the app&#39;s <code>.topbar</code> and <code>.bottom-nav</code> with <code>:global(.app-container:has(...))</code> rules, so <code>App.vue</code> needs no state for it.</li>
+<li>The ZIM sandbox document (<code>buildZimSandboxDocument</code> in <code>useZimReader.js</code>) does not set link colours (forcing <code>#0000ee</code> broke Wikipedia&#39;s dark mode) and only re-enables scrolling with a neutral <code>scrollbar-color</code>; no <code>::-webkit-scrollbar</code> painting.</li>
 <li>Legacy dynamic iframe height synchronization for ZIM and cross-surface resize plumbing were removed to avoid nested scrollbar complexity.</li>
 </ul>
 <p>Licensing and distribution notes:</p>
@@ -1054,6 +1057,7 @@ git push origin v1.0.0
 <li><strong>Backup and portability (remaining):</strong> optional server-side reading progress for guests on shared devices; restoring the messages database without a restart.</li>
 <li><strong>Curated catalog checksums:</strong> fill <code>sha256</code> for curated downloads so one-click downloads are verified.</li>
 <li><strong>Release engineering:</strong> 1.0 betas are <code>v1.0.0-beta.N</code> tags on <code>dev</code> (see § 5; 0.9.0 was the last 0.x pre-release). Remaining: verified multi-arch Docker builds, version bump to 1.0.0 (the 0.5.x upgrade guide is in the User Manual §6b; extend it with any new data folders or env vars).</li>
+<li><strong>Library reader cleanup (remaining):</strong> the one-row toolbar, <code>⋯</code> menu, master/detail layout on phones/tablets, focus mode that hides the app chrome and the ZIM link/scrollbar fix are done (§ 12, reader shell notes). Open: auto-hide the reader toolbar while scrolling down in focus mode (needs scroll events from the ZIM/EPUB iframes and the PDF viewer); split <code>Books.vue</code> (≈ 2 200 lines) into library panel, toolbar/menu and bookmarks panel components; consider moving <strong>Move reading progress</strong> from the bottom of the Library panel into Settings; check the ZIM frame background below short articles in real Wikipedia dark mode (not reproducible with synthetic archives); test the layout on real phones/tablets with a full Wikipedia ZIM.</li>
 </ol>
 <h3 id="known-gaps">Known gaps<a class="heading-anchor" href="#known-gaps" aria-label="Link to this section">#</a></h3>
 <ul>

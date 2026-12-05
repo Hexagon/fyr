@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-11-28",
+      "dateModified": "2026-12-05",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">User Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">User Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Operator and end-user workflows for Fyr — generated from the canonical <code class="text-brand-400">docs/user/USER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-11-28">2026-11-28</time> · Fyr v1.0.0-beta.1</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · Fyr v1.0.0-beta.1</p>
         </div>
     </header>
 
@@ -291,7 +291,7 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- --https
 <li><strong>Content Manager:</strong> add URL downloads, import local files, and inspect content inventory. Requires admin access when <code>FYR_ADMIN_PASSWORD</code> is set.</li>
 <li><strong>Settings:</strong> choose the interface language (per browser), configure location and other application-wide preferences. Requires admin access when <code>FYR_ADMIN_PASSWORD</code> is set; hidden in read-only mode.</li>
 <li><strong>Maps:</strong> map selection, place search by name, coordinates (decimal/DMS), go-to-coordinate, shareable links, distance measuring, GPS track recording, POI editing and GPX import/export (see <em>Navigating with maps off-grid</em>).</li>
-<li><strong>Books:</strong> browse books, read EPUB/PDF/Markdown/ZIM in a unified reader shell, and use auto-collapse Library focus mode when opening a title.</li>
+<li><strong>Books:</strong> browse books and read EPUB/PDF/Markdown/ZIM in a unified reader with a one-row toolbar and an optional focus mode.</li>
 <li><strong>Assistant:</strong> browse local <code>.gguf</code> models and chat offline.</li>
 <li><strong>Search:</strong> one search box for the whole offline library (see <a href="#3c-searching-everything">3c. Searching Everything</a>).</li>
 <li><strong>Messages:</strong> a public Board for everyone on the network plus end-to-end encrypted channels protected by a passphrase (see <a href="#3d-messages">3d. Messages</a>).</li>
@@ -724,20 +724,22 @@ pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles world.pmtil
 </ul>
 <h2 id="5c-reader-shell">5c. Reader Shell<a class="heading-anchor" href="#5c-reader-shell" aria-label="Link to this section">#</a></h2>
 <ul>
-<li>Books uses a unified reader shell with a single top toolbar.</li>
-<li>The toolbar includes back-to-library, title + filename, format/status badges, and compact metadata chips.</li>
-<li>EPUB, Markdown, PDF, and ZIM open in the same reader area, while format-specific controls (like ZIM search) appear only when relevant.</li>
-<li>Opening any book auto-collapses and hides the Library panel so the reader gets maximum space; use the back button in the reader toolbar to return to the full Library list.</li>
-<li>Reader scrolling is owned by the active reader surface to avoid nested page/reader double-scroll behavior.</li>
+<li>Books uses one reader for EPUB, Markdown, PDF and ZIM, with a single toolbar row: <strong>←</strong> (back to the library), the title (with the current ZIM article or the file name below it on wide screens), <strong>‹ ›</strong> (ZIM history), the search icon, the bookmark icon and <strong>⋯</strong> (more).</li>
+<li><strong>⋯</strong> opens a small menu with text size or zoom and theme (EPUB, Markdown, PDF), <strong>Bookmarks (n)</strong>, <strong>Focus mode</strong>, and the file&#39;s format, size and name. Tap outside it or press <kbd>Esc</kbd> to close it.</li>
+<li><strong>Search:</strong> on wide screens the in-book search box is always shown under the toolbar. On phones and tablets it is folded away; tap the search icon (or press <code>/</code>) to open it. Closing it again (the icon or <kbd>Esc</kbd>) clears the results.</li>
+<li>Opening a book hides the Library panel so the reader gets the space. On wide screens the panel icon next to <strong>←</strong> shows the Library beside the book again. On phones and tablets (up to 1080 px wide) you see either the Library or the book, never both; on phones the open book fills the screen edge to edge.</li>
+<li><strong>Focus mode</strong> (in <strong>⋯</strong>) also hides Fyr&#39;s top bar and bottom navigation. Leave it from <strong>⋯</strong> or with <kbd>Esc</kbd>.</li>
+<li><strong>Move reading progress</strong> sits at the bottom of the Library panel. The list of supported formats is shown when the library is empty.</li>
+<li>Each reader surface scrolls on its own; the page around it does not scroll.</li>
 </ul>
 <h2 id="5d-reading-progress-bookmarks-and-links">5d. Reading Progress, Bookmarks and Links<a class="heading-anchor" href="#5d-reading-progress-bookmarks-and-links" aria-label="Link to this section">#</a></h2>
 <ul>
 <li><strong>Resume where you left off:</strong> Fyr remembers your last position per book: the EPUB location, the ZIM article, the Markdown section and the PDF page (including how far down the page you were). Opening the book again takes you back there.</li>
-<li><strong>Bookmarks:</strong> use <strong>＋ Bookmark</strong> in the reader toolbar (or press <code>b</code>) to save the current position. <strong>Bookmarks (n)</strong> lists saved bookmarks. Click one to jump to it, or use ✕ to remove it. Bookmarks work for EPUB, Markdown, PDF and ZIM. A PDF has at most one bookmark per page (named &quot;Page N&quot;).</li>
+<li><strong>Bookmarks:</strong> use the bookmark icon in the reader toolbar (or press <code>b</code>) to save the current position. <strong>⋯ → Bookmarks (n)</strong> lists saved bookmarks. Click one to jump to it, or use ✕ to remove it. Bookmarks work for EPUB, Markdown, PDF and ZIM. A PDF has at most one bookmark per page (named &quot;Page N&quot;).</li>
 <li><strong>Continue reading:</strong> the Overview page lists your recently opened books that are still in the library. Click a card to resume reading.</li>
-<li><strong>Search inside a book:</strong> EPUB, Markdown, PDF and ZIM have a search box above the reader. Clicking an EPUB result opens its chapter, and clicking a Markdown result scrolls to the matching section and highlights it. PDF search runs in your browser over the PDF&#39;s text: it ignores case and accents, lists every match with its page and surrounding text (up to 200 matches), highlights the matches on the pages, and clicking a result scrolls to that match. Searching a long PDF the first time takes a few seconds; the progress is shown while it runs.</li>
+<li><strong>Search inside a book:</strong> EPUB, Markdown, PDF and ZIM have a search box above the reader (behind the search icon on phones and tablets). Clicking an EPUB result opens its chapter, and clicking a Markdown result scrolls to the matching section and highlights it. PDF search runs in your browser over the PDF&#39;s text: it ignores case and accents, lists every match with its page and surrounding text (up to 200 matches), highlights the matches on the pages, and clicking a result scrolls to that match. Searching a long PDF the first time takes a few seconds; the progress is shown while it runs.</li>
 <li><strong>ZIM history:</strong> the ‹ / › buttons (or <code>[</code> / <code>]</code>) move back and forward between articles you opened in the current archive.</li>
-<li><strong>Text size and theme:</strong> for EPUB and Markdown, use A− / A+ (or <code>-</code> / <code>+</code>) to change the text size, and pick a Light, Sepia or Dark theme. For PDFs the same buttons zoom the page. These settings are saved in your browser.</li>
+<li><strong>Text size and theme:</strong> for EPUB and Markdown, use A− / A+ in <strong>⋯</strong> (or <code>-</code> / <code>+</code>) to change the text size, and pick a Light, Sepia or Dark theme. For PDFs the same buttons zoom the page. ZIM articles keep the archive&#39;s own styling, including its dark mode when your device uses one. These settings are saved in your browser.</li>
 <li><strong>Links to books:</strong> the address bar follows what you are reading, so you can bookmark or share the link, and reloading the page reopens the same book and article:<ul>
 <li><code>/books?file=&lt;filename&gt;</code> opens a book.</li>
 <li><code>/books?file=&lt;archive&gt;.zim&amp;path=&lt;article path&gt;</code> opens a specific ZIM article.</li>
@@ -748,7 +750,7 @@ pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles world.pmtil
 </li>
 <li>Keyboard shortcuts do nothing while you are typing in a text field. They also do not work while focus is inside the book or article content. Click the toolbar area first to use them.</li>
 <li><strong>Privacy and storage:</strong> progress, bookmarks and display settings are stored only in this browser&#39;s local storage. They are not stored on the server, so they also work for read-only guests. They do not sync between browsers or devices, and clearing site data removes them. Fyr keeps the 200 most recently used books.</li>
-<li><strong>Move to another device:</strong> in the Library panel open <strong>Move reading progress</strong>. <strong>Export</strong> saves a JSON file with your positions and bookmarks; <strong>Import</strong> on the other device merges it: books you do not have yet are added, the newer position of each book wins, and bookmarks are combined without duplicates. Nothing is deleted by an import.</li>
+<li><strong>Move to another device:</strong> at the bottom of the Library panel open <strong>Move reading progress</strong>. <strong>Export</strong> saves a JSON file with your positions and bookmarks; <strong>Import</strong> on the other device merges it: books you do not have yet are added, the newer position of each book wins, and bookmarks are combined without duplicates. Nothing is deleted by an import.</li>
 </ul>
 <h2 id="6-data-storage-layout">6. Data Storage Layout<a class="heading-anchor" href="#6-data-storage-layout" aria-label="Link to this section">#</a></h2>
 <p><code>public/data/</code> is created automatically and contains the following directories:</p>

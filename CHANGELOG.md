@@ -13,3 +13,6 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 ### Fixed
 - ZIM articles: links were forced to dark blue, which made them nearly unreadable in Wikipedia's dark mode; the archive's own link colours are used again.
 - ZIM articles: no more light 12 px scrollbar over dark articles.
+
+### Security
+- Frontend: DOMPurify 3.5.1 and vue-i18n 11.4.25 (advisories GHSA-qm7q-q8h9-jg8q, GHSA-hrxw-jjj6-2g2j, GHSA-786j-gfwp-vhm5, GHSA-9qc3-h48f-7h96).
