@@ -2,7 +2,7 @@
 
 Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z-<pre>`); the GitHub release notes list every merged pull request.
 
-## [Unreleased]
+## [1.0.0-beta.3]
 
 ### Added
 - Assistant: GGUF models with the `qwen3` (dense Qwen3 models, including Qwen3-2507 Instruct/Thinking) and `lfm2` (Liquid AI LFM2/LFM2.5) architectures can generate text. Small Qwen3 and LFM2 models run noticeably faster than Qwen2.5-3B on older CPU-only machines.
