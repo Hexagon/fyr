@@ -91,6 +91,7 @@
     "curated": {
       "family": "Family: {family}",
       "tier": "Tier: {tier}",
+      "minRam": "Recommended RAM: {gb} GB+",
       "license": "License: {license}",
       "profile": "Profile: {profile}",
       "validated": "Validated in Fyr",
@@ -100,7 +101,7 @@
       "recommendedSource": "Recommended source",
       "recommendedTitle": "Recommended {folder}",
       "moreTitle": "More {folder}",
-      "primaryHint": "Start with the curated catalog for trusted {folder} sources and direct downloads where available.",
+      "primaryHint": "Start with the curated catalog: trusted sources for {folder}, with direct downloads where available.",
       "secondaryHint": "Need more {folder}? The curated catalog keeps recommended sources handy alongside your current files."
     },
     "errors": {

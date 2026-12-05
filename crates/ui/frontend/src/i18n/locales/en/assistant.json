@@ -5,7 +5,7 @@
     "collapseLibrary": "Collapse model library panel",
     "openContentManager": "Open Content Manager",
     "loginToManage": "Log in to manage models",
-    "uploadHint": "Upload `.gguf` models from Content Manager. Fyr stages them in /data/inbox and routes them into /data/models.",
+    "uploadHint": "Upload .gguf models from Content Manager. Fyr stages them in /data/inbox and routes them into /data/models.",
     "noModels": "No GGUF models found in /data/models.",
     "thinkingActive": "Thinking…",
     "thinking": "Thinking",

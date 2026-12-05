@@ -200,9 +200,9 @@ Recommended models by system, from that catalog (lightest first). RAM figures ar
 | 16 GB+ RAM | `Qwen2.5-7B-Instruct` `Q4_K_M` | ~4.7 GB | plan ~14 GB |
 | 32 GB+ RAM (high-RAM) | `Qwen2.5-14B-Instruct` `Q4_K_M` | ~9.0 GB | plan ~27 GB |
 
-Alternatives in the catalog: `Qwen2.5-3B-Instruct` `Q6_K` (the previous default, ~7.1 GB of RAM and slower than Qwen3-4B-Instruct-2507), `Llama-3.2-3B-Instruct` `Q4_K_M` and `Phi-3.5-mini-instruct` `Q4_K_M` (8 GB+).
+Alternatives in the catalog: `Qwen2.5-3B-Instruct` `Q6_K` (the previous default, ~7.1 GB of RAM and slower than Qwen3-4B-Instruct-2507), `Llama-3.2-3B-Instruct` `Q4_K_M` (~5.9 GB of RAM) and `Phi-3.5-mini-instruct` `Q4_K_M` (~5.2 GB, strongest in English), both for 8 GB+.
 
-> * Speed on a 4-core x86_64 CPU, tokens per second while writing the answer: LFM2.5-1.2B ~24, Qwen3-1.7B ~17, LFM2-2.6B ~11, Gemma 3 4B ~8, Qwen3-4B-Instruct-2507 ~8, Qwen2.5-3B Q6_K ~6.
+> * Speed on a 4-core x86_64 CPU, tokens per second while writing the answer: LFM2.5-1.2B ~24, Qwen3-1.7B ~17, LFM2-2.6B ~11, Gemma 3 4B ~8, Qwen3-4B-Instruct-2507 ~8, Llama 3.2 3B ~8, Phi-3.5 mini ~8, Qwen2.5-3B Q6_K ~6.
 > * Fyr's CPU runtime repacks model weights into a faster layout the first time they are used and keeps the original weights too, so a model needs roughly **three times its file size** in RAM. On CPUs with Intel AMX (recent Xeons) it needs more. Raspberry Pi (aarch64) figures have not been measured yet.
 > * LFM2/LFM2.5 models use the LFM Open License v1.0, which limits commercial use to organisations under USD 10M in annual revenue; read it before using them commercially. Qwen3 models are Apache-2.0. Gemma 3 models use the Gemma Terms of Use.
 > * The catalog in your data folder (`DATA_DIR/curated-content.json`) is never overwritten on upgrade. To get the new recommendations, delete that file and restart Fyr (it is re-created from the bundled copy), or edit it by hand.

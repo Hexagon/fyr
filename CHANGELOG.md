@@ -8,6 +8,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Assistant: Gemma 3 GGUF models (`gemma3`) can generate text. Greedy output matches llama.cpp on the same file. Fyr uses its own Gemma 3 code because Candle's has several bugs (wrong activation function, broken chunked prompt processing, sliding window and 4B+ position scaling ignored).
 - Curated model catalog: Gemma 3 4B IT (Q4_K_M, about 5.2 GB of RAM, 8 GB+ systems) for strong multilingual answers. Existing installations keep their own `curated-content.json`: delete it and restart Fyr to get the new list.
 - Assistant: prompts use the chat template stored in the model file, so every model gets the format it was trained on. Fyr checks each template when the model loads and falls back to its built-in format for the architecture if the template does not work.
+- Content Manager shows each curated model's recommended RAM (`min_ram_gb`).
 
 ### Fixed
 - Assistant: Mistral and other `llama`-architecture models that are not Llama 3 were prompted in the Llama 3 format. They now get their own format from the model's chat template.
@@ -15,6 +16,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Assistant: reasoning models whose chat template opens the `<think>` block for them (Qwen3 Thinking-2507) now get that prompt, and their reasoning goes to the Thinking block.
 - Assistant: a dropped connection (phone screen off, Wi-Fi blip) no longer leaves the server generating an answer nobody receives. Generation stops within one step, so the next question is not stuck at "Preparing response…". While another request is still running, the Assistant now says it is waiting for the previous answer, and a lost connection gets a clear message instead of "network error".
 - Assistant: text from your library can no longer imitate a model's own control tokens (such as Gemma's `<end_of_turn>`) to inject turns into the prompt.
+- Curated model catalog: Llama 3.2 3B Instruct and Phi-3.5 mini are now tested with Fyr (about 5.9 and 5.2 GB of RAM while answering), and the Phi-3.5 entry no longer says it needs a separate `tokenizer.json`.
 
 ## [1.0.0-beta.3] - 2026-12-05
 

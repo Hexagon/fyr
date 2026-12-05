@@ -81,7 +81,7 @@ The browser streaming client in `crates/ui/frontend/src/services/api.js` reads t
 
 Fyr's inference runtime currently supports GGUF files for the **Qwen2**, **Qwen3**, **LFM2**, **Gemma 3**, **Llama** (Llama 2/3, Mistral, TinyLlama, …), **Phi-2** and **Phi-3 / Phi-3.5** architecture families when tokenizer metadata is embedded.
 
-The curated catalog (`public/data/curated-content.json`) lists models lightest first. Each entry has `min_ram_gb` (recommended total system RAM) and, for the 14B model, `high_ram: true`; the Content Manager ignores fields it does not know.
+The curated catalog (`public/data/curated-content.json`) lists models lightest first. Each entry has `min_ram_gb` (recommended total system RAM, shown in Content Manager as *Recommended RAM*) and, for the 14B model, `high_ram: true`; the Content Manager ignores fields it does not know.
 
 | Tier | Model | Quant | File | RAM (measured) | Decode tok/s | `min_ram_gb` |
 |---|---|---|---|---|---|---|
@@ -91,8 +91,8 @@ The curated catalog (`public/data/curated-content.json`) lists models lightest f
 | standard-alternative | `Gemma 3 4B IT` | Q4_K_M | 2.49 GB | 5.2 GB | ~8 | 8 |
 | standard | `Qwen3-4B-Instruct-2507` | Q4_K_M | 2.5 GB | 7.2 GB | ~8 | 12 |
 | standard-alternative | `Qwen2.5-3B-Instruct` | Q6_K | 2.79 GB | 7.1 GB | ~6 | 12 |
-| standard-alternative | `Llama-3.2-3B-Instruct` | Q4_K_M | 2.0 GB | – | – | 8 |
-| small-reasoning | `Phi-3.5-mini-instruct` | Q4_K_M | 2.4 GB | – | – | 8 |
+| standard-alternative | `Llama-3.2-3B-Instruct` | Q4_K_M | 2.02 GB | 5.9 GB | ~8 | 8 |
+| small-reasoning | `Phi-3.5-mini-instruct` | Q4_K_M | 2.39 GB | 5.2 GB | ~8 | 8 |
 | large | `Qwen2.5-7B-Instruct` | Q4_K_M | 4.68 GB | ~14 GB (est.) | – | 16 |
 | extra-large (high RAM) | `Qwen2.5-14B-Instruct` | Q4_K_M | 8.99 GB | ~27 GB (est.) | – | 32 |
 
@@ -175,8 +175,8 @@ Prompt formatting (`crates/server/src/ai/chat_template.rs`): the GGUF's own `tok
 Built-in formats, used when the model has no usable template:
 - `qwen2` and `lfm2` use ChatML-style `<|im_start|>...<|im_end|>` prompts.
 - `qwen3` uses ChatML. When the GGUF's `tokenizer.chat_template` mentions `enable_thinking` (hybrid thinking/non-thinking checkpoints), `PromptFormat::ChatMlNoThink` prefills an empty `<think>\n\n</think>\n\n` in the assistant turn, which is how Qwen's own template disables thinking. Instruct-2507 and Thinking-2507 checkpoints use plain ChatML.
-- `llama` uses the Llama 3 instruct header template with `<|start_header_id|>` and `<|eot_id|>` markers.
-- `phi3` uses the Phi chat template with `<|system|>`, `<|user|>`, `<|assistant|>`, and `<|end|>` delimiters.
+- `llama` uses the Llama 3 instruct header template with `<|start_header_id|>` and `<|eot_id|>` markers. Llama 2, Mistral and TinyLlama GGUFs carry their own template, so they only get this format when that template is missing or unusable.
+- `phi` (Phi-2) and `phi3` use the Phi chat template with `<|system|>`, `<|user|>`, `<|assistant|>`, and `<|end|>` delimiters.
 - `gemma3` uses `<start_of_turn>user|model … <end_of_turn>` turns; Gemma has no system role, so the system block opens the first user turn.
 
 Runtime notes per architecture:
@@ -187,7 +187,8 @@ Runtime notes per architecture:
 
 Extending model support:
 - Current integration uses GGUF metadata parsing plus quantized variable loading.
-- Add architecture-specific runtime and prompt formatting in `crates/server/src/ai/loader.rs` and `crates/server/src/ai/manager.rs` when introducing new generation backends.
+- Add the architecture's runtime in `crates/server/src/ai/loader.rs` (own model code, as `gemma3.rs`, when Candle's is wrong), its `ModelRuntime` arm and built-in `PromptFormat` fallback in `crates/server/src/ai/manager.rs`, its stop tokens, and the label in `ContentManager.vue` (`formatArchitectureLabel`). Prompts come from the GGUF chat template (`chat_template.rs`) when it passes the load-time probe.
+- Before adding a model to the curated catalog, compare greedy output with llama.cpp on the same file, measure RAM and tok/s as described above, and set `min_ram_gb` and `sha256`.
 - Keep unsupported architectures failing with explicit error messages instead of fallback panics.
 
 ## 2. Local Development

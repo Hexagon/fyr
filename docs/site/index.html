@@ -68,7 +68,7 @@
       "featureList": [
         "Offline vector and raster maps from PMTiles and MBTiles",
         "Reader for EPUB, PDF, Markdown and Kiwix ZIM archives (e.g. offline Wikipedia)",
-        "Local CPU-only AI assistant for GGUF models (Qwen2, Llama, Phi-3)",
+        "Local CPU-only AI assistant for GGUF models (Qwen3, LFM2, Gemma 3, Qwen2.5, Llama, Phi-3.5)",
         "Download queue and content manager",
         "Password-protected admin mode and strict read-only kiosk mode",
         "Offline unit converters and encryption tools"
@@ -160,7 +160,7 @@
           "name": "Which AI model should I use on a Raspberry Pi?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Fyr’s curated catalog recommends Qwen3-1.7B (Q4_K_M, about 1.1 GB) on a Raspberry Pi 5 with 8 GB RAM and LFM2.5-1.2B-Instruct (Q4_K_M, about 0.7 GB) on 4 GB boards. Machines with 12–16 GB of RAM can step up to Qwen3-4B-Instruct-2507. Inference runs on the CPU — no GPU needed. See the local AI guide."
+            "text": "Fyr’s curated catalog recommends Qwen3-1.7B (Q4_K_M, about 1.1 GB) on a Raspberry Pi 5 with 8 GB RAM and LFM2.5-1.2B-Instruct (Q4_K_M, about 0.7 GB) on 4 GB boards. Gemma 3 4B is the multilingual pick for 8 GB, and machines with 12–16 GB of RAM can step up to Qwen3-4B-Instruct-2507. Inference runs on the CPU — no GPU needed. See the local AI guide."
           }
         },
         {
@@ -270,7 +270,7 @@
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
                     </div>
                     <h3 class="text-xl font-semibold text-gray-900 mb-2">Local AI Assistant</h3>
-                    <p class="text-gray-600">Chat with local GGUF language models — Qwen, Llama, Phi, and more — without sending a single byte to the cloud. No GPU required; runs on CPU on any hardware including Raspberry Pi.</p>
+                    <p class="text-gray-600">Chat with local GGUF language models — Qwen, LFM2, Gemma, Llama, Phi, and more — without sending a single byte to the cloud. No GPU required; runs on CPU on any hardware including Raspberry Pi.</p>
                 </div>
                 <!-- Feature 4 -->
                 <div class="p-6 bg-gray-100 rounded-2xl border border-gray-200">
@@ -970,7 +970,7 @@ git checkout main   # or dev, or a specific tag</code></pre>
                 </div>
                 <div class="bg-gray-100 border border-gray-300 rounded-xl p-6">
                     <h3 class="text-xl font-semibold text-gray-900">Which AI model should I use on a Raspberry Pi?</h3>
-                    <p class="mt-2 text-gray-600">Fyr’s curated catalog recommends Qwen3-1.7B (Q4_K_M, about 1.1 GB) on a Raspberry Pi 5 with 8 GB RAM and LFM2.5-1.2B-Instruct (Q4_K_M, about 0.7 GB) on 4 GB boards. Machines with 12–16 GB of RAM can step up to Qwen3-4B-Instruct-2507. Inference runs on the CPU — no GPU needed. See the <a href="/guides/local-ai-assistant-offline/" class="text-brand-600 hover:underline">local AI guide</a>.</p>
+                    <p class="mt-2 text-gray-600">Fyr’s curated catalog recommends Qwen3-1.7B (Q4_K_M, about 1.1 GB) on a Raspberry Pi 5 with 8 GB RAM and LFM2.5-1.2B-Instruct (Q4_K_M, about 0.7 GB) on 4 GB boards. Gemma 3 4B is the multilingual pick for 8 GB, and machines with 12–16 GB of RAM can step up to Qwen3-4B-Instruct-2507. Inference runs on the CPU — no GPU needed. See the <a href="/guides/local-ai-assistant-offline/" class="text-brand-600 hover:underline">local AI guide</a>.</p>
                 </div>
                 <div class="bg-gray-100 border border-gray-300 rounded-xl p-6">
                     <h3 class="text-xl font-semibold text-gray-900">Can I lock Fyr down for guests, classrooms, or a public kiosk?</h3>
