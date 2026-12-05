@@ -2,7 +2,7 @@
 
 Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z-<pre>`); the GitHub release notes list every merged pull request.
 
-## [Unreleased]
+## [1.0.0-beta.2]
 
 ### Changed
 - Library reader: the toolbar is a single row (back, title, ZIM ‹ ›, search, bookmark, `⋯`). Text size, theme, the bookmark list, focus mode and file details moved into the `⋯` menu. The "Adapter", "Archive", "Article" and format chips are gone.
