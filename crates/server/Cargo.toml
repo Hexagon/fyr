@@ -33,6 +33,8 @@ rusqlite = { version = "=0.39.0", features = ["bundled", "hooks"] }
 chrono = { version = "0.4", features = ["serde"] }
 fs2 = "0.4"
 memmap2 = "0.9"
+minijinja = { version = "3.1", default-features = false, features = ["builtins", "fuel", "loop_controls", "json", "macros", "serde"] }
+minijinja-contrib = { version = "3.1", default-features = false, features = ["pycompat"] }
 ring.workspace = true
 hex.workspace = true
 md-5.workspace = true
