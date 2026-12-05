@@ -3619,6 +3619,8 @@ name = "types"
 version = "1.0.0-beta.4"
 dependencies = [
  "anyhow",
+ "hex",
+ "ring",
  "serde",
  "serde_json",
 ]

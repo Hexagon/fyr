@@ -440,7 +440,7 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <li>Speed on a 4-core x86_64 CPU, tokens per second while writing the answer: LFM2.5-1.2B ~24, Qwen3-1.7B ~17, LFM2-2.6B ~11, Gemma 3 4B ~8, Qwen3-4B-Instruct-2507 ~8, Llama 3.2 3B ~8, Phi-3.5 mini ~8, Qwen2.5-3B Q6_K ~6.</li>
 <li>Fyr&#39;s CPU runtime repacks model weights into a faster layout the first time they are used and keeps the original weights too, so a model needs roughly <strong>three times its file size</strong> in RAM. On CPUs with Intel AMX (recent Xeons) it needs more. Raspberry Pi (aarch64) figures have not been measured yet.</li>
 <li>LFM2/LFM2.5 models use the LFM Open License v1.0, which limits commercial use to organisations under USD 10M in annual revenue; read it before using them commercially. Qwen3 models are Apache-2.0. Gemma 3 models use the Gemma Terms of Use.</li>
-<li>The catalog in your data folder (<code>DATA_DIR/curated-content.json</code>) is never overwritten on upgrade. To get the new recommendations, delete that file and restart Fyr (it is re-created from the bundled copy), or edit it by hand.</li>
+<li>When you upgrade, Fyr replaces the catalog in your data folder (<code>DATA_DIR/curated-content.json</code>) with the new bundled one, as long as you have not edited it. An edited catalog is kept, and the server log says a newer one is available: delete the file and restart Fyr to get it, or edit it by hand.</li>
 </ul>
 </blockquote>
 <p>GGUF files can be downloaded from <a href="https://huggingface.co/models?library=gguf&amp;sort=trending" rel="noopener">Hugging Face</a>. Recommended sources:</p>
@@ -758,7 +758,7 @@ pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles world.pmtil
 <li>Resume, Retry and other download actions require admin access when Fyr runs with <code>FYR_ADMIN_PASSWORD</code>, and are unavailable in <code>FYR_READONLY</code> mode.</li>
 <li>Content listings and download tasks refresh automatically as task state changes.</li>
 <li>You can cancel queued or in-progress downloads from the download manager.</li>
-<li>Fyr does not overwrite your <code>curated-content.json</code> catalog when it already exists in <code>DATA_DIR</code>, so you can keep local recommendations there across updates.</li>
+<li>Fyr updates <code>DATA_DIR/curated-content.json</code> to the bundled catalog on upgrade only if you have not edited it. If you edit it, your copy is kept across updates.</li>
 </ul>
 <h2 id="5-zim-reading">5. ZIM Reading<a class="heading-anchor" href="#5-zim-reading" aria-label="Link to this section">#</a></h2>
 <ul>
