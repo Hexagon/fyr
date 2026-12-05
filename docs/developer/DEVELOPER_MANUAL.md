@@ -133,7 +133,7 @@ Flow (`ai_infer_stream` in `handlers.rs`):
 1. `ModelManager::ensure_inference_ready()` runs first, so an unloaded model still returns `409` (validation-only models `500`) without doing any retrieval. The old path (no `use_library`) is unchanged.
 2. `ai::retrieval::retrieve()` runs on the blocking pool inside `tokio::time::timeout(time_budget + 1.5 s)`; a timeout or panic degrades to "no sources".
 3. `ModelManager::infer_stream(filename, InferRequest { .., library })` fits the prompt (above) and returns `InferStream { sources, tokens }`. `sources` lists only the passages that survived budgeting, numbered as the model sees them.
-4. The SSE stream emits `event: sources` (JSON array) before the first `token`, then `token` events and `done`:
+4. The SSE stream emits `event: sources` (JSON array) before the first `token`, then `token` events and `done` (plus `status: waiting` while another request holds the model, see below):
 
 ```json
 [{"n":1,"title":"Gustav Vasa","source":"wikipedia_sv.zim","link":"/books?file=wikipedia_sv.zim&path=Gustav_Vasa"},
@@ -141,6 +141,8 @@ Flow (`ai_infer_stream` in `handlers.rs`):
 ```
 
 `link` follows the Books deep-link contract: `/books?file=<filename>&path=<zim article path>` for ZIM articles (the path is the same normalized entry URL the native article endpoint accepts), `/books?file=<filename>&q=<phrase>` for Markdown/EPUB, where the phrase is a keyword bigram or keyword that occurs in the passage. Only bare filenames and archive-internal paths are ever emitted; no host paths, in any mode.
+
+Streaming and cancellation (`spawn_quantized_inference` in `ai/manager.rs`): inference runs on the blocking pool and sends `InferEvent`s over a bounded `mpsc` channel; the SSE stream owns the receiver, so a client disconnect closes the channel. The model `Mutex` serializes requests: `acquire_model` polls `try_lock` every 50 ms, sends `InferEvent::Waiting` once (SSE `event: status`, `data: waiting`; the UI shows "Waiting for the previous answer to finish…") and gives up if the client leaves while queued. Once running, `tx.is_closed()` is checked before every prefill chunk and every generated token, so an abandoned request releases the lock within one chunk or token (logged at INFO as `client disconnected, inference cancelled`). Retrieval before inference is not cancelled; it is bounded by its own time budget.
 
 Prompt-injection hardening: library passages and the catalog summary come from user-supplied files, so `prompt::neutralize_control_markers` breaks chat-template delimiters (`<|`, `|>`, `[INST]`, `<s>`, …) in titles, filenames and text before they enter the system block — tokenizers would otherwise turn e.g. `<|im_end|>` inside an article into a real special token and let it open a new turn. In addition, `prompt::defuse_special_tokens` puts a word joiner (U+2060) after the first character of any of the loaded tokenizer's own special tokens (`LoadedModel::special_tokens`, e.g. `<end_of_turn>` or `[INST]`) found in that text, so formats the static list does not know are covered too. The sources header also tells the model to treat excerpts as quoted material, never as instructions.
 

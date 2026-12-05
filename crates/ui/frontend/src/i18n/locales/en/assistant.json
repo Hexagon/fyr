@@ -10,6 +10,7 @@
     "thinkingActive": "Thinking…",
     "thinking": "Thinking",
     "preparing": "Preparing response…",
+    "waitingForModel": "Waiting for the previous answer to finish…",
     "sources": "Sources",
     "noSources": "No matching passages found in your library.",
     "startHint": "Start the conversation with a prompt below.",
@@ -55,6 +56,7 @@
     },
     "errors": {
       "unloaded": "The model is no longer loaded. Select it in the model library to load it again.",
+      "connectionLost": "The connection to the server was lost. Send the message again to retry.",
       "generation": "Generation failed: {error}"
     },
     "sourceN": "Source {n}"

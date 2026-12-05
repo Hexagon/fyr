@@ -10,6 +10,7 @@
     "thinkingActive": "Tänker …",
     "thinking": "Tankegång",
     "preparing": "Förbereder svar …",
+    "waitingForModel": "Väntar på att föregående svar blir klart …",
     "sources": "Källor",
     "noSources": "Inga matchande avsnitt hittades i ditt bibliotek.",
     "startHint": "Starta samtalet med en fråga nedan.",
@@ -55,6 +56,7 @@
     },
     "errors": {
       "unloaded": "Modellen är inte längre inläst. Välj den i modellbiblioteket för att läsa in den igen.",
+      "connectionLost": "Anslutningen till servern bröts. Skicka meddelandet igen för att försöka på nytt.",
       "generation": "Genereringen misslyckades: {error}"
     },
     "sourceN": "Källa {n}"

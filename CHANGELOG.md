@@ -13,6 +13,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Assistant: Mistral and other `llama`-architecture models that are not Llama 3 were prompted in the Llama 3 format. They now get their own format from the model's chat template.
 - Assistant: SentencePiece-based models (Llama 2, Mistral, TinyLlama, Phi-3/Phi-3.5) were tokenized incorrectly from the GGUF (wrong space handling, no start token). Tokenization now matches the models' original tokenizers, and Phi-3.5 no longer needs a separate `tokenizer.json`.
 - Assistant: reasoning models whose chat template opens the `<think>` block for them (Qwen3 Thinking-2507) now get that prompt, and their reasoning goes to the Thinking block.
+- Assistant: a dropped connection (phone screen off, Wi-Fi blip) no longer leaves the server generating an answer nobody receives. Generation stops within one step, so the next question is not stuck at "Preparing response…". While another request is still running, the Assistant now says it is waiting for the previous answer, and a lost connection gets a clear message instead of "network error".
 - Assistant: text from your library can no longer imitate a model's own control tokens (such as Gemma's `<end_of_turn>`) to inject turns into the prompt.
 
 ## [1.0.0-beta.3]

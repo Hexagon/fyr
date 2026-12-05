@@ -65,7 +65,7 @@ pub struct InferStream {
     /// numbered as the model was told to cite them. `None` when the library
     /// was not requested.
     pub sources: Option<Vec<SourceRef>>,
-    pub tokens: mpsc::Receiver<String>,
+    pub tokens: mpsc::Receiver<InferEvent>,
 }
 
 #[derive(Clone)]
@@ -403,7 +403,7 @@ impl ModelManager {
         let formatted_prompt = fitted.text;
         let reasoning_prefilled = ends_in_open_think(&formatted_prompt);
 
-        let (tx, rx) = mpsc::channel::<String>(32);
+        let (tx, rx) = mpsc::channel::<InferEvent>(32);
 
         match runtime {
             ModelRuntime::QuantizedQwen2 {
@@ -652,11 +652,66 @@ fn tokens_per_second(tokens: usize, elapsed: Duration) -> f64 {
     }
 }
 
+/// One item of an inference stream.
+#[derive(Clone, Debug, PartialEq)]
+pub enum InferEvent {
+    /// Another request holds the model; this one waits for it to finish.
+    /// Sent at most once, before any token.
+    Waiting,
+    /// Streamed text (answer, reasoning tags, or an error message).
+    Token(String),
+}
+
+/// How often a request waiting for the model checks whether its client is
+/// still connected.
+const MODEL_WAIT_POLL: Duration = Duration::from_millis(50);
+
+/// True when the client dropped the stream (closed tab, lost connection).
+/// Inference stops at the next prefill chunk or token so the model lock is
+/// released for the next request instead of computing an answer nobody reads.
+fn client_disconnected(tx: &mpsc::Sender<InferEvent>) -> bool {
+    if tx.is_closed() {
+        info!("client disconnected, inference cancelled");
+        true
+    } else {
+        false
+    }
+}
+
+/// Lock the model for one request. While another request holds it, the client
+/// is told once ([`InferEvent::Waiting`]) and the wait ends early if the client
+/// disconnects, so abandoned requests never queue up behind a busy model.
+fn acquire_model<'a, M>(
+    model: &'a std::sync::Mutex<M>,
+    tx: &mpsc::Sender<InferEvent>,
+) -> Option<std::sync::MutexGuard<'a, M>> {
+    let mut notified = false;
+    loop {
+        match model.try_lock() {
+            Ok(guard) => return Some(guard),
+            Err(std::sync::TryLockError::Poisoned(_)) => {
+                let _ = tx.blocking_send(InferEvent::Token("Model lock poisoned during inference.".to_string()));
+                return None;
+            }
+            Err(std::sync::TryLockError::WouldBlock) => {
+                if !notified {
+                    notified = true;
+                    let _ = tx.blocking_send(InferEvent::Waiting);
+                }
+                if client_disconnected(tx) {
+                    return None;
+                }
+                std::thread::sleep(MODEL_WAIT_POLL);
+            }
+        }
+    }
+}
+
 fn spawn_quantized_inference<M, FReset, FForward>(
     model: Arc<std::sync::Mutex<M>>,
     tokenizer: Arc<Tokenizer>,
     eos_token_ids: Vec<u32>,
-    tx: mpsc::Sender<String>,
+    tx: mpsc::Sender<InferEvent>,
     formatted_prompt: String,
     // The prompt ends inside an opened `<think>` block.
     reasoning_prefilled: bool,
@@ -668,14 +723,15 @@ fn spawn_quantized_inference<M, FReset, FForward>(
     prefill_chunk_tokens: usize,
     reset_cache: FReset,
     forward: FForward,
-) where
+) -> tokio::task::JoinHandle<()>
+where
     M: Send + 'static,
     FReset: Fn(&mut M) + Send + 'static,
     FForward: Fn(&mut M, &Tensor, usize) -> candle_core::Result<Tensor> + Send + 'static,
 {
     tokio::task::spawn_blocking(move || {
-        let send_error = |message: String, tx: &mpsc::Sender<String>| {
-            let _ = tx.blocking_send(message);
+        let send_error = |message: String, tx: &mpsc::Sender<InferEvent>| {
+            let _ = tx.blocking_send(InferEvent::Token(message));
         };
 
         let encoding = match tokenizer.encode(formatted_prompt, true) {
@@ -697,13 +753,12 @@ fn spawn_quantized_inference<M, FReset, FForward>(
         // performance debugging (see AGENTS.md CPU optimization notes).
         let mut timing = InferenceTiming::new();
 
-        let mut model = match model.lock() {
-            Ok(model) => model,
-            Err(_) => {
-                send_error("Model lock poisoned during inference.".to_string(), &tx);
-                return;
-            }
+        let Some(mut model) = acquire_model(&model, &tx) else {
+            return;
         };
+        if client_disconnected(&tx) {
+            return;
+        }
 
         reset_cache(&mut model);
 
@@ -721,6 +776,9 @@ fn spawn_quantized_inference<M, FReset, FForward>(
 
         // Prefill the KV cache in chunks to avoid very large one-shot tensors/masks on long prompts.
         for chunk in token_ids.chunks(prefill_chunk_tokens.max(1)) {
+            if client_disconnected(&tx) {
+                return;
+            }
             let input = match Tensor::new(chunk, &device).and_then(|tensor| tensor.unsqueeze(0)) {
                 Ok(tensor) => tensor,
                 Err(error) => {
@@ -742,12 +800,17 @@ fn spawn_quantized_inference<M, FReset, FForward>(
                 Err(_) => logits,
             });
 
-                        index_pos += chunk.len();
+            index_pos += chunk.len();
         }
 
         timing.mark_prefill_done(token_ids.len());
 
         for _ in 0..max_tokens {
+            // A delta is not sent for every token (reasoning tags, partial
+            // UTF-8), so a failed send alone would notice a disconnect late.
+            if client_disconnected(&tx) {
+                return;
+            }
             let Some(logits) = last_logits.take() else {
                 send_error("Inference failed: no logits available after prompt prefill.".to_string(), &tx);
                 return;
@@ -797,7 +860,8 @@ fn spawn_quantized_inference<M, FReset, FForward>(
 
             if stream_text.len() > emitted_len && stream_text.is_char_boundary(emitted_len) {
                 let delta = &stream_text[emitted_len..];
-                if tx.blocking_send(delta.to_string()).is_err() {
+                if tx.blocking_send(InferEvent::Token(delta.to_string())).is_err() {
+                    info!("client disconnected, inference cancelled");
                     return;
                 }
                 emitted_len = stream_text.len();
@@ -831,9 +895,9 @@ fn spawn_quantized_inference<M, FReset, FForward>(
         }
 
         if think_filter.in_reasoning() {
-            let _ = tx.blocking_send(format!("</think>{REASONING_EXHAUSTED_NOTICE}"));
+            let _ = tx.blocking_send(InferEvent::Token(format!("</think>{REASONING_EXHAUSTED_NOTICE}")));
         }
-    });
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1503,5 +1567,134 @@ mod tests {
     fn trim_context_window_keeps_full_prompt_when_under_limit() {
         let tokens: Vec<u32> = (0..4).collect();
         assert_eq!(trim_context_window(&tokens, 8), tokens);
+    }
+
+    // --- Client disconnect cancels inference (#100) ---
+
+    mod cancellation {
+        use super::super::{spawn_quantized_inference, InferEvent};
+        use candle_core::Tensor;
+        use std::collections::HashMap;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::{Arc, Mutex};
+        use tokenizers::models::wordlevel::WordLevel;
+        use tokenizers::pre_tokenizers::whitespace::Whitespace;
+        use tokenizers::Tokenizer;
+        use tokio::sync::mpsc;
+
+        struct Dummy;
+
+        fn tokenizer() -> Arc<Tokenizer> {
+            let vocab: HashMap<String, u32> =
+                [("a", 0), ("b", 1), ("<unk>", 2)].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+            let model = WordLevel::builder().vocab(vocab.into_iter().collect()).unk_token("<unk>".to_string()).build().unwrap();
+            let mut tokenizer = Tokenizer::new(model);
+            tokenizer.with_pre_tokenizer(Some(Whitespace {}));
+            Arc::new(tokenizer)
+        }
+
+        /// Runs inference on a dummy model whose forward call number `pause_at`
+        /// waits for `go`; returns the forward call counter.
+        fn run(
+            model: Arc<Mutex<Dummy>>,
+            tx: mpsc::Sender<InferEvent>,
+            prompt_tokens: usize,
+            chunk: usize,
+            pause_at: usize,
+            go: std::sync::mpsc::Receiver<()>,
+        ) -> (Arc<AtomicUsize>, tokio::task::JoinHandle<()>) {
+            let calls = Arc::new(AtomicUsize::new(0));
+            let counter = Arc::clone(&calls);
+            let go = Mutex::new(go);
+            let prompt = vec!["a"; prompt_tokens].join(" ");
+            let handle = spawn_quantized_inference(
+                model,
+                tokenizer(),
+                vec![],
+                tx,
+                prompt,
+                false,
+                0.0,
+                64,
+                4096,
+                chunk,
+                |_| {},
+                move |_, _, _| {
+                    let call = counter.fetch_add(1, Ordering::SeqCst) + 1;
+                    if call == pause_at {
+                        let _ = go.lock().unwrap().recv();
+                    }
+                    Tensor::zeros((1, 3), candle_core::DType::F32, &candle_core::Device::Cpu)
+                },
+            );
+            (calls, handle)
+        }
+
+        #[tokio::test]
+        async fn closed_stream_never_runs_the_model() {
+            let (tx, rx) = mpsc::channel(32);
+            drop(rx);
+            let (_go_tx, go) = std::sync::mpsc::channel();
+            let (calls, handle) = run(Arc::new(Mutex::new(Dummy)), tx, 4, 1, 0, go);
+            handle.await.unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 0);
+        }
+
+        #[tokio::test]
+        async fn disconnect_during_prefill_stops_at_next_chunk() {
+            let (tx, rx) = mpsc::channel(32);
+            let (go_tx, go) = std::sync::mpsc::channel();
+            // Eight prompt tokens in chunks of one; the second chunk pauses.
+            let (calls, handle) = run(Arc::new(Mutex::new(Dummy)), tx, 8, 1, 2, go);
+            while calls.load(Ordering::SeqCst) < 2 {
+                tokio::task::yield_now().await;
+            }
+            drop(rx);
+            go_tx.send(()).unwrap();
+            handle.await.unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 2);
+        }
+
+        #[tokio::test]
+        async fn disconnect_during_decode_stops_at_next_token() {
+            let (tx, mut rx) = mpsc::channel(32);
+            let (go_tx, go) = std::sync::mpsc::channel();
+            // One prefill call, then the first decode forward pauses.
+            let (calls, handle) = run(Arc::new(Mutex::new(Dummy)), tx, 2, 512, 2, go);
+            assert_eq!(rx.recv().await, Some(InferEvent::Token("a".to_string())));
+            while calls.load(Ordering::SeqCst) < 2 {
+                tokio::task::yield_now().await;
+            }
+            drop(rx);
+            go_tx.send(()).unwrap();
+            handle.await.unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 2);
+        }
+
+        #[tokio::test]
+        async fn waiting_request_reports_busy_model_and_gives_up_when_client_leaves() {
+            let model = Arc::new(Mutex::new(Dummy));
+            let busy = Arc::clone(&model);
+            let (locked_tx, locked_rx) = std::sync::mpsc::channel();
+            let (release_tx, release_rx) = std::sync::mpsc::channel::<()>();
+            let holder = std::thread::spawn(move || {
+                let _guard = busy.lock().unwrap();
+                locked_tx.send(()).unwrap();
+                let _ = release_rx.recv();
+            });
+            locked_rx.recv().unwrap();
+
+            let (tx, mut rx) = mpsc::channel(32);
+            let (_go_tx, go) = std::sync::mpsc::channel();
+            let (calls, handle) = run(Arc::clone(&model), tx, 4, 1, 0, go);
+            assert_eq!(rx.recv().await, Some(InferEvent::Waiting));
+            drop(rx);
+            // The abandoned request leaves the queue without waiting for the lock.
+            handle.await.unwrap();
+            release_tx.send(()).unwrap();
+            holder.join().unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), 0);
+            assert!(model.try_lock().is_ok());
+        }
     }
 }

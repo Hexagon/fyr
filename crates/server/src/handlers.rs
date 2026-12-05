@@ -1047,8 +1047,15 @@ async fn run_inference_stream(
                 .unwrap_or_else(|_| Event::default().event("sources").data("[]")),
         )
     }));
-    let token_stream = ReceiverStream::new(started.tokens)
-        .map(|token| Ok::<Event, Infallible>(Event::default().event("token").data(token)));
+    // `status: waiting` tells the UI the model is busy with another request.
+    // Dropping this stream (client gone) closes the channel, which stops
+    // inference at its next chunk or token (see `spawn_quantized_inference`).
+    let token_stream = ReceiverStream::new(started.tokens).map(|item| {
+        Ok::<Event, Infallible>(match item {
+            crate::ai::manager::InferEvent::Waiting => Event::default().event("status").data("waiting"),
+            crate::ai::manager::InferEvent::Token(token) => Event::default().event("token").data(token),
+        })
+    });
     let done_stream = tokio_stream::iter(vec![Ok::<Event, Infallible>(
         Event::default().event("done"),
     )]);
