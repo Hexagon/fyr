@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-12-05",
+      "dateModified": "2026-12-16",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">User Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">User Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Operator and end-user workflows for Fyr — generated from the canonical <code class="text-brand-400">docs/user/USER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · Fyr v1.0.0-beta.4</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-16">2026-12-16</time> · Fyr v1.0.0-beta.4</p>
         </div>
     </header>
 
@@ -345,14 +345,15 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <li><strong>Today:</strong> the clock and date. With a saved location (<strong>Settings → Location</strong>) it also shows sunrise, sunset and how much daylight is left today, all in the location&#39;s estimated local time (from longitude, without daylight saving time). Without a location, admins get a <strong>Set your location</strong> link.</li>
 <li><strong>Shortcut tiles:</strong> Maps, Library, Search, Messages (when enabled), Assistant and Tools. Each tile says what is there, for example &quot;3 maps&quot;, &quot;No maps yet&quot; or &quot;Needs a model&quot;.</li>
 <li><strong>Be ready before you need it</strong> (admins only): a checklist of what an offline Fyr box should hold before the network goes away: a map of your area, an offline reference library (ZIM archives such as Wikipedia and WikiMed, plus books), a home location, and optionally POI files with key places and an AI model. Each open item has a button that opens the right Content Manager folder or Settings. The checklist disappears once everything is done.</li>
-<li><strong>Storage</strong> (admins only): used and free space with a usage bar and a warning when the disk is almost full (under 2 GB or 5% free). <strong>Details</strong> shows the data directory, per-folder usage, the HTTPS certificate fingerprint and the server version.</li>
+<li><strong>Storage</strong> (admins only): how much Fyr uses and how much is free, with a disk bar that separates Fyr&#39;s own files from everything else on the disk, and a warning when the disk is almost full (under 2 GB or 5% free). <strong>Details</strong> shows the data directory, per-folder usage, the HTTPS certificate fingerprint and the server version.</li>
 <li>Guests on an empty server see a short note asking them to contact whoever runs it.</li>
 </ul>
 <h3 id="header-and-navigation">Header and navigation<a class="heading-anchor" href="#header-and-navigation" aria-label="Link to this section">#</a></h3>
 <ul>
 <li><strong>Desktop:</strong> the top bar holds the sections, the search box (press <kbd>/</kbd>), the language selector and a clock (hidden on narrower screens). For admins, <strong>Content Manager</strong> and <strong>Settings</strong> are the two icons right of the sections (hover for the name). On tablets the sections show as icons only.</li>
 <li><strong>Phones:</strong> a single compact top row with the Fyr icon, the search box and the language selector. A bar at the bottom of the screen gives one-tap access to <strong>Overview</strong>, <strong>Maps</strong>, <strong>Library</strong> and <strong>Messages</strong> (or <strong>Search</strong> when messaging is off), with an unread badge on Messages. <strong>More</strong> opens a panel with every section; tap outside it or press <kbd>Esc</kbd> to close it.</li>
-<li>On phones the Content Manager folders are a scrollable row of chips above the files, and <strong>Tools</strong> uses the tabs at the top instead of the side list.</li>
+<li>On phones the Content Manager folders are a scrollable row of chips above the files, each file is a compact card with its <strong>Download</strong> and <strong>Delete</strong> buttons, and <strong>Tools</strong> uses the tabs at the top instead of the side list. On wide screens Tools shows two converters per row.</li>
+<li>Each page sets the browser tab title (for example &quot;Library · Fyr&quot;), which also helps when switching between several Fyr tabs or home-screen apps.</li>
 </ul>
 <h2 id="3b-using-the-ai-assistant">3b. Using the AI Assistant<a class="heading-anchor" href="#3b-using-the-ai-assistant" aria-label="Link to this section">#</a></h2>
 <ul>
@@ -576,7 +577,7 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <h3 id="the-board-public">The Board (public)<a class="heading-anchor" href="#the-board-public" aria-label="Link to this section">#</a></h3>
 <p>The <strong>Board</strong> is always listed first. It is a public chat that everyone who can reach the server can read; the server stores it in plain text.</p>
 <ul>
-<li>Posts can carry a <strong>category</strong> chip — <em>Info</em>, <em>Need</em>, <em>Offer</em> or <em>Alert</em> — and an optional <strong>location</strong> (📍). A location links to the Maps page centred on that spot. <strong>Add location</strong> uses the browser&#39;s location when the page is served over HTTPS (or localhost); on a plain-HTTP hotspot it falls back to the location saved in Settings.</li>
+<li>Posts can carry a <strong>category</strong> chip — <em>Info</em>, <em>Need</em>, <em>Offer</em> or <em>Alert</em> — and an optional <strong>location</strong> (map pin). A location links to the Maps page centred on that spot. <strong>Add location</strong> uses the browser&#39;s location when the page is served over HTTPS (or localhost); on a plain-HTTP hotspot it falls back to the location saved in Settings.</li>
 <li>Board posts expire after 30 days by default; pick 1 day to 1 year in the composer.</li>
 <li>Admins can <strong>pin</strong> important posts (pinned posts stay at the top and never expire) and <strong>delete</strong> posts.</li>
 <li>Active <strong>Alert</strong> posts also appear as a banner on the Overview page. Each visitor can dismiss them.</li>
@@ -743,6 +744,7 @@ pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles world.pmtil
 <ul>
 <li>Use <strong>Content Manager</strong> to queue URL downloads.</li>
 <li>Large URL download timeout is centrally configurable from <strong>Settings → Downloads</strong> as <strong>Request timeout (seconds)</strong>.</li>
+<li><strong>Settings → Advanced: module state</strong> (collapsed by default) shows and edits the raw per-module state stored on the server. It is only needed for troubleshooting.</li>
 <li>Advanced path: the same value is persisted in <code>settings.modules.downloads.request_timeout_seconds</code>.</li>
 <li>When a content folder is empty, Content Manager shows curated recommendations from <code>curated-content.json</code> instead of a blank listing.</li>
 <li>When a content folder already has files, Content Manager keeps those recommendations visible as suggested additional sources.</li>

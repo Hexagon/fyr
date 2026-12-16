@@ -214,9 +214,10 @@
       }
     },
     "emptyGuest": "Nothing has been added to this Fyr yet. Ask the person who runs it to add maps and books.",
-    "storageLine": "{used} used · {free} free of {capacity}",
+    "storageLine": "Fyr uses {used} · {free} free of {capacity}",
     "storageLineShort": "{used} used",
     "diskUsed": "Disk used",
+    "storageOther": "Other files on the disk",
     "lowDisk": "The disk is almost full. New downloads may fail.",
     "details": "Details",
     "server": "Server",

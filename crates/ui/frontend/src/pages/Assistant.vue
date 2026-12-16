@@ -146,7 +146,7 @@
           <div class="assistant-gate-card">
             <h3>{{ assistantEmptyTitle }}</h3>
             <p class="assistant-gate-body">{{ assistantEmptyBody }}</p>
-            <p class="assistant-gate-note">{{ assistantGateNote }}</p>
+            <p v-if="assistantGateNote" class="assistant-gate-note">{{ assistantGateNote }}</p>
           </div>
         </div>
       </section>
@@ -232,6 +232,7 @@ const modelStatusText = computed(() => {
 
 const assistantEmptyTitle = computed(() => {
   if (loadingModel.value) return t('assistant.gate.loadingTitle')
+  if (!selectedModel.value && !models.value.length) return t('assistant.gate.noModelsTitle')
   if (!selectedModel.value) return t('assistant.gate.selectTitle')
   if (modelHealth.value?.error) return t('assistant.gate.unavailableTitle')
   return t('assistant.gate.notLoadedTitle')
@@ -239,6 +240,7 @@ const assistantEmptyTitle = computed(() => {
 
 const assistantEmptyBody = computed(() => {
   if (loadingModel.value) return modelStatusText.value
+  if (!selectedModel.value && !models.value.length) return t('assistant.gate.noModelsBody')
   if (!selectedModel.value) return t('assistant.gate.selectBody')
   if (modelHealth.value?.error) return modelStatusText.value
   return modelStatusText.value
@@ -246,7 +248,8 @@ const assistantEmptyBody = computed(() => {
 
 const assistantGateNote = computed(() => {
   if (loadingModel.value) return t('assistant.gate.loadingNote')
-  if (!selectedModel.value) return t('assistant.gate.selectNote')
+  // The body already says what to do when no model is selected.
+  if (!selectedModel.value) return ''
   if (modelHealth.value?.error) return t('assistant.gate.unavailableNote')
   return t('assistant.gate.notLoadedNote')
 })

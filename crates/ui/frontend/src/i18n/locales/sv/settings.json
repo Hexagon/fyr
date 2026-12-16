@@ -29,13 +29,10 @@
       "unavailable": "Webbläsarens platstjänst är inte tillgänglig här.",
       "readFailed": "Det gick inte att läsa webbläsarens plats."
     },
-    "bus": {
-      "title": "Delad modulbuss",
-      "body": "Inställningssidan skriver till den delade platsmodulen och serverns inställningslager. Andra moduler kan sedan skicka platsändringar via samma buss."
-    },
     "modules": {
-      "title": "Modultillstånd",
+      "title": "Avancerat: modultillstånd",
       "count": "{count} modul | {count} moduler",
+      "hint": "Rått tillstånd per modul som sparas på servern. Behövs bara vid felsökning.",
       "empty": "Inget modultillstånd är sparat än. Framtida moduler kan spara sitt tillstånd här.",
       "addTitle": "Lägg till eller uppdatera modultillstånd",
       "name": "Modulnamn",

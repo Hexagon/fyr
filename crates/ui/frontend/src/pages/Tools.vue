@@ -1908,14 +1908,49 @@ function calcDayOfYear() {
     padding: 0.32rem 0.6rem;
   }
 
-  .converter-input-row,
   .cipher-input-row {
     flex-direction: column;
     align-items: stretch;
   }
 
+  /* Value on its own row, then "from → to" side by side: two rows per
+     converter instead of four. */
+  .converter-input-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.5rem 0.6rem;
+  }
+
+  .converter-input-row .tool-input {
+    grid-column: 1 / -1;
+  }
+
+  .converter-input-row .tool-select {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .converter-body {
+    padding: 0.9rem;
+  }
+
   .tool-input {
     width: 100%;
+  }
+}
+
+/* Wide screens: two converter cards per row instead of one long column of
+   mostly empty cards. */
+@media (min-width: 1180px) {
+  .converter-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.75rem;
+  }
+
+  .converter-group > .group-heading {
+    grid-column: 1 / -1;
   }
 }
 </style>

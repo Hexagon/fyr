@@ -214,9 +214,10 @@
       }
     },
     "emptyGuest": "Inget har lagts till i den här Fyr än. Be den som driver den att lägga till kartor och böcker.",
-    "storageLine": "{used} använt · {free} ledigt av {capacity}",
+    "storageLine": "Fyr använder {used} · {free} ledigt av {capacity}",
     "storageLineShort": "{used} använt",
     "diskUsed": "Använt diskutrymme",
+    "storageOther": "Andra filer på disken",
     "lowDisk": "Disken är nästan full. Nya nedladdningar kan misslyckas.",
     "details": "Detaljer",
     "server": "Server",

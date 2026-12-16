@@ -58,39 +58,38 @@
       <p v-if="error" class="error-message">{{ error }}</p>
     </section>
 
-    <section class="panel">
-      <h3>{{ t('settings.bus.title') }}</h3>
-      <p class="body-copy">{{ t('settings.bus.body') }}</p>
+    <section class="panel" aria-labelledby="downloads-heading">
+      <div class="panel-header">
+        <h3 id="downloads-heading">{{ t('settings.downloads.title') }}</h3>
+      </div>
+      <p class="body-copy">{{ t('settings.downloads.body') }}</p>
+      <div class="grid-2">
+        <label>
+          {{ t('settings.downloads.timeout') }}
+          <input
+            v-model="downloadTimeoutSeconds"
+            type="number"
+            min="30"
+            max="86400"
+            step="1"
+            placeholder="300"
+          />
+        </label>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn btn-primary" @click="handleSaveDownloadTimeout" :disabled="saving">
+          {{ t('settings.downloads.save') }}
+        </button>
+      </div>
     </section>
 
-    <section class="panel">
-      <div class="panel-header">
+    <details class="panel advanced-panel">
+      <summary class="panel-header">
         <h3>{{ t('settings.modules.title') }}</h3>
         <span class="badge inactive">{{ t('settings.modules.count', { count: moduleCount }, moduleCount) }}</span>
-      </div>
+      </summary>
 
-      <div class="module-editor">
-        <h4>{{ t('settings.downloads.title') }}</h4>
-        <p class="body-copy">{{ t('settings.downloads.body') }}</p>
-        <div class="grid-2">
-          <label>
-            {{ t('settings.downloads.timeout') }}
-            <input
-              v-model="downloadTimeoutSeconds"
-              type="number"
-              min="30"
-              max="86400"
-              step="1"
-              placeholder="300"
-            />
-          </label>
-        </div>
-        <div class="actions">
-          <button type="button" class="btn btn-primary" @click="handleSaveDownloadTimeout" :disabled="saving">
-            {{ t('settings.downloads.save') }}
-          </button>
-        </div>
-      </div>
+      <p class="body-copy">{{ t('settings.modules.hint') }}</p>
 
       <div v-if="moduleEntries.length" class="module-list">
         <article v-for="entry in moduleEntries" :key="entry.name" class="module-item">
@@ -113,7 +112,7 @@
 
           <label>
             {{ t('settings.modules.payload') }}
-            <input v-model="moduleForm.payload" type="text" placeholder='{"enabled": true}' />
+            <input v-model="moduleForm.payload" type="text" class="mono-input" placeholder='{"enabled": true}' />
           </label>
         </div>
         <div class="actions">
@@ -122,7 +121,7 @@
           </button>
         </div>
       </div>
-    </section>
+    </details>
 
     <section v-if="!adminLocked" class="panel" aria-labelledby="backup-heading">
       <div class="panel-header">
@@ -131,7 +130,7 @@
       </div>
       <p class="body-copy">{{ t('settings.backup.body') }}</p>
       <div class="actions">
-        <button type="button" class="btn btn-primary" :disabled="backup.busy" @click="handleDownloadBackup">
+        <button type="button" class="btn btn-primary" :disabled="Boolean(backup.busy)" @click="handleDownloadBackup">
           {{ backup.busy === 'download' ? t('settings.backup.preparing') : t('settings.backup.download') }}
         </button>
       </div>
@@ -432,6 +431,45 @@ const handleSaveDownloadTimeout = async () => {
 .settings-page {
   display: grid;
   gap: 1rem;
+  /* Form fields stretched across a 1440px screen are hard to scan; keep the
+     page as wide as the Overview. */
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.advanced-panel > summary {
+  margin-bottom: 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.advanced-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.advanced-panel > summary h3::before {
+  content: '';
+  display: inline-block;
+  width: 0.45em;
+  height: 0.45em;
+  margin: 0 0.6em 0.12em 0.1em;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+.advanced-panel[open] > summary h3::before {
+  transform: rotate(45deg);
+}
+
+.advanced-panel[open] > summary {
+  margin-bottom: 0.75rem;
+}
+
+.mono-input {
+  font-family: var(--font-mono);
 }
 
 .panel {

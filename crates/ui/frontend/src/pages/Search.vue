@@ -82,8 +82,8 @@
         role="group"
         :aria-labelledby="`search-group-${group.kind}`"
       >
-        <h3 :id="`search-group-${group.kind}`" class="group-title">
-          <span aria-hidden="true">{{ group.icon }}</span>
+        <h3 :id="`search-group-${group.kind}`" class="group-title" role="presentation">
+          <Icon :name="group.icon" :size="15" />
           {{ kindLabel(group.kind) }}
           <span class="group-count">{{ group.items.length }}</span>
         </h3>
@@ -134,6 +134,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import Icon from '../components/Icon.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { apiService } from '../services/api'
@@ -582,8 +583,8 @@ li + li .result-item {
 }
 
 mark {
-  background: rgba(250, 204, 21, 0.25);
-  color: inherit;
+  background: rgba(245, 165, 36, 0.3);
+  color: var(--text);
   border-radius: 2px;
 }
 

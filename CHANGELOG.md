@@ -2,6 +2,21 @@
 
 Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z-<pre>`); the GitHub release notes list every merged pull request.
 
+## [Unreleased]
+
+### Changed
+- UI: Content Manager lists files as compact cards on phones, so **Download** and **Delete** no longer scroll out of view.
+- UI: Tools converters take two rows instead of four on phones and sit two per row on wide screens.
+- UI: Settings is narrower on wide screens; the developer-facing module state editor moved into a collapsed **Advanced** section and the "shared module bus" note is gone.
+- UI: the Overview storage bar separates Fyr's own files from other files on the disk.
+- UI: the Assistant says "No model yet" with a hint when no model is installed, instead of repeating "select a model" twice.
+- UI: Messages and Search use the app's line icons instead of emoji.
+- Accessibility: higher contrast for faint text (bottom bar, tile hints) and search highlights, a page heading and browser tab title per page, valid ARIA in search results, and safe-area padding for notched phones in landscape.
+
+### Fixed
+- Settings: **Download backup** was always disabled.
+- Search and library: PDF placeholder titles such as "untitled" are ignored, so the filename is shown instead.
+
 ## [1.0.0-beta.4] - 2026-12-05
 
 ### Added

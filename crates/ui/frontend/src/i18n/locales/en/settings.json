@@ -29,13 +29,10 @@
       "unavailable": "Browser geolocation is not available in this environment.",
       "readFailed": "Unable to read browser location."
     },
-    "bus": {
-      "title": "Shared module bus",
-      "body": "The settings page writes to the shared location module and backend settings store. Other modules can later emit location changes through the same bus."
-    },
     "modules": {
-      "title": "Module state",
+      "title": "Advanced: module state",
       "count": "{count} module | {count} modules",
+      "hint": "Raw per-module state stored on the server. Only needed for troubleshooting.",
       "empty": "No module state is stored yet. Future modules can write their own state here.",
       "addTitle": "Add or update module state",
       "name": "Module name",

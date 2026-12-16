@@ -156,13 +156,14 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 - **Today:** the clock and date. With a saved location (**Settings → Location**) it also shows sunrise, sunset and how much daylight is left today, all in the location's estimated local time (from longitude, without daylight saving time). Without a location, admins get a **Set your location** link.
 - **Shortcut tiles:** Maps, Library, Search, Messages (when enabled), Assistant and Tools. Each tile says what is there, for example "3 maps", "No maps yet" or "Needs a model".
 - **Be ready before you need it** (admins only): a checklist of what an offline Fyr box should hold before the network goes away: a map of your area, an offline reference library (ZIM archives such as Wikipedia and WikiMed, plus books), a home location, and optionally POI files with key places and an AI model. Each open item has a button that opens the right Content Manager folder or Settings. The checklist disappears once everything is done.
-- **Storage** (admins only): used and free space with a usage bar and a warning when the disk is almost full (under 2 GB or 5% free). **Details** shows the data directory, per-folder usage, the HTTPS certificate fingerprint and the server version.
+- **Storage** (admins only): how much Fyr uses and how much is free, with a disk bar that separates Fyr's own files from everything else on the disk, and a warning when the disk is almost full (under 2 GB or 5% free). **Details** shows the data directory, per-folder usage, the HTTPS certificate fingerprint and the server version.
 - Guests on an empty server see a short note asking them to contact whoever runs it.
 
 ### Header and navigation
 - **Desktop:** the top bar holds the sections, the search box (press <kbd>/</kbd>), the language selector and a clock (hidden on narrower screens). For admins, **Content Manager** and **Settings** are the two icons right of the sections (hover for the name). On tablets the sections show as icons only.
 - **Phones:** a single compact top row with the Fyr icon, the search box and the language selector. A bar at the bottom of the screen gives one-tap access to **Overview**, **Maps**, **Library** and **Messages** (or **Search** when messaging is off), with an unread badge on Messages. **More** opens a panel with every section; tap outside it or press <kbd>Esc</kbd> to close it.
-- On phones the Content Manager folders are a scrollable row of chips above the files, and **Tools** uses the tabs at the top instead of the side list.
+- On phones the Content Manager folders are a scrollable row of chips above the files, each file is a compact card with its **Download** and **Delete** buttons, and **Tools** uses the tabs at the top instead of the side list. On wide screens Tools shows two converters per row.
+- Each page sets the browser tab title (for example "Library · Fyr"), which also helps when switching between several Fyr tabs or home-screen apps.
 
 ## 3b. Using the AI Assistant
 - Open the Assistant tab from the top navigation.
@@ -304,7 +305,7 @@ Messages has no user accounts. Everyone picks a nickname once per device (stored
 ### The Board (public)
 The **Board** is always listed first. It is a public chat that everyone who can reach the server can read; the server stores it in plain text.
 
-- Posts can carry a **category** chip — *Info*, *Need*, *Offer* or *Alert* — and an optional **location** (📍). A location links to the Maps page centred on that spot. **Add location** uses the browser's location when the page is served over HTTPS (or localhost); on a plain-HTTP hotspot it falls back to the location saved in Settings.
+- Posts can carry a **category** chip — *Info*, *Need*, *Offer* or *Alert* — and an optional **location** (map pin). A location links to the Maps page centred on that spot. **Add location** uses the browser's location when the page is served over HTTPS (or localhost); on a plain-HTTP hotspot it falls back to the location saved in Settings.
 - Board posts expire after 30 days by default; pick 1 day to 1 year in the composer.
 - Admins can **pin** important posts (pinned posts stay at the top and never expire) and **delete** posts.
 - Active **Alert** posts also appear as a banner on the Overview page. Each visitor can dismiss them.
@@ -409,6 +410,7 @@ The **Maps** page is built to be usable for navigation without network access.
 ### Downloads
 - Use **Content Manager** to queue URL downloads.
 - Large URL download timeout is centrally configurable from **Settings → Downloads** as **Request timeout (seconds)**.
+- **Settings → Advanced: module state** (collapsed by default) shows and edits the raw per-module state stored on the server. It is only needed for troubleshooting.
 - Advanced path: the same value is persisted in `settings.modules.downloads.request_timeout_seconds`.
 - When a content folder is empty, Content Manager shows curated recommendations from `curated-content.json` instead of a blank listing.
 - When a content folder already has files, Content Manager keeps those recommendations visible as suggested additional sources.
