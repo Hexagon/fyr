@@ -2,6 +2,14 @@
 
 Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z-<pre>`); the GitHub release notes list every merged pull request.
 
+## [Unreleased]
+
+### Changed
+- fyr.guide: the feature list and FAQ cover search and Messages, and the environment variable tables list `FYR_MESSAGING`, `FYR_FULLTEXT`, `FYR_PLACES` and `FYR_AI_THREADS`.
+
+### Fixed
+- `hexagon/fyr:dev` images are published again after each merge to `dev`. The Dev Release workflow failed on every arm64 build since it ran on closed pull requests, which may not write to the build cache.
+
 ## [1.0.0-beta.4] - 2026-12-05
 
 ### Added
