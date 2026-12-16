@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-10-26",
-      "dateModified": "2026-12-05",
+      "dateModified": "2026-12-16",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -99,7 +99,7 @@
         {
           "@type": "HowToStep",
           "name": "Step 3: Load the model and chat",
-          "text": "Open Assistant, select the model in the Model Library, and send a prompt. Fyr loads the model automatically, shows a Thinking indicator right away, and streams the reply as it is generated. The last model you used is remembered and reloaded next time.",
+          "text": "Open Assistant, select the model in the Model Library, and send a prompt. Fyr loads the model automatically, shows a Thinking indicator right away, and streams the reply as it is generated. Fyr keeps one model in memory at a time and loads it again by itself after a restart or power cut, so the Assistant is ready without anyone opening the page first.",
           "url": "https://fyr.guide/guides/local-ai-assistant-offline/#chat"
         },
         {
@@ -145,7 +145,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/guides/" class="hover:text-brand-200 transition-colors">Guides</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Local AI assistant</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Run a local AI assistant offline — no GPU required</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Chat with Qwen3, LFM2, Gemma 3, Qwen2.5, Llama 3.2, or Phi-3.5 language models entirely on your own CPU — on a Raspberry Pi 5, a mini PC, or a desktop — with prompts that never leave your network.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · 5 min read · Applies to Fyr v1.0.0-beta.4</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-16">2026-12-16</time> · 5 min read · Applies to Fyr v1.0.0-beta.4</p>
         </div>
     </header>
 
@@ -204,7 +204,7 @@
 <p>An existing installation keeps its own copy of the catalog (<code>curated-content.json</code> in the data folder) across upgrades. Delete that file and restart Fyr to get the current recommendations.</p>
 
 <h2 id="chat" data-step>Step 3: Load the model and chat<a class="heading-anchor" href="#chat" aria-label="Link to this section">#</a></h2>
-<p>Open <strong>Assistant</strong>, select the model in the Model Library, and send a prompt. Fyr loads the model automatically, shows a <em>Thinking</em> indicator right away, and streams the reply as it is generated. The last model you used is remembered and reloaded next time.</p>
+<p>Open <strong>Assistant</strong>, select the model in the Model Library, and send a prompt. Fyr loads the model automatically, shows a <em>Thinking</em> indicator right away, and streams the reply as it is generated. Fyr keeps one model in memory at a time and loads it again by itself after a restart or power cut, so the Assistant is ready without anyone opening the page first.</p>
 
 <h2 id="tune" data-step>Step 4: Choose a response mode<a class="heading-anchor" href="#tune" aria-label="Link to this section">#</a></h2>
 <p>Pick the mode under the prompt box. The assistant also sends the last six messages as context, so follow-up questions work.</p>

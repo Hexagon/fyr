@@ -2,6 +2,16 @@
 
 Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z-<pre>`); the GitHub release notes list every merged pull request.
 
+## [Unreleased]
+
+### Fixed
+- Assistant: choosing another model no longer keeps the previous one in memory as well. Fyr now holds one model at a time and frees the old one before loading the next, so switching models on an 8 GB machine no longer runs out of RAM. Deleting a loaded model in Content Manager also unloads it.
+- Assistant: after a restart or power cut, Fyr loads the last loaded model again by itself. Before, guests in password mode could not use the Assistant until an admin opened the page. A model that failed to load is not retried on the next start.
+
+### Changed
+- Assistant: answers cut off at the mode's maximum length get a note saying so, instead of ending mid-sentence without explanation.
+- Assistant: the chat no longer jumps to the bottom on every streamed word while you scroll up to read, and ⌘+Enter sends on macOS like Ctrl+Enter.
+
 ## [1.0.0-beta.4] - 2026-12-05
 
 ### Added

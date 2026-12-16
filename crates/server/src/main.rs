@@ -122,6 +122,12 @@ async fn main() -> anyhow::Result<()> {
         fulltext: Arc::new(fulltext::FulltextIndexer::from_config(&config)),
         places: Arc::new(places::PlaceIndexer::from_config(&config)),
     };
+    {
+        // Load the Assistant model that was loaded before the last shutdown,
+        // in the background so serving starts right away.
+        let models = Arc::clone(&app_state.model_manager);
+        tokio::spawn(async move { models.restore_active_model().await });
+    }
     if config.fulltext.enabled {
         app_state.fulltext.start();
     } else {

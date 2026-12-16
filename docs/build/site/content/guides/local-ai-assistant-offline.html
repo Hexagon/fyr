@@ -48,7 +48,7 @@
 <p>An existing installation keeps its own copy of the catalog (<code>curated-content.json</code> in the data folder) across upgrades. Delete that file and restart Fyr to get the current recommendations.</p>
 
 <h2 id="chat" data-step>Step 3: Load the model and chat</h2>
-<p>Open <strong>Assistant</strong>, select the model in the Model Library, and send a prompt. Fyr loads the model automatically, shows a <em>Thinking</em> indicator right away, and streams the reply as it is generated. The last model you used is remembered and reloaded next time.</p>
+<p>Open <strong>Assistant</strong>, select the model in the Model Library, and send a prompt. Fyr loads the model automatically, shows a <em>Thinking</em> indicator right away, and streams the reply as it is generated. Fyr keeps one model in memory at a time and loads it again by itself after a restart or power cut, so the Assistant is ready without anyone opening the page first.</p>
 
 <h2 id="tune" data-step>Step 4: Choose a response mode</h2>
 <p>Pick the mode under the prompt box. The assistant also sends the last six messages as context, so follow-up questions work.</p>
