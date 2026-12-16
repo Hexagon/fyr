@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-12-05",
+      "dateModified": "2026-12-16",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Developer Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Developer Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Implementation and architecture notes for contributors — generated from the canonical <code class="text-brand-400">docs/developer/DEVELOPER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · Fyr v1.0.0-beta.4</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-16">2026-12-16</time> · Fyr v1.0.0-beta.4</p>
         </div>
     </header>
 
@@ -703,7 +703,7 @@ New public endpoints that expose paths or disk details must apply the same check
 <li><code>GET /api/storage</code></li>
 <li><code>GET /api/settings</code></li>
 <li><code>GET /api/content/maps</code></li>
-<li><code>GET /api/maps/tiles/:filename/metadata</code> — MBTiles metadata as JSON</li>
+<li><code>GET /api/maps/tiles/:filename/metadata</code> — MBTiles metadata as JSON. <code>format</code> is always present and normalised (lower case, <code>jpeg</code> → <code>jpg</code>); archives without a <code>format</code> row get the format sniffed from the first tile (PNG/JPEG/WebP magic, gzip → <code>pbf</code>; empty archive → <code>pbf</code>), the same value the tile endpoint uses for <code>Content-Type</code>.</li>
 <li><code>GET /api/maps/tiles/:filename/:z/:x/:y</code> — MBTiles tile endpoint (XYZ convention). Tiles and metadata are read through <code>mbtiles::MbtilesPool</code>, which keeps up to 8 idle read-only SQLite connections plus the cached tile format per archive, keyed by file size + mtime so a replaced archive is reopened instead of served from stale handles.</li>
 <li><code>GET /api/content/books</code></li>
 <li><code>GET /api/content/poi</code></li>
@@ -857,7 +857,8 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <li><code>coords.js</code> — decimal/DMS formatting and <code>parseCoordinate</code> (decimal pairs, decimal commas, <code>geo:</code> URIs, hemisphere letters as prefix or suffix, DMS/DM with or without symbols). Returns <code>null</code> for anything ambiguous or out of range.</li>
 <li><code>deepLink.js</code> — the deep-link contract (below), <code>buildMapsLink()</code> for other pages.</li>
 <li><code>bounds.js</code> — <code>createBoundsResolver</code> caches map coverage per file version: PMTiles header <code>minLon/minLat/maxLon/maxLat</code> (read client-side with the <code>pmtiles</code> library, a small range request) or MBTiles metadata <code>bounds</code> from <code>GET /api/maps/tiles/:filename/metadata</code>. No backend change was needed.</li>
-<li><code>mapFiles.js</code> / <code>mapSources.js</code> — archive URLs and <code>loadMapSource(map, filename)</code>, which attaches PMTiles (tile types 1/6 vector, 2–5 raster, with fallback) or MBTiles (tile endpoint). MBTiles vector layer ids are read from the spec <code>json</code> metadata row or a top-level <code>vector_layers</code> row.</li>
+<li><code>mapFiles.js</code> / <code>mapSources.js</code> — archive URLs and <code>loadMapSource(map, filename)</code>, which attaches PMTiles (tile types 1/6 vector, 2–5 raster, with fallback) or MBTiles (tile endpoint). MBTiles vector layer ids are read from the spec <code>json</code> metadata row or a top-level <code>vector_layers</code> row; the MBTiles source&#39;s <code>minzoom</code>/<code>maxzoom</code> come from the metadata (<code>mbtilesZoomRange</code>, defaults 0–14 vector / 0–19 raster) so MapLibre over-zooms instead of requesting missing tiles. PMTiles tile type 6 sets <code>encoding: &#39;mlt&#39;</code>. Label layers use <code>labelTextField(lang)</code> (<code>name:&lt;lang&gt;</code>, <code>name_&lt;lang&gt;</code>, <code>name</code>, plus <code>ref</code> for roads) and Maps.vue updates them on locale change (<code>LABEL_LAYERS</code>). The map <code>error</code> handler ignores tile 404s.</li>
+<li><code>poi.js</code> — FlatGeobuf POI files (<code>.fgb</code>) are decoded client-side by <code>flatgeobuf.js</code> (hand-written FlatGeobuf v3 reader, no dependency: header, packed R-tree skipped, all simple/multi geometries and collections incl. Z, every column type except Binary; lazy-loaded chunk) via <code>api.readPoi</code>; <code>flatgeobuf.test.js</code> checks it against GDAL-written fixtures in <code>modules/maps/fixtures/</code>; they are read-only in the UI (<code>isEditablePoiFile</code>), matching <code>PUT /api/poi</code> which only accepts <code>.geojson</code>/<code>.json</code>.</li>
 <li><code>style.js</code> — base style, default vector layer builder (source-layer name mapping for Protomaps/Shortbread/OpenMapTiles schemas), layer-toggle groups, and overlay layers (measure, POI points/lines/polygons, live track).</li>
 <li><code>poi.js</code> — FeatureCollection normalisation, filename helpers (<code>uniquePoiFilename</code>, <code>slugifyFilename</code>).</li>
 <li><code>gpx.js</code> — <code>parseGpx</code> (DOMParser, namespace-agnostic local-name matching, GPX 1.0/1.1; <code>wpt</code>→Point, each <code>trkseg</code>→LineString, <code>rte</code>→LineString with <code>gpxType:&#39;rte&#39;</code>; elevation as 3rd coordinate, times in <code>properties.coordTimes</code>) and <code>toGpx</code> (GPX 1.1, XML-escaped, invalid XML chars stripped, polygons skipped and counted).</li>

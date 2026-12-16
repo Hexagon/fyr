@@ -78,13 +78,7 @@ impl MbtilesPool {
         }
 
         let conn = open_read_only(path)?;
-        let format = conn
-            .query_row(
-                "SELECT value FROM metadata WHERE name = 'format' LIMIT 1",
-                [],
-                |row| row.get::<_, String>(0),
-            )
-            .unwrap_or_else(|_| "pbf".to_string());
+        let format = read_format(&conn);
 
         self.lock()
             .entry(path.to_path_buf())
@@ -138,6 +132,61 @@ fn fingerprint(path: &Path) -> rusqlite::Result<Fingerprint> {
     })
 }
 
+/// The archive's tile format, normalised to lower case (`pbf`, `png`, `jpg`,
+/// `webp`, …).
+///
+/// MBTiles 1.0/1.1 archives (and some converters) have no `format` row; the
+/// format is then sniffed from the first tile's magic bytes, so a raster
+/// archive is not served as vector tiles. An empty archive defaults to `pbf`.
+fn read_format(conn: &Connection) -> String {
+    let declared = conn
+        .query_row(
+            "SELECT value FROM metadata WHERE name = 'format' LIMIT 1",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()
+        .map(|value| normalize_format(&value))
+        .filter(|value| !value.is_empty());
+    if let Some(format) = declared {
+        return format;
+    }
+    conn.query_row("SELECT tile_data FROM tiles LIMIT 1", [], |row| {
+        row.get::<_, Vec<u8>>(0)
+    })
+    .ok()
+    .and_then(|data| sniff_tile_format(&data))
+    .unwrap_or("pbf")
+    .to_string()
+}
+
+fn normalize_format(value: &str) -> String {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "jpeg" => "jpg".to_string(),
+        "image/png" => "png".to_string(),
+        "image/jpeg" | "image/jpg" => "jpg".to_string(),
+        "image/webp" => "webp".to_string(),
+        "application/x-protobuf" | "application/vnd.mapbox-vector-tile" => "pbf".to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// Recognise a tile's format from its first bytes.
+pub fn sniff_tile_format(data: &[u8]) -> Option<&'static str> {
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Some("png")
+    } else if data.starts_with(&[0xff, 0xd8, 0xff]) {
+        Some("jpg")
+    } else if data.len() >= 12 && &data[0..4] == b"RIFF" && &data[8..12] == b"WEBP" {
+        Some("webp")
+    } else if data.starts_with(&[0x1f, 0x8b]) {
+        // Gzip-compressed Mapbox Vector Tile, the common case for `pbf`.
+        Some("pbf")
+    } else {
+        None
+    }
+}
+
 fn open_read_only(path: &Path) -> rusqlite::Result<Connection> {
     Connection::open_with_flags(
         path,
@@ -179,6 +228,55 @@ mod tests {
         pool.checkin(second);
 
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn format_is_normalised_and_sniffed_when_missing() {
+        let dir = std::env::temp_dir().join(format!("fyr-mbtiles-format-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).expect("create dir");
+        let pool = MbtilesPool::new();
+
+        let upper = dir.join("upper.mbtiles");
+        create_archive(&upper, " JPEG ");
+        assert_eq!(pool.checkout(&upper).expect("checkout").format, "jpg");
+
+        // MBTiles 1.0 style: no format row, PNG tiles.
+        let legacy = dir.join("legacy.mbtiles");
+        let conn = Connection::open(&legacy).expect("create archive");
+        conn.execute_batch(
+            "CREATE TABLE metadata (name TEXT, value TEXT);
+             CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB);",
+        )
+        .expect("create schema");
+        conn.execute(
+            "INSERT INTO tiles VALUES (0, 0, 0, ?1)",
+            [b"\x89PNG\r\n\x1a\n rest".to_vec()],
+        )
+        .expect("insert tile");
+        drop(conn);
+        assert_eq!(pool.checkout(&legacy).expect("checkout").format, "png");
+
+        // No format row and no tiles: vector is the default.
+        let empty = dir.join("empty.mbtiles");
+        let conn = Connection::open(&empty).expect("create archive");
+        conn.execute_batch(
+            "CREATE TABLE metadata (name TEXT, value TEXT);
+             CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB);",
+        )
+        .expect("create schema");
+        drop(conn);
+        assert_eq!(pool.checkout(&empty).expect("checkout").format, "pbf");
+
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn sniffs_common_tile_formats() {
+        assert_eq!(sniff_tile_format(b"\x89PNG\r\n\x1a\n...."), Some("png"));
+        assert_eq!(sniff_tile_format(&[0xff, 0xd8, 0xff, 0xe0]), Some("jpg"));
+        assert_eq!(sniff_tile_format(b"RIFF\x00\x00\x00\x00WEBPVP8 "), Some("webp"));
+        assert_eq!(sniff_tile_format(&[0x1f, 0x8b, 0x08]), Some("pbf"));
+        assert_eq!(sniff_tile_format(b"\x1a\x02"), None);
     }
 
     #[test]

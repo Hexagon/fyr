@@ -56,3 +56,14 @@ describe('POI helpers', () => {
     expect(buildMeasureGeoJSON([[0, 0], [1, 1]]).features.map((f) => f.geometry.type)).toEqual(['LineString', 'Point', 'Point'])
   })
 })
+
+describe('FlatGeobuf POI files', () => {
+  it('recognises read-only and editable POI files', async () => {
+    const { isFlatGeobuf, isEditablePoiFile } = await import('./poi.js')
+    expect(isFlatGeobuf('Huts.FGB')).toBe(true)
+    expect(isFlatGeobuf('huts.geojson')).toBe(false)
+    expect(isEditablePoiFile('huts.geojson')).toBe(true)
+    expect(isEditablePoiFile('huts.json')).toBe(true)
+    expect(isEditablePoiFile('huts.fgb')).toBe(false)
+  })
+})

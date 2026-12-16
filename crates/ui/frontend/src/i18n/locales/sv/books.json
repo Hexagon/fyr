@@ -96,6 +96,7 @@
       "unavailable": "Inbyggd ZIM-tolkning är inte tillgänglig för det här arkivet med nuvarande tolk."
     },
     "selectFormat": "Välj en EPUB, Markdown-fil, PDF eller ZIM i biblioteket.",
+    "noReader": "Fyr har ingen inbyggd läsare för {format}-filer. Du kan {link} och öppna den i en e-boksapp.",
     "pickBook": "Välj en bok i biblioteket för att öppna läsaren.",
     "status": {
       "loading": "läser in",

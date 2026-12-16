@@ -536,6 +536,13 @@ pub async fn serve_mbtiles_metadata(
                 map.insert(row.0, serde_json::Value::String(row.1));
             }
         }
+        // The pool's format is normalised (lower case, `jpeg` → `jpg`) and
+        // sniffed from the tiles when the archive declares none, so clients
+        // pick the same vector/raster mode the tile endpoint serves.
+        map.insert(
+            "format".to_string(),
+            serde_json::Value::String(pooled.format.clone()),
+        );
         pool.checkin(pooled);
         Some(serde_json::Value::Object(map))
     })

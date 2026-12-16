@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadMapSource } from './mapSources.js'
+import { loadMapSource, mbtilesZoomRange } from './mapSources.js'
 import { MAP_SOURCE_ID } from './style.js'
 
 const fakeMap = () => {
@@ -81,5 +81,43 @@ describe('loadMapSource: MBTiles', () => {
     expect(await loadMapSource(map, 'x.mbtiles', { fetchImpl })).toBe('raster')
     const map2 = fakeMap()
     expect(await loadMapSource(map2, 'x.mbtiles', { fetchImpl: async () => jsonResponse({}, false) })).toBe('raster')
+  })
+
+  it('uses the archive zoom range so MapLibre over-zooms past maxzoom', async () => {
+    const map = fakeMap()
+    const fetchImpl = async () => jsonResponse({ format: 'png', minzoom: '3', maxzoom: '12' })
+    expect(await loadMapSource(map, 'topo.mbtiles', { fetchImpl })).toBe('raster')
+    expect(map.sources[MAP_SOURCE_ID]).toMatchObject({ minzoom: 3, maxzoom: 12 })
+
+    const vector = fakeMap()
+    const vectorFetch = async () => jsonResponse({ format: 'pbf', maxzoom: '15' })
+    expect(await loadMapSource(vector, 'city.mbtiles', { fetchImpl: vectorFetch })).toBe('vector')
+    expect(vector.sources[MAP_SOURCE_ID]).toMatchObject({ minzoom: 0, maxzoom: 15 })
+  })
+})
+
+describe('mbtilesZoomRange', () => {
+  it('falls back to defaults for missing or invalid values', () => {
+    expect(mbtilesZoomRange(null, true)).toEqual({ minzoom: 0, maxzoom: 14 })
+    expect(mbtilesZoomRange({}, false)).toEqual({ minzoom: 0, maxzoom: 19 })
+    expect(mbtilesZoomRange({ minzoom: 'x', maxzoom: '99' }, false)).toEqual({ minzoom: 0, maxzoom: 19 })
+    expect(mbtilesZoomRange({ minzoom: '10', maxzoom: '4' }, true)).toEqual({ minzoom: 0, maxzoom: 4 })
+  })
+})
+
+describe('loadMapSource: options', () => {
+  it('decodes MapLibre Tile (MLT) PMTiles archives', async () => {
+    const map = fakeMap()
+    const diagnostics = async () => ({ header: { tileType: 6, minZoom: 0, maxZoom: 14 }, vectorLayers: ['water'] })
+    expect(await loadMapSource(map, 'mlt.pmtiles', { origin: 'http://fyr.local', diagnostics })).toBe('vector')
+    expect(map.sources[MAP_SOURCE_ID]).toMatchObject({ type: 'vector', encoding: 'mlt' })
+  })
+
+  it('labels in the requested language before the local name', async () => {
+    const map = fakeMap()
+    const diagnostics = async () => ({ header: { tileType: 1 }, vectorLayers: ['places'] })
+    await loadMapSource(map, 'se.pmtiles', { origin: 'http://fyr.local', diagnostics, labelLanguage: 'sv' })
+    const places = map.layers.find((l) => l.id === 'place-name-layer')
+    expect(places.layout['text-field']).toEqual(['coalesce', ['get', 'name:sv'], ['get', 'name_sv'], ['get', 'name']])
   })
 })

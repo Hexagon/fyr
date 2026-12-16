@@ -821,6 +821,41 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn mbtiles_without_format_row_are_sniffed_as_raster() {
+        let state = test_state();
+        let data_dir = state.config.data_dir.clone();
+        let archive = state.config.maps_dir().join("legacy.mbtiles");
+        {
+            let conn = rusqlite::Connection::open(&archive).expect("create archive");
+            conn.execute_batch(
+                "CREATE TABLE metadata (name TEXT, value TEXT);
+                 CREATE TABLE tiles (zoom_level INTEGER, tile_column INTEGER, tile_row INTEGER, tile_data BLOB);
+                 INSERT INTO metadata VALUES ('maxzoom', '12');",
+            )
+            .expect("create schema");
+            conn.execute(
+                "INSERT INTO tiles VALUES (0, 0, 0, ?1)",
+                [b"\xff\xd8\xff\xe0-jpeg".to_vec()],
+            )
+            .expect("insert tile");
+        }
+        let app = create_router(state);
+
+        let metadata = get(&app, "/api/maps/tiles/legacy.mbtiles/metadata", None).await;
+        assert_eq!(metadata.status(), StatusCode::OK);
+        let json: serde_json::Value = serde_json::from_slice(&body_bytes(metadata).await).expect("json");
+        assert_eq!(json["format"], "jpg");
+        assert_eq!(json["maxzoom"], "12");
+
+        let tile = get(&app, "/api/maps/tiles/legacy.mbtiles/0/0/0", None).await;
+        assert_eq!(tile.status(), StatusCode::OK);
+        assert_eq!(tile.headers()[header::CONTENT_TYPE], "image/jpeg");
+        assert!(tile.headers().get(header::CONTENT_ENCODING).is_none());
+
+        let _ = fs::remove_dir_all(data_dir);
+    }
+
+    #[tokio::test]
     async fn hashed_static_bundles_are_cached_immutably() {
         let mut state = test_state();
         let static_dir = state.config.data_dir.join("static");

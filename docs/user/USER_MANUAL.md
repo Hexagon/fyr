@@ -345,9 +345,9 @@ All data is stored under `public/data/` (or `DATA_DIR` if you override it).
 | Folder | Supported file types | Typical use |
 | --- | --- | --- |
 | `curated-content.json` | structured JSON catalog | Manually editable list of recommended model, book, and map downloads |
-| `books/` | `.epub`, `.pdf`, `.mobi`, `.md`, `.zim` | Offline books, manuals, and archives (`.mobi` files are accepted for storage but have no in-browser reader) |
+| `books/` | `.epub`, `.pdf`, `.mobi`, `.md`, `.zim` | Offline books, manuals, and archives (`.mobi` files have no in-browser reader; opening one offers the file as a download) |
 | `maps/` | `.pmtiles`, `.mbtiles` | Offline map tiles |
-| `poi/` | `.geojson`, `.fgb`, `.json` | POI layers and geo datasets |
+| `poi/` | `.geojson`, `.fgb`, `.json` | POI layers and geo datasets (`.fgb` FlatGeobuf files are shown read-only) |
 | `models/` | `.gguf` | Local AI models for Assistant |
 | `misc/` | `.txt`, `.csv`, `.zip`, `.7z`, `.log`, `.exe`, `.msi`, `.deb`, `.rpm`, `.dmg`, `.pkg` | General offline resources and installers |
 | `inbox/` | temporary files during upload/import | Staging area used by import workflows before auto-routing |
@@ -360,7 +360,10 @@ All data is stored under `public/data/` (or `DATA_DIR` if you override it).
 ### Maps
 - Fyr serves vector and raster map tiles from `.pmtiles` and `.mbtiles` archives in `public/data/maps/`.
 - PMTiles archives are read directly by the browser without a tile server.
-- MBTiles archives (SQLite-based) are served tile-by-tile through the built-in tile endpoint (`/api/maps/tiles/{filename}/{z}/{x}/{y}`).
+- MBTiles archives (SQLite-based) are served tile-by-tile through the built-in tile endpoint (`/api/maps/tiles/{filename}/{z}/{x}/{y}`). Fyr reads the archive's `minzoom`/`maxzoom` metadata and enlarges the most detailed tiles when you zoom in further, so a map that stops at, say, zoom 12 stays visible instead of going blank. Older MBTiles files without a `format` entry are recognised from their tiles (PNG, JPEG, WebP or vector).
+- PMTiles archives with MapLibre Tiles (MLT) are supported as well as the usual vector (MVT) and raster tiles.
+- **Label language:** place, road and POI names on vector maps follow Fyr's language when the map has names in it (`name:sv` in Protomaps/OpenMapTiles maps, `name_en`/`name_de` in Shortbread maps); otherwise the local name is shown. Switching the language updates the labels right away.
+- Tiles a sparse map does not contain (outside its coverage, or missing zoom levels) are simply left empty; they no longer show a renderer error.
 
 **Obtaining PMTiles maps:**
 
@@ -392,6 +395,7 @@ The **Maps** page is built to be usable for navigation without network access.
 ### POI
 - Put `.geojson`, `.fgb`, or `.json` POI datasets in `public/data/poi/`.
 - If using `.json`, make sure it follows a valid geo dataset structure used by your workflow.
+- FlatGeobuf (`.fgb`) files are read in the browser and drawn like GeoJSON, but they are **read-only**: you cannot place or remove POIs in them, and an imported GPX goes into a new GeoJSON file instead. Use **⬇ GeoJSON** to get an editable copy. Long files list their first 500 entries in the panel; all are drawn on the map.
 - GeoJSON files may contain points, lines (tracks/routes) and polygons; all three are drawn on the map when the file is selected in the POI panel. Saved tracks carry `coordTimes` (one ISO timestamp per point), `time`, `endTime` and `distanceKm` properties.
 
 ### Models
@@ -453,6 +457,7 @@ The **Maps** page is built to be usable for navigation without network access.
 - **Search:** on wide screens the in-book search box is always shown under the toolbar. On phones and tablets it is folded away; tap the search icon (or press `/`) to open it. Closing it again (the icon or <kbd>Esc</kbd>) clears the results.
 - Opening a book hides the Library panel so the reader gets the space. On wide screens the panel icon next to **←** shows the Library beside the book again. On phones and tablets (up to 1080 px wide) you see either the Library or the book, never both; on phones the open book fills the screen edge to edge.
 - **Focus mode** (in **⋯**) also hides Fyr's top bar and bottom navigation. Leave it from **⋯** or with <kbd>Esc</kbd>.
+- Files without a built-in reader (`.mobi`) open a short note with a download link, so you can read them in an e-book app.
 - **Move reading progress** sits at the bottom of the Library panel. The list of supported formats is shown when the library is empty.
 - Each reader surface scrolls on its own; the page around it does not scroll.
 

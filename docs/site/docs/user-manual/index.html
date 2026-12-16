@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-12-05",
+      "dateModified": "2026-12-16",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">User Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">User Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Operator and end-user workflows for Fyr — generated from the canonical <code class="text-brand-400">docs/user/USER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · Fyr v1.0.0-beta.4</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-16">2026-12-16</time> · Fyr v1.0.0-beta.4</p>
         </div>
     </header>
 
@@ -656,7 +656,7 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <tr>
 <td><code>books/</code></td>
 <td><code>.epub</code>, <code>.pdf</code>, <code>.mobi</code>, <code>.md</code>, <code>.zim</code></td>
-<td>Offline books, manuals, and archives (<code>.mobi</code> files are accepted for storage but have no in-browser reader)</td>
+<td>Offline books, manuals, and archives (<code>.mobi</code> files have no in-browser reader; opening one offers the file as a download)</td>
 </tr>
 <tr>
 <td><code>maps/</code></td>
@@ -666,7 +666,7 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <tr>
 <td><code>poi/</code></td>
 <td><code>.geojson</code>, <code>.fgb</code>, <code>.json</code></td>
-<td>POI layers and geo datasets</td>
+<td>POI layers and geo datasets (<code>.fgb</code> FlatGeobuf files are shown read-only)</td>
 </tr>
 <tr>
 <td><code>models/</code></td>
@@ -695,7 +695,10 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <ul>
 <li>Fyr serves vector and raster map tiles from <code>.pmtiles</code> and <code>.mbtiles</code> archives in <code>public/data/maps/</code>.</li>
 <li>PMTiles archives are read directly by the browser without a tile server.</li>
-<li>MBTiles archives (SQLite-based) are served tile-by-tile through the built-in tile endpoint (<code>/api/maps/tiles/{filename}/{z}/{x}/{y}</code>).</li>
+<li>MBTiles archives (SQLite-based) are served tile-by-tile through the built-in tile endpoint (<code>/api/maps/tiles/{filename}/{z}/{x}/{y}</code>). Fyr reads the archive&#39;s <code>minzoom</code>/<code>maxzoom</code> metadata and enlarges the most detailed tiles when you zoom in further, so a map that stops at, say, zoom 12 stays visible instead of going blank. Older MBTiles files without a <code>format</code> entry are recognised from their tiles (PNG, JPEG, WebP or vector).</li>
+<li>PMTiles archives with MapLibre Tiles (MLT) are supported as well as the usual vector (MVT) and raster tiles.</li>
+<li><strong>Label language:</strong> place, road and POI names on vector maps follow Fyr&#39;s language when the map has names in it (<code>name:sv</code> in Protomaps/OpenMapTiles maps, <code>name_en</code>/<code>name_de</code> in Shortbread maps); otherwise the local name is shown. Switching the language updates the labels right away.</li>
+<li>Tiles a sparse map does not contain (outside its coverage, or missing zoom levels) are simply left empty; they no longer show a renderer error.</li>
 </ul>
 <p><strong>Obtaining PMTiles maps:</strong></p>
 <p><strong>Pre-compiled Shortbread maps (BBBike):</strong>
@@ -723,6 +726,7 @@ pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles world.pmtil
 <ul>
 <li>Put <code>.geojson</code>, <code>.fgb</code>, or <code>.json</code> POI datasets in <code>public/data/poi/</code>.</li>
 <li>If using <code>.json</code>, make sure it follows a valid geo dataset structure used by your workflow.</li>
+<li>FlatGeobuf (<code>.fgb</code>) files are read in the browser and drawn like GeoJSON, but they are <strong>read-only</strong>: you cannot place or remove POIs in them, and an imported GPX goes into a new GeoJSON file instead. Use <strong>⬇ GeoJSON</strong> to get an editable copy. Long files list their first 500 entries in the panel; all are drawn on the map.</li>
 <li>GeoJSON files may contain points, lines (tracks/routes) and polygons; all three are drawn on the map when the file is selected in the POI panel. Saved tracks carry <code>coordTimes</code> (one ISO timestamp per point), <code>time</code>, <code>endTime</code> and <code>distanceKm</code> properties.</li>
 </ul>
 <h3 id="models">Models<a class="heading-anchor" href="#models" aria-label="Link to this section">#</a></h3>
@@ -791,6 +795,7 @@ pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles world.pmtil
 <li><strong>Search:</strong> on wide screens the in-book search box is always shown under the toolbar. On phones and tablets it is folded away; tap the search icon (or press <code>/</code>) to open it. Closing it again (the icon or <kbd>Esc</kbd>) clears the results.</li>
 <li>Opening a book hides the Library panel so the reader gets the space. On wide screens the panel icon next to <strong>←</strong> shows the Library beside the book again. On phones and tablets (up to 1080 px wide) you see either the Library or the book, never both; on phones the open book fills the screen edge to edge.</li>
 <li><strong>Focus mode</strong> (in <strong>⋯</strong>) also hides Fyr&#39;s top bar and bottom navigation. Leave it from <strong>⋯</strong> or with <kbd>Esc</kbd>.</li>
+<li>Files without a built-in reader (<code>.mobi</code>) open a short note with a download link, so you can read them in an e-book app.</li>
 <li><strong>Move reading progress</strong> sits at the bottom of the Library panel. The list of supported formats is shown when the library is empty.</li>
 <li>Each reader surface scrolls on its own; the page around it does not scroll.</li>
 </ul>

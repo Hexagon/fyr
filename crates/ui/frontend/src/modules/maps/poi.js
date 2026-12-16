@@ -65,3 +65,18 @@ export const buildMeasureGeoJSON = (points) => {
   }
   return { type: 'FeatureCollection', features }
 }
+
+/** FlatGeobuf (`.fgb`) POI files are binary and read-only in Fyr. */
+export const isFlatGeobuf = (filename) => /\.fgb$/i.test(String(filename || ''))
+
+/** Only GeoJSON files can be saved back (PUT /api/poi accepts .geojson/.json). */
+export const isEditablePoiFile = (filename) => /\.(geo)?json$/i.test(String(filename || ''))
+
+/**
+ * Decode a FlatGeobuf file into a GeoJSON FeatureCollection. The decoder is
+ * loaded on demand so the Maps page does not pay for it until an .fgb opens.
+ */
+export const flatGeobufToGeoJSON = async (bytes) => {
+  const { decodeFlatGeobuf } = await import('./flatgeobuf.js')
+  return normalizePoiData(decodeFlatGeobuf(bytes))
+}

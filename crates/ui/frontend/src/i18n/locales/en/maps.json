@@ -106,6 +106,8 @@
       "saveChanges": "Save Changes",
       "saved": "Saved",
       "readOnly": "Read-only mode: imported data is shown but not saved.",
+      "readOnlyFormat": "FlatGeobuf files are shown read-only. Download as GeoJSON to edit the data.",
+      "moreFeatures": "…and {count} more (not listed)",
       "unnamed": "(unnamed)",
       "confirmDiscard": "Discard unsaved changes to {file}?",
       "createFailed": "Could not create file: {error}",
