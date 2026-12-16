@@ -162,8 +162,9 @@ Frontend: `services/citations.js` validates the `sources` payload (internal `/â€
 
 Catalog file:
 
-- Fyr seeds `DATA_DIR/curated-content.json` from the bundled `public/data/curated-content.json` when the file is missing.
-- Existing `DATA_DIR/curated-content.json` files are preserved so operators can maintain a local curated list across upgrades.
+- `Config::sync_curated_content` (called from `initialize_directories`) seeds `DATA_DIR/curated-content.json` from the bundled `public/data/curated-content.json` (embedded with `include_str!`) when the file is missing, and records the SHA-256 of the seeded catalog in `DATA_DIR/.curated-content.seed-sha256`. Hashes are taken with `\r` removed.
+- On later starts an existing file is replaced with the bundled catalog only if it is unedited: its hash equals the sidecar, or one of `LEGACY_CURATED_DEFAULT_SHA256` (every catalog shipped before the sidecar existed; installs from those versions have no sidecar). Edited files are kept; when the bundled catalog has changed since the sidecar was written, startup logs a warning once and updates the sidecar. A restored backup goes through the same check on the next start.
+- Changing the bundled catalog needs no extra step: the sidecar covers it. Do not remove entries from `LEGACY_CURATED_DEFAULT_SHA256`.
 - The frontend content manager reads `/data/curated-content.json`, shows curated entries when a category is empty, and keeps them as supplemental recommendations when local files already exist.
 - Curated entries may include an optional `download_url` field that queues a direct download from the content manager UI.
 - Curated entries with a `download_url` may also carry an optional `sha256` (64 hex chars); the content manager passes it to `POST /api/download` so the finished file is verified.
@@ -250,7 +251,7 @@ Container expectations:
 - Docker image builds frontend assets during image build and bundles generated files under `/app/public/static`.
 - The final Rust image build uses `FYR_USE_PREBUILT_FRONTEND=1` so `crates/server/build.rs` reuses those prebuilt assets instead of running `npm ci` again in the Rust builder stage.
 - Writable content directory is mounted to `/data`.
-- Startup sync overwrites `user-manual.md` and `developer-manual.md` in `DATA_DIR/books/` from image-bundled manuals.
+- Startup sync overwrites `user-manual.md` and `developer-manual.md` in `DATA_DIR/books/` from image-bundled manuals on every start. When `DATA_DIR/books` is the source directory itself (`DATA_DIR` unset, running from the repository), the copy is skipped: copying a file onto itself would truncate it.
 - Healthcheck uses `GET /api/status` on `${FYR_PORT:-8080}`: plain HTTP first, then `curl -k https://` so it also passes in HTTPS mode (`-k` only skips verifying Fyr's own certificate for this local probe).
 - HTTPS in Docker: `-e FYR_TLS=self-signed` (certificate persisted in the `/data` volume under `tls/`) and pass the host's names/LAN IPs in `FYR_TLS_SANS`, because the container only sees its bridge address. Provided certificates are bind-mounted read-only (the installers use `/run/fyr-tls/cert.pem` and `key.pem`) and must be readable by UID 1000.
 - Startup performs writable-path preflight checks and fails fast if `DATA_DIR` is not writable.

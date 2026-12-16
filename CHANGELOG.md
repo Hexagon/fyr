@@ -8,6 +8,8 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - fyr.guide: the feature list and FAQ cover search and Messages, and the environment variable tables list `FYR_MESSAGING`, `FYR_FULLTEXT`, `FYR_PLACES` and `FYR_AI_THREADS`.
 
 ### Fixed
+- Curated catalog: upgrades now replace `DATA_DIR/curated-content.json` with the new bundled catalog if you have not edited it, so new models reach existing installations without deleting the file. Edited catalogs are kept, and startup logs once that a newer catalog is available (#99).
+- Running Fyr from the repository without `DATA_DIR` no longer empties the bundled manuals in `public/data/books/` on startup.
 - `hexagon/fyr:dev` images are published again after each merge to `dev`. The Dev Release workflow failed on every arm64 build since it ran on closed pull requests, which may not write to the build cache.
 
 ## [1.0.0-beta.4] - 2026-12-05
