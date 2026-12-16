@@ -205,7 +205,7 @@ Alternatives in the catalog: `Qwen2.5-3B-Instruct` `Q6_K` (the previous default,
 > * Speed on a 4-core x86_64 CPU, tokens per second while writing the answer: LFM2.5-1.2B ~24, Qwen3-1.7B ~17, LFM2-2.6B ~11, Gemma 3 4B ~8, Qwen3-4B-Instruct-2507 ~8, Llama 3.2 3B ~8, Phi-3.5 mini ~8, Qwen2.5-3B Q6_K ~6.
 > * Fyr's CPU runtime repacks model weights into a faster layout the first time they are used and keeps the original weights too, so a model needs roughly **three times its file size** in RAM. On CPUs with Intel AMX (recent Xeons) it needs more. Raspberry Pi (aarch64) figures have not been measured yet.
 > * LFM2/LFM2.5 models use the LFM Open License v1.0, which limits commercial use to organisations under USD 10M in annual revenue; read it before using them commercially. Qwen3 models are Apache-2.0. Gemma 3 models use the Gemma Terms of Use.
-> * The catalog in your data folder (`DATA_DIR/curated-content.json`) is never overwritten on upgrade. To get the new recommendations, delete that file and restart Fyr (it is re-created from the bundled copy), or edit it by hand.
+> * When you upgrade, Fyr replaces the catalog in your data folder (`DATA_DIR/curated-content.json`) with the new bundled one, as long as you have not edited it. An edited catalog is kept, and the server log says a newer one is available: delete the file and restart Fyr to get it, or edit it by hand.
 
 GGUF files can be downloaded from [Hugging Face](https://huggingface.co/models?library=gguf&sort=trending). Recommended sources:
 
@@ -424,7 +424,7 @@ The **Maps** page is built to be usable for navigation without network access.
 - Resume, Retry and other download actions require admin access when Fyr runs with `FYR_ADMIN_PASSWORD`, and are unavailable in `FYR_READONLY` mode.
 - Content listings and download tasks refresh automatically as task state changes.
 - You can cancel queued or in-progress downloads from the download manager.
-- Fyr does not overwrite your `curated-content.json` catalog when it already exists in `DATA_DIR`, so you can keep local recommendations there across updates.
+- Fyr updates `DATA_DIR/curated-content.json` to the bundled catalog on upgrade only if you have not edited it. If you edit it, your copy is kept across updates.
 
 ## 5. ZIM Reading
 - Select a `.zim` file in Books and Fyr opens it using the native reader module.

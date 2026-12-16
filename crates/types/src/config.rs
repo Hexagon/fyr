@@ -6,6 +6,59 @@ use std::path::{Path, PathBuf};
 
 const CURATED_CONTENT_FILENAME: &str = "curated-content.json";
 const DEFAULT_CURATED_CONTENT: &str = include_str!("../../../public/data/curated-content.json");
+/// Sidecar in DATA_DIR holding the SHA-256 of the bundled catalog that
+/// `curated-content.json` was last seeded from. If the catalog still has that
+/// hash it was not edited, so a newer bundled catalog may replace it.
+const CURATED_SEED_HASH_FILENAME: &str = ".curated-content.seed-sha256";
+/// SHA-256 (with `\r` removed) of every `public/data/curated-content.json`
+/// shipped before the seed sidecar existed. Installs seeded by those versions
+/// have no sidecar; an unedited copy is recognised by these hashes.
+const LEGACY_CURATED_DEFAULT_SHA256: [&str; 10] = [
+    "f8542be34f3327706f4373772d34cf53d200b2698d94cc93c9b90d5baf5632c2",
+    "5787b1b4f9748713f4ea0730ae0b10bfbd06801661ec2540c85ad51a9ca6e30d",
+    "e7cd9cd1eaacd6e96aba81771a391befe7f9db4ec05a5ea0f0839c6cf08504ce",
+    "9da3f4b2e1dff07f520965d11973ee061a4f276fbd87d20869b3942ee5cbe5ef",
+    "b4e6e58ad224b71510a3378f1dbee530b60ff030686fd15ac2fa9262bc04b6e8",
+    "6b06937b752ee5e0c20ee6ef0e099a743426e6578ee5d9407f833b2d4fc1f0d2",
+    "31e5df596cbb01c9d74590920eee422bd8ffc726fa12fbee52311b6553706f88",
+    "9d1268664baa78f6f00057bcdb3ea9b625ee70b2d0079fd3f965292369749927",
+    "81434dbaf6367ebf7b32b935157f1afd42bd83e1f84a5b941d2415739dac6cd3",
+    "f89ea4857680f841e508c6d3316f216d1803db66825f1b9bee1fa5f0cedb411a",
+];
+
+/// What `sync_curated_content` did with `DATA_DIR/curated-content.json`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CuratedSync {
+    /// The file was missing and has been created from the bundled catalog.
+    Seeded,
+    /// The file already matches the bundled catalog.
+    UpToDate,
+    /// The file was an unedited older bundled catalog and has been replaced.
+    Updated,
+    /// The file was edited locally and a newer bundled catalog exists; the
+    /// file is kept. Reported once per bundled catalog version.
+    KeptEditedNewerAvailable,
+    /// The file was edited locally; nothing new to report.
+    KeptEdited,
+}
+
+fn catalog_sha256(content: &[u8]) -> String {
+    let normalized: Vec<u8> = content.iter().copied().filter(|b| *b != b'\r').collect();
+    hex::encode(ring::digest::digest(&ring::digest::SHA256, &normalized).as_ref())
+}
+
+fn write_atomic(path: &Path, content: &[u8]) -> Result<()> {
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{file_name}.tmp"));
+    std::fs::write(&tmp, content)
+        .with_context(|| format!("Failed to write {}", tmp.display()))?;
+    std::fs::rename(&tmp, path)
+        .with_context(|| format!("Failed to replace {}", path.display()))?;
+    Ok(())
+}
 
 /// Application configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -234,8 +287,9 @@ impl Config {
         self.data_dir.join(CURATED_CONTENT_FILENAME)
     }
 
-    /// Initialize data directory structure
-    pub fn initialize_directories(&self) -> Result<()> {
+    /// Initialize data directory structure and seed or update the curated
+    /// catalog (see [`Config::sync_curated_content`]).
+    pub fn initialize_directories(&self) -> Result<CuratedSync> {
         std::fs::create_dir_all(&self.data_dir)?;
         std::fs::create_dir_all(self.maps_dir())?;
         std::fs::create_dir_all(self.books_dir())?;
@@ -244,12 +298,64 @@ impl Config {
         std::fs::create_dir_all(self.models_dir())?;
         std::fs::create_dir_all(self.misc_dir())?;
 
-        let curated_content_path = self.curated_content_path();
-        if !curated_content_path.exists() {
-            std::fs::write(&curated_content_path, DEFAULT_CURATED_CONTENT)?;
+        self.sync_curated_content()
+    }
+
+    /// Path of the sidecar recording which bundled catalog was last seeded.
+    fn curated_seed_hash_path(&self) -> PathBuf {
+        self.data_dir.join(CURATED_SEED_HASH_FILENAME)
+    }
+
+    /// Seed `DATA_DIR/curated-content.json`, or replace it with the bundled
+    /// catalog when it is an older bundled copy nobody edited. Edited copies
+    /// are never overwritten.
+    pub fn sync_curated_content(&self) -> Result<CuratedSync> {
+        let path = self.curated_content_path();
+        let seed_path = self.curated_seed_hash_path();
+        let default_hash = catalog_sha256(DEFAULT_CURATED_CONTENT.as_bytes());
+        let write_seed = |hash: &str| -> Result<()> { write_atomic(&seed_path, format!("{hash}\n").as_bytes()) };
+
+        let current = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                write_atomic(&path, DEFAULT_CURATED_CONTENT.as_bytes())?;
+                write_seed(&default_hash)?;
+                return Ok(CuratedSync::Seeded);
+            }
+            Err(error) => {
+                return Err(error).with_context(|| format!("Failed to read {}", path.display()));
+            }
+        };
+
+        let current_hash = catalog_sha256(&current);
+        let seeded_hash = std::fs::read_to_string(&seed_path)
+            .ok()
+            .map(|raw| raw.trim().to_ascii_lowercase())
+            .filter(|raw| !raw.is_empty());
+
+        if current_hash == default_hash {
+            if seeded_hash.as_deref() != Some(default_hash.as_str()) {
+                write_seed(&default_hash)?;
+            }
+            return Ok(CuratedSync::UpToDate);
         }
 
-        Ok(())
+        let unedited = seeded_hash.as_deref() == Some(current_hash.as_str())
+            || LEGACY_CURATED_DEFAULT_SHA256.contains(&current_hash.as_str());
+        if unedited {
+            write_atomic(&path, DEFAULT_CURATED_CONTENT.as_bytes())?;
+            write_seed(&default_hash)?;
+            return Ok(CuratedSync::Updated);
+        }
+
+        if seeded_hash.as_deref() == Some(default_hash.as_str()) {
+            return Ok(CuratedSync::KeptEdited);
+        }
+        // Remember that this bundled catalog was offered, so the notice is
+        // logged once per catalog version. The edited file stays different
+        // from this hash, so it is never mistaken for an unedited copy.
+        write_seed(&default_hash)?;
+        Ok(CuratedSync::KeptEditedNewerAvailable)
     }
 
     /// Verify that runtime data paths are writable.
@@ -381,7 +487,10 @@ fn env_u64(name: &str) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{parse_flag, Config};
+    use super::{
+        catalog_sha256, parse_flag, Config, CuratedSync, DEFAULT_CURATED_CONTENT,
+        LEGACY_CURATED_DEFAULT_SHA256,
+    };
 
     #[test]
     fn parse_flag_accepts_common_spellings() {
@@ -480,6 +589,69 @@ mod tests {
             fs::read_to_string(config.curated_content_path()).expect("read curated catalog");
         assert_eq!(catalog, existing);
 
+        let _ = fs::remove_dir_all(data_dir);
+    }
+
+    #[test]
+    fn curated_catalog_seed_writes_sidecar() {
+        let data_dir = test_data_dir();
+        let config = Config::default_with_data_dir(&data_dir);
+        assert_eq!(config.initialize_directories().expect("init"), CuratedSync::Seeded);
+        let seed = fs::read_to_string(config.curated_seed_hash_path()).expect("read sidecar");
+        assert_eq!(seed.trim(), catalog_sha256(DEFAULT_CURATED_CONTENT.as_bytes()));
+        assert_eq!(config.sync_curated_content().expect("sync"), CuratedSync::UpToDate);
+        let _ = fs::remove_dir_all(data_dir);
+    }
+
+    #[test]
+    fn unedited_older_seed_is_replaced() {
+        let data_dir = test_data_dir();
+        fs::create_dir_all(&data_dir).expect("create test data dir");
+        let config = Config::default_with_data_dir(&data_dir);
+        let old = "{\n  \"schema_version\": 1,\n  \"old\": true\n}\n";
+        fs::write(config.curated_content_path(), old).expect("write old catalog");
+        fs::write(config.curated_seed_hash_path(), catalog_sha256(old.as_bytes())).expect("write sidecar");
+
+        assert_eq!(config.sync_curated_content().expect("sync"), CuratedSync::Updated);
+        let catalog = fs::read_to_string(config.curated_content_path()).expect("read catalog");
+        assert_eq!(catalog, DEFAULT_CURATED_CONTENT);
+        let _ = fs::remove_dir_all(data_dir);
+    }
+
+    #[test]
+    fn edited_catalog_is_kept_and_reported_once() {
+        let data_dir = test_data_dir();
+        fs::create_dir_all(&data_dir).expect("create test data dir");
+        let config = Config::default_with_data_dir(&data_dir);
+        let old_seed = "{\"old\": true}\n";
+        let edited = "{\"old\": true, \"mine\": 1}\n";
+        fs::write(config.curated_content_path(), edited).expect("write edited catalog");
+        fs::write(config.curated_seed_hash_path(), catalog_sha256(old_seed.as_bytes())).expect("write sidecar");
+
+        assert_eq!(config.sync_curated_content().expect("sync"), CuratedSync::KeptEditedNewerAvailable);
+        assert_eq!(config.sync_curated_content().expect("sync"), CuratedSync::KeptEdited);
+        let catalog = fs::read_to_string(config.curated_content_path()).expect("read catalog");
+        assert_eq!(catalog, edited);
+        let _ = fs::remove_dir_all(data_dir);
+    }
+
+    #[test]
+    fn legacy_seed_without_sidecar_is_replaced() {
+        // The catalog shipped up to 1.0.0-beta.2, recognised by its hash only.
+        assert!(LEGACY_CURATED_DEFAULT_SHA256
+            .iter()
+            .all(|hash| hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit())));
+        let data_dir = test_data_dir();
+        fs::create_dir_all(&data_dir).expect("create test data dir");
+        let config = Config::default_with_data_dir(&data_dir);
+        let legacy = include_str!("../tests/fixtures/curated-content-legacy.json");
+        assert!(LEGACY_CURATED_DEFAULT_SHA256.contains(&catalog_sha256(legacy.as_bytes()).as_str()));
+        // A CRLF checkout of the same file counts as the same catalog.
+        fs::write(config.curated_content_path(), legacy.replace('\n', "\r\n")).expect("write legacy");
+
+        assert_eq!(config.sync_curated_content().expect("sync"), CuratedSync::Updated);
+        let catalog = fs::read_to_string(config.curated_content_path()).expect("read catalog");
+        assert_eq!(catalog, DEFAULT_CURATED_CONTENT);
         let _ = fs::remove_dir_all(data_dir);
     }
 }

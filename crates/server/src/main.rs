@@ -57,7 +57,7 @@ async fn main() -> anyhow::Result<()> {
     // Initialize configuration
     let mut config = Config::default();
     config.validate()?;
-    config.initialize_directories()?;
+    log_curated_sync(&config, config.initialize_directories()?);
     config.validate_writable()?;
     sync_managed_manuals(&config)?;
     // Before the download manager and messages database open their files.
@@ -633,6 +633,24 @@ fn first_existing_path(primary: &str, fallback: &str) -> PathBuf {
     PathBuf::from(primary)
 }
 
+fn log_curated_sync(config: &Config, outcome: types::config::CuratedSync) {
+    use types::config::CuratedSync;
+    let path = config.curated_content_path();
+    match outcome {
+        CuratedSync::Seeded => info!("Created curated catalog {}", path.display()),
+        CuratedSync::Updated => info!(
+            "Updated curated catalog {} to the bundled version (the previous copy was unedited)",
+            path.display()
+        ),
+        CuratedSync::KeptEditedNewerAvailable => warn!(
+            "A newer bundled curated catalog is available, but {} was edited locally and is kept. \
+             Delete it and restart Fyr to get the new catalog.",
+            path.display()
+        ),
+        CuratedSync::UpToDate | CuratedSync::KeptEdited => {}
+    }
+}
+
 fn sync_managed_manuals(config: &Config) -> anyhow::Result<()> {
     let source_root = [
         PathBuf::from("/app/public/data/books"),
@@ -647,8 +665,11 @@ fn sync_managed_manuals(config: &Config) -> anyhow::Result<()> {
         return Ok(());
     };
 
-    let books_dir = config.books_dir();
-    fs::create_dir_all(&books_dir).with_context(|| {
+    sync_managed_manuals_from(&source_root, &config.books_dir())
+}
+
+fn sync_managed_manuals_from(source_root: &Path, books_dir: &Path) -> anyhow::Result<()> {
+    fs::create_dir_all(books_dir).with_context(|| {
         format!(
             "Failed to create books directory for manual sync: {}",
             books_dir.display()
@@ -666,6 +687,11 @@ fn sync_managed_manuals(config: &Config) -> anyhow::Result<()> {
         }
 
         let target_path = books_dir.join(manual_name);
+        // With DATA_DIR at ./public/data the source and target are the same
+        // file, and copying a file onto itself truncates it to zero bytes.
+        if is_same_file(&source_path, &target_path) {
+            continue;
+        }
         if let Err(error) = fs::copy(&source_path, &target_path) {
             if is_file_lock_error(&error) {
                 warn!(
@@ -694,6 +720,13 @@ fn sync_managed_manuals(config: &Config) -> anyhow::Result<()> {
     }
 
     Ok(())
+}
+
+fn is_same_file(a: &Path, b: &Path) -> bool {
+    match (fs::canonicalize(a), fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
 }
 
 fn is_file_lock_error(error: &std::io::Error) -> bool {
@@ -743,6 +776,26 @@ mod tests {
             .await
             .expect("read body")
             .to_vec()
+    }
+
+    #[test]
+    fn manual_sync_overwrites_old_copies_and_never_truncates_the_source() {
+        let root = std::env::temp_dir().join(format!("fyr-manual-sync-{}", uuid::Uuid::new_v4()));
+        let source = root.join("source");
+        let books = root.join("data").join("books");
+        fs::create_dir_all(&source).expect("create source");
+        fs::create_dir_all(&books).expect("create books");
+        fs::write(source.join("user-manual.md"), "# New manual").expect("write source");
+        fs::write(books.join("user-manual.md"), "# Old manual").expect("write old copy");
+
+        sync_managed_manuals_from(&source, &books).expect("sync");
+        assert_eq!(fs::read_to_string(books.join("user-manual.md")).expect("read"), "# New manual");
+
+        // DATA_DIR = ./public/data: the source directory is the target.
+        sync_managed_manuals_from(&source, &source).expect("sync onto itself");
+        assert_eq!(fs::read_to_string(source.join("user-manual.md")).expect("read"), "# New manual");
+
+        let _ = fs::remove_dir_all(root);
     }
 
     #[tokio::test]

@@ -2,6 +2,12 @@
 
 Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z-<pre>`); the GitHub release notes list every merged pull request.
 
+## [Unreleased]
+
+### Fixed
+- Curated catalog: upgrades now replace `DATA_DIR/curated-content.json` with the new bundled catalog if you have not edited it, so new models reach existing installations without deleting the file. Edited catalogs are kept, and startup logs once that a newer catalog is available (#99).
+- Running Fyr from the repository without `DATA_DIR` no longer empties the bundled manuals in `public/data/books/` on startup.
+
 ## [1.0.0-beta.4] - 2026-12-05
 
 ### Added
