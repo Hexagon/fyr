@@ -1,46 +1,46 @@
 {
   "/": {
-    "hash": "a799cb2472d294a1",
+    "hash": "d29c5ef9ff322ef0",
     "lastmod": "2026-12-17"
   },
   "/guides/offline-wikipedia-raspberry-pi/": {
-    "hash": "dd58709e9c91647a",
-    "lastmod": "2026-12-05"
+    "hash": "1862bbc951d4aa32",
+    "lastmod": "2026-12-17"
   },
   "/guides/offline-maps-server/": {
-    "hash": "ce0c33fad6ac4dbf",
-    "lastmod": "2026-12-05"
+    "hash": "46ce48b07900784c",
+    "lastmod": "2026-12-17"
   },
   "/guides/local-ai-assistant-offline/": {
-    "hash": "f1826e9a3a301a26",
-    "lastmod": "2026-12-16"
+    "hash": "feb858229f9f315b",
+    "lastmod": "2026-12-17"
   },
   "/guides/off-grid-emergency-knowledge-server/": {
-    "hash": "d91989404affca5f",
-    "lastmod": "2026-12-05"
+    "hash": "a58a88e0be41109f",
+    "lastmod": "2026-12-17"
   },
   "/compare/": {
-    "hash": "31e1e48d7af3e429",
-    "lastmod": "2026-12-05"
+    "hash": "3c1defd35c1cbba4",
+    "lastmod": "2026-12-17"
   },
   "/guides/": {
-    "hash": "f7bd767b25be8c62",
-    "lastmod": "2026-12-05"
+    "hash": "756990f4f5480db4",
+    "lastmod": "2026-12-17"
   },
   "/docs/user-manual/": {
-    "hash": "2961176794a368fe",
+    "hash": "0d120e9acce6860b",
     "lastmod": "2026-12-17"
   },
   "/docs/developer-manual/": {
-    "hash": "cb4ae096d2910bc0",
+    "hash": "f15efdecd39bb023",
     "lastmod": "2026-12-17"
   },
   "/docs/": {
-    "hash": "413a00bb51746bc0",
-    "lastmod": "2026-12-05"
+    "hash": "662bd53b783bdd87",
+    "lastmod": "2026-12-17"
   },
   "/404.html": {
-    "hash": "f460f8caefcd0ef1",
-    "lastmod": "2026-12-05"
+    "hash": "72eaf70fe90a16e4",
+    "lastmod": "2026-12-17"
   }
 }
