@@ -73,6 +73,11 @@
                 <div v-html="renderAssistantMarkdown(message)" @click="onMarkdownClick"></div>
                 <p v-if="message.lengthLimited" class="bubble-note">{{ t('assistant.lengthLimited') }}</p>
                 <p v-if="message.error" class="bubble-error">{{ message.error }}</p>
+                <div v-if="!message.streaming && message.text?.trim()" class="bubble-actions">
+                  <button type="button" class="bubble-action" @click="copyAnswer(message)">
+                    {{ copiedMessageId === message.id ? t('common.copied') : t('common.copy') }}
+                  </button>
+                </div>
                 <div v-if="Array.isArray(message.sources)" class="sources-row">
                   <span class="sources-label">{{ t('assistant.sources') }}</span>
                   <template v-if="message.sources.length">
@@ -164,6 +169,7 @@ import { formatBytes } from '../i18n/index.js'
 import { apiService } from '../services/api'
 import { useAuthState, isAdminLocked } from '../services/auth'
 import { linkCitations, normalizeSources } from '../services/citations'
+import { copyText } from '../services/clipboard.js'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
 
@@ -176,7 +182,9 @@ const STORAGE_KEY_MODEL = 'fyr_assistant_default_model'
 const STORAGE_KEY_HISTORY = 'fyr_assistant_history'
 const STORAGE_KEY_USE_LIBRARY = 'fyr_assistant_use_library'
 const STORAGE_KEY_PRESET = 'fyr_assistant_preset'
-const MAX_HISTORY_MESSAGES = 6
+// The server fits history into the model's context itself (oldest turns are
+// dropped first), so send a generous tail and let it budget.
+const MAX_HISTORY_MESSAGES = 40
 const LIBRARY_SOURCES_LIMIT = 4
 
 const readPref = (key) => {
@@ -212,6 +220,16 @@ const loadingModel = ref(false)
 const streaming = ref(false)
 const chatHistoryRef = ref(null)
 const activeAssistantMessage = ref(null)
+const copiedMessageId = ref(null)
+let copiedTimer = null
+
+// Copy the answer as Markdown (without the thinking block).
+const copyAnswer = async (message) => {
+  if (!(await copyText(message.text))) return
+  copiedMessageId.value = message.id
+  clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => { copiedMessageId.value = null }, 1500)
+}
 let eventSource = null
 let modelLoadSequence = 0
 
@@ -665,6 +683,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(copiedTimer)
   narrowMedia?.removeEventListener?.('change', onNarrowChange)
   stopGeneration()
   persistConversation()
@@ -1027,6 +1046,29 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   margin: 0.5rem 0 0;
   color: var(--danger);
   font-size: 0.85rem;
+}
+
+.bubble-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.4rem;
+}
+
+.bubble-action {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 6px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  min-height: 1.9rem;
+  padding: 0.2rem 0.6rem;
+  cursor: pointer;
+}
+
+.bubble-action:hover,
+.bubble-action:focus-visible {
+  color: var(--text-primary);
+  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .bubble-note {

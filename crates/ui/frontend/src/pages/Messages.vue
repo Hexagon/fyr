@@ -242,6 +242,7 @@ import Icon from '../components/Icon.vue'
 import { errorText } from '../i18n/index.js'
 import { apiService } from '../services/api'
 import { useAuthState } from '../services/auth'
+import { copyText } from '../services/clipboard.js'
 import { useLocationState } from '../services/location'
 import {
   buildPayload,
@@ -781,12 +782,11 @@ const shareQr = computed(() => {
 })
 
 const copyShareLink = async () => {
-  try {
-    await navigator.clipboard.writeText(shareLink.value)
+  // copyText falls back to execCommand on plain-http LAN origins, where
+  // navigator.clipboard does not exist.
+  if (await copyText(shareLink.value)) {
     copied.value = true
     setTimeout(() => { copied.value = false }, 1500)
-  } catch {
-    // Clipboard API needs a secure context; the field is selectable instead.
   }
 }
 

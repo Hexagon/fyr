@@ -2245,6 +2245,8 @@ fn reader_format_from_filename(filename: &str) -> Option<&'static str> {
         "epub" => Some("epub"),
         "md" => Some("md"),
         "pdf" => Some("pdf"),
+        // Accepted on upload but not rendered inline: the UI offers a download.
+        "mobi" => Some("mobi"),
         _ => None,
     }
 }
@@ -3435,6 +3437,7 @@ mod tests {
         assert_eq!(reader_format_from_filename("novel.epub"), Some("epub"));
         assert_eq!(reader_format_from_filename("guide.md"), Some("md"));
         assert_eq!(reader_format_from_filename("paper.pdf"), Some("pdf"));
+        assert_eq!(reader_format_from_filename("Novel.MOBI"), Some("mobi"));
     }
 
     #[test]

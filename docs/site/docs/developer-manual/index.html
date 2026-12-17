@@ -840,7 +840,7 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <p>Reader and ZIM endpoints:</p>
 <ul>
 <li><code>GET /api/reader/capabilities</code></li>
-<li><code>GET /api/reader/open/:filename</code></li>
+<li><code>GET /api/reader/open/:filename</code> (<code>zim</code>, <code>epub</code>, <code>md</code>, <code>pdf</code>; <code>mobi</code> returns a descriptor with every <code>supports_*</code> false, since there is no built-in reader)</li>
 <li><code>GET /api/reader/zim/:filename/meta</code></li>
 <li><code>GET /api/reader/zim/:filename/capabilities</code></li>
 <li><code>GET /api/reader/zim/:filename/native/article</code></li>
