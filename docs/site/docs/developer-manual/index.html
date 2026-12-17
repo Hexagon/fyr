@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-12-16",
+      "dateModified": "2026-12-17",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Developer Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Developer Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Implementation and architecture notes for contributors — generated from the canonical <code class="text-brand-400">docs/developer/DEVELOPER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-16">2026-12-16</time> · Fyr v1.0.0-beta.4</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-17">2026-12-17</time> · Fyr v1.0.0-beta.4</p>
         </div>
     </header>
 
@@ -218,6 +218,8 @@
 <li><code>ModelManager</code> scans <code>DATA_DIR/models</code> for <code>.gguf</code> files.</li>
 <li><code>ModelLoader</code> validates GGUF magic bytes and parses metadata.</li>
 <li>Loader verifies tokenizer metadata before marking a model as ready.</li>
+<li>One model at a time: <code>ModelManager::load_model</code> holds <code>load_lock</code> (loads and unloads are serialized), returns early when the model is already loaded, and drops every other loaded model <em>before</em> reading the new one, so peak RAM is one model. A request still generating with the old model keeps its weights (<code>Arc</code>) until it ends. Deleting a model file through <code>DELETE /api/content/models/:filename</code> unloads it first.</li>
+<li>Restore after restart: a successful load of an inference-capable model writes its filename to <code>DATA_DIR/assistant-model.txt</code> (never served); unloading it removes the file. At startup <code>main</code> spawns <code>ModelManager::restore_active_model()</code>, which removes the marker, loads the model in the background and writes the marker back only on success. A model that kills the process while loading (OOM) is therefore not retried on every start.</li>
 </ul>
 <p>Performance recommendation:</p>
 <ul>
@@ -427,7 +429,7 @@ Remove-Item Env:RUSTFLAGS
 <li><code>ModelManager::ensure_inference_ready()</code> runs first, so an unloaded model still returns <code>409</code> (validation-only models <code>500</code>) without doing any retrieval. The old path (no <code>use_library</code>) is unchanged.</li>
 <li><code>ai::retrieval::retrieve()</code> runs on the blocking pool inside <code>tokio::time::timeout(time_budget + 1.5 s)</code>; a timeout or panic degrades to &quot;no sources&quot;.</li>
 <li><code>ModelManager::infer_stream(filename, InferRequest { .., library })</code> fits the prompt (above) and returns <code>InferStream { sources, tokens }</code>. <code>sources</code> lists only the passages that survived budgeting, numbered as the model sees them.</li>
-<li>The SSE stream emits <code>event: sources</code> (JSON array) before the first <code>token</code>, then <code>token</code> events and <code>done</code> (plus <code>status: waiting</code> while another request holds the model, see below):</li>
+<li>The SSE stream emits <code>event: sources</code> (JSON array) before the first <code>token</code>, then <code>token</code> events and <code>done</code> (plus <code>status: waiting</code> while another request holds the model, see below, and <code>status: length_limit</code> right before <code>done</code> when generation stopped at <code>max_tokens</code> instead of an end-of-turn token; the UI then notes that the answer may be cut off):</li>
 </ol>
 <pre><code class="language-json">[{&quot;n&quot;:1,&quot;title&quot;:&quot;Gustav Vasa&quot;,&quot;source&quot;:&quot;wikipedia_sv.zim&quot;,&quot;link&quot;:&quot;/books?file=wikipedia_sv.zim&amp;path=Gustav_Vasa&quot;},
  {&quot;n&quot;:2,&quot;title&quot;:&quot;Survival Guide › Water&quot;,&quot;source&quot;:&quot;survival.md&quot;,&quot;link&quot;:&quot;/books?file=survival.md&amp;q=boil%20water&quot;}]

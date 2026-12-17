@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-12-05",
+      "dateModified": "2026-12-17",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">User Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">User Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Operator and end-user workflows for Fyr — generated from the canonical <code class="text-brand-400">docs/user/USER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-05">2026-12-05</time> · Fyr v1.0.0-beta.4</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-17">2026-12-17</time> · Fyr v1.0.0-beta.4</p>
         </div>
     </header>
 
@@ -359,7 +359,7 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <li>Open the Assistant tab from the top navigation.</li>
 <li>Use <strong>Open Content Manager</strong> from the Assistant sidebar to jump to the Models section for <code>.gguf</code> uploads.</li>
 <li>For text generation, use GGUF files that include tokenizer metadata.</li>
-<li>Select a model; Fyr loads it automatically when possible. With <code>FYR_ADMIN_PASSWORD</code> set, only an admin can load or unload models; guests can chat with a model that is already loaded. Loaded models do not survive a restart of Fyr.</li>
+<li>Select a model; Fyr loads it automatically when possible. With <code>FYR_ADMIN_PASSWORD</code> set, only an admin can load or unload models; guests can chat with a model that is already loaded. Fyr keeps one model in memory at a time: choosing another model unloads the previous one first, so two models never compete for RAM. After a restart (or a power cut) Fyr loads the last loaded model again in the background, so the Assistant works without an admin visiting the page. If that model failed to load, Fyr does not retry it on the next start.</li>
 <li>Enter a prompt and send it to start live token streaming.</li>
 </ul>
 <blockquote>
@@ -371,7 +371,8 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <li>Fyr formats the conversation with the chat template stored in the model file, so models get the prompt format they were trained on (for example Mistral&#39;s <code>[INST]</code> format). If a model has no usable template, Fyr uses its built-in format for that architecture.</li>
 <li>Small Qwen3 and LFM2 models are good choices on older CPU-only machines: generation speed mostly follows the model file size.</li>
 <li>Inference runs entirely on CPU with SIMD acceleration: <strong>NEON</strong> on ARM (aarch64, including Raspberry Pi 4/5) and <strong>AVX2/FMA</strong> on x86_64. No GPU is needed.</li>
-<li>The assistant shows a <strong>Thinking</strong> block immediately after you send a prompt, then streams the visible reply as it arrives.</li>
+<li>The assistant shows a <strong>Thinking</strong> block immediately after you send a prompt, then streams the visible reply as it arrives. Press <strong>Ctrl+Enter</strong> (<strong>⌘+Enter</strong> on a Mac) to send; plain Enter adds a new line. The chat follows the answer while you are at the bottom, but stays put if you scroll up to read.</li>
+<li>If an answer stops because it reached the mode&#39;s maximum length (512 tokens for Precise and Balanced, 1024 for Creative), a note under the answer says it may be cut off. Ask the model to continue, or switch to Creative.</li>
 <li>The model answers one request at a time. If someone else&#39;s answer is still being generated, the Thinking block says <strong>Waiting for the previous answer to finish…</strong> until it is your turn. If you close the page or lose the connection (for example when a phone screen turns off), Fyr stops generating that answer within a moment, so the next question does not have to wait for it. Send the message again to retry.</li>
 <li>Models with a built-in reasoning mode (such as the DeepSeek-R1 distills of Qwen2.5 and Llama, or Qwen3 Thinking models) emit a <code>&lt;think&gt;…&lt;/think&gt;</code> block before their response. Fyr displays that reasoning in the same collapsible <strong>Thinking</strong> section and streams it live while the model reasons. If a model uses up the whole answer length while still reasoning, Fyr says so instead of showing an empty reply.</li>
 <li>Hybrid Qwen3 models (for example Qwen3-1.7B or Qwen3-4B, which can both think and answer directly) run with thinking switched off, so answers start right away. Qwen3 <em>Instruct-2507</em> models never think.</li>

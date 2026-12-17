@@ -168,7 +168,7 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 - Open the Assistant tab from the top navigation.
 - Use **Open Content Manager** from the Assistant sidebar to jump to the Models section for `.gguf` uploads.
 - For text generation, use GGUF files that include tokenizer metadata.
-- Select a model; Fyr loads it automatically when possible. With `FYR_ADMIN_PASSWORD` set, only an admin can load or unload models; guests can chat with a model that is already loaded. Loaded models do not survive a restart of Fyr.
+- Select a model; Fyr loads it automatically when possible. With `FYR_ADMIN_PASSWORD` set, only an admin can load or unload models; guests can chat with a model that is already loaded. Fyr keeps one model in memory at a time: choosing another model unloads the previous one first, so two models never compete for RAM. After a restart (or a power cut) Fyr loads the last loaded model again in the background, so the Assistant works without an admin visiting the page. If that model failed to load, Fyr does not retry it on the next start.
 - Enter a prompt and send it to start live token streaming.
 
 > **Model choice notes:**
@@ -178,7 +178,8 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 > * Fyr formats the conversation with the chat template stored in the model file, so models get the prompt format they were trained on (for example Mistral's `[INST]` format). If a model has no usable template, Fyr uses its built-in format for that architecture.
 > * Small Qwen3 and LFM2 models are good choices on older CPU-only machines: generation speed mostly follows the model file size.
 > * Inference runs entirely on CPU with SIMD acceleration: **NEON** on ARM (aarch64, including Raspberry Pi 4/5) and **AVX2/FMA** on x86\_64. No GPU is needed.
-> * The assistant shows a **Thinking** block immediately after you send a prompt, then streams the visible reply as it arrives.
+> * The assistant shows a **Thinking** block immediately after you send a prompt, then streams the visible reply as it arrives. Press **Ctrl+Enter** (**⌘+Enter** on a Mac) to send; plain Enter adds a new line. The chat follows the answer while you are at the bottom, but stays put if you scroll up to read.
+> * If an answer stops because it reached the mode's maximum length (512 tokens for Precise and Balanced, 1024 for Creative), a note under the answer says it may be cut off. Ask the model to continue, or switch to Creative.
 > * The model answers one request at a time. If someone else's answer is still being generated, the Thinking block says **Waiting for the previous answer to finish…** until it is your turn. If you close the page or lose the connection (for example when a phone screen turns off), Fyr stops generating that answer within a moment, so the next question does not have to wait for it. Send the message again to retry.
 > * Models with a built-in reasoning mode (such as the DeepSeek-R1 distills of Qwen2.5 and Llama, or Qwen3 Thinking models) emit a `<think>…</think>` block before their response. Fyr displays that reasoning in the same collapsible **Thinking** section and streams it live while the model reasons. If a model uses up the whole answer length while still reasoning, Fyr says so instead of showing an empty reply.
 > * Hybrid Qwen3 models (for example Qwen3-1.7B or Qwen3-4B, which can both think and answer directly) run with thinking switched off, so answers start right away. Qwen3 *Instruct-2507* models never think.

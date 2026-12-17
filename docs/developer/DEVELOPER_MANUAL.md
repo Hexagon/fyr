@@ -39,6 +39,8 @@ Model lifecycle:
 - `ModelManager` scans `DATA_DIR/models` for `.gguf` files.
 - `ModelLoader` validates GGUF magic bytes and parses metadata.
 - Loader verifies tokenizer metadata before marking a model as ready.
+- One model at a time: `ModelManager::load_model` holds `load_lock` (loads and unloads are serialized), returns early when the model is already loaded, and drops every other loaded model *before* reading the new one, so peak RAM is one model. A request still generating with the old model keeps its weights (`Arc`) until it ends. Deleting a model file through `DELETE /api/content/models/:filename` unloads it first.
+- Restore after restart: a successful load of an inference-capable model writes its filename to `DATA_DIR/assistant-model.txt` (never served); unloading it removes the file. At startup `main` spawns `ModelManager::restore_active_model()`, which removes the marker, loads the model in the background and writes the marker back only on success. A model that kills the process while loading (OOM) is therefore not retried on every start.
 
 Performance recommendation:
 - Build release binaries with CPU tuning:
@@ -133,7 +135,7 @@ Flow (`ai_infer_stream` in `handlers.rs`):
 1. `ModelManager::ensure_inference_ready()` runs first, so an unloaded model still returns `409` (validation-only models `500`) without doing any retrieval. The old path (no `use_library`) is unchanged.
 2. `ai::retrieval::retrieve()` runs on the blocking pool inside `tokio::time::timeout(time_budget + 1.5 s)`; a timeout or panic degrades to "no sources".
 3. `ModelManager::infer_stream(filename, InferRequest { .., library })` fits the prompt (above) and returns `InferStream { sources, tokens }`. `sources` lists only the passages that survived budgeting, numbered as the model sees them.
-4. The SSE stream emits `event: sources` (JSON array) before the first `token`, then `token` events and `done` (plus `status: waiting` while another request holds the model, see below):
+4. The SSE stream emits `event: sources` (JSON array) before the first `token`, then `token` events and `done` (plus `status: waiting` while another request holds the model, see below, and `status: length_limit` right before `done` when generation stopped at `max_tokens` instead of an end-of-turn token; the UI then notes that the answer may be cut off):
 
 ```json
 [{"n":1,"title":"Gustav Vasa","source":"wikipedia_sv.zim","link":"/books?file=wikipedia_sv.zim&path=Gustav_Vasa"},
