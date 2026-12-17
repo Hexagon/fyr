@@ -1053,6 +1053,7 @@ async fn run_inference_stream(
     let token_stream = ReceiverStream::new(started.tokens).map(|item| {
         Ok::<Event, Infallible>(match item {
             crate::ai::manager::InferEvent::Waiting => Event::default().event("status").data("waiting"),
+            crate::ai::manager::InferEvent::LengthLimit => Event::default().event("status").data("length_limit"),
             crate::ai::manager::InferEvent::Token(token) => Event::default().event("token").data(token),
         })
     });
@@ -1327,6 +1328,12 @@ pub async fn delete_content_file(
             Ok(())
         })
         .await?;
+    }
+
+    if content_type == "models" {
+        // Free the model's memory (and its memory map, which locks the file
+        // on Windows) instead of keeping a deleted model loaded.
+        state.model_manager.unload_model(&sanitized).await;
     }
 
     tokio::fs::remove_file(&file_path).await.map_err(|error| {

@@ -32,6 +32,7 @@
     },
     "useLibraryHint": "Sök i dina offlineböcker (ZIM, EPUB, Markdown) och svara med numrerade källor",
     "useLibrary": "Använd biblioteket",
+    "sendShortcut": "Skicka (Ctrl+Enter eller ⌘+Enter)",
     "send": "Skicka",
     "stop": "Stoppa",
     "restart": "Starta om samtalet",
@@ -60,6 +61,7 @@
       "connectionLost": "Anslutningen till servern bröts. Skicka meddelandet igen för att försöka på nytt.",
       "generation": "Genereringen misslyckades: {error}"
     },
+    "lengthLimited": "Svaret nådde maxlängden och kan vara avkortat. Be modellen fortsätta, eller välj läget Kreativ för längre svar.",
     "sourceN": "Källa {n}"
   }
 }

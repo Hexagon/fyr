@@ -68,11 +68,18 @@ pub struct InferStream {
     pub tokens: mpsc::Receiver<InferEvent>,
 }
 
+/// File in `DATA_DIR` naming the model to load again after a restart.
+/// Plain text (one bare filename); never served.
+const ACTIVE_MODEL_FILENAME: &str = "assistant-model.txt";
+
 #[derive(Clone)]
 pub struct ModelManager {
     config: Arc<Config>,
     loaded: Arc<RwLock<HashMap<String, LoadedModel>>>,
     states: Arc<RwLock<HashMap<String, (ModelLoadState, Option<String>)>>>,
+    /// Serializes loads and unloads, so two requests cannot load models side
+    /// by side (each needs about three times its file size in RAM).
+    load_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl ModelManager {
@@ -81,6 +88,55 @@ impl ModelManager {
             config,
             loaded: Arc::new(RwLock::new(HashMap::new())),
             states: Arc::new(RwLock::new(HashMap::new())),
+            load_lock: Arc::new(tokio::sync::Mutex::new(())),
+        }
+    }
+
+    fn active_model_path(&self) -> PathBuf {
+        self.config.data_dir.join(ACTIVE_MODEL_FILENAME)
+    }
+
+    /// The model that was loaded when Fyr last ran, if its file still exists.
+    fn read_active_model(&self) -> Option<String> {
+        let raw = std::fs::read_to_string(self.active_model_path()).ok()?;
+        let filename = raw.trim().to_string();
+        if validate_model_filename(&filename).is_err() {
+            return None;
+        }
+        self.config.models_dir().join(&filename).is_file().then_some(filename)
+    }
+
+    fn write_active_model(&self, filename: Option<&str>) {
+        let path = self.active_model_path();
+        let result = match filename {
+            Some(name) => std::fs::write(&path, format!("{name}\n")),
+            None => match std::fs::remove_file(&path) {
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                other => other,
+            },
+        };
+        if let Err(error) = result {
+            warn!("Could not update {}: {}", path.display(), error);
+        }
+    }
+
+    /// Load the model that was loaded before the last shutdown, so the
+    /// Assistant works again after a restart or power cut without an admin
+    /// visiting the page (guests cannot load models in password mode).
+    ///
+    /// The marker is removed before loading and written back only on
+    /// success: if loading the model kills the process (out of memory), the
+    /// next start does not try again.
+    pub async fn restore_active_model(&self) {
+        let Some(filename) = self.read_active_model() else {
+            self.write_active_model(None);
+            return;
+        };
+        self.write_active_model(None);
+        info!("Loading assistant model {} (loaded before the last shutdown)", filename);
+        match self.load_model(&filename).await {
+            Ok(()) => info!("Assistant model {} is ready", filename),
+            Err(error) => warn!("Could not load assistant model {} again: {}", filename, error),
         }
     }
 
@@ -195,13 +251,33 @@ impl ModelManager {
         .map_err(|e| ModelError::Internal(format!("model import task failed: {}", e)))?
     }
 
+    /// Load `filename`, replacing any other loaded model. Only one model is
+    /// kept in memory: two would easily exceed the RAM of the small machines
+    /// Fyr runs on. Loading an already loaded model is a no-op.
     pub async fn load_model(&self, filename: &str) -> Result<(), ModelError> {
         validate_model_filename(filename)?;
         let model_path = self.config.models_dir().join(filename);
+        let _load_guard = self.load_lock.lock().await;
+
+        let already_loaded = self.loaded.read().await.contains_key(filename);
+        if already_loaded {
+            return Ok(());
+        }
+
         {
+            // Free the previous model before reading the next one, so peak
+            // memory is one model, not two. A request still answering with
+            // the old model keeps its weights until it finishes.
+            let mut loaded_models = self.loaded.write().await;
             let mut states = self.states.write().await;
+            for previous in loaded_models.keys() {
+                info!("Unloading assistant model {} to load {}", previous, filename);
+                states.insert(previous.clone(), (ModelLoadState::Unloaded, None));
+            }
+            loaded_models.clear();
             states.insert(filename.to_string(), (ModelLoadState::Loading, None));
         }
+        self.write_active_model(None);
 
         // Parsing GGUF and materializing quantized weights can take many
         // seconds; run it on the blocking pool so tiles, books and status
@@ -223,8 +299,8 @@ impl ModelManager {
                     filename.to_string(),
                     (ModelLoadState::Ready, validation_reason),
                 );
-                if !supports_inference {
-                    return Ok(());
+                if supports_inference {
+                    self.write_active_model(Some(filename));
                 }
                 Ok(())
             }
@@ -240,10 +316,14 @@ impl ModelManager {
     }
 
     pub async fn unload_model(&self, filename: &str) {
+        let _load_guard = self.load_lock.lock().await;
         let mut loaded = self.loaded.write().await;
-        loaded.remove(filename);
+        let was_loaded = loaded.remove(filename).is_some();
         let mut states = self.states.write().await;
         states.insert(filename.to_string(), (ModelLoadState::Unloaded, None));
+        if was_loaded {
+            self.write_active_model(None);
+        }
     }
 
     pub async fn health(&self, filename: &str) -> ModelHealthResponse {
@@ -660,6 +740,9 @@ pub enum InferEvent {
     Waiting,
     /// Streamed text (answer, reasoning tags, or an error message).
     Token(String),
+    /// Generation stopped at `max_tokens` instead of the model ending its
+    /// reply, so the answer is probably cut off. Sent last, at most once.
+    LengthLimit,
 }
 
 /// How often a request waiting for the model checks whether its client is
@@ -805,6 +888,7 @@ where
 
         timing.mark_prefill_done(token_ids.len());
 
+        let mut reached_length_limit = true;
         for _ in 0..max_tokens {
             // A delta is not sent for every token (reasoning tags, partial
             // UTF-8), so a failed send alone would notice a disconnect late.
@@ -825,6 +909,7 @@ where
             };
 
             if eos_token_ids.contains(&next_token) {
+                reached_length_limit = false;
                 break;
             }
 
@@ -832,6 +917,7 @@ where
             token_ids.push(next_token);
 
             if is_repeating(&token_ids) {
+                reached_length_limit = false;
                 break;
             }
 
@@ -868,6 +954,7 @@ where
             }
 
             if stop_at.is_some() {
+                reached_length_limit = false;
                 break;
             }
 
@@ -896,6 +983,8 @@ where
 
         if think_filter.in_reasoning() {
             let _ = tx.blocking_send(InferEvent::Token(format!("</think>{REASONING_EXHAUSTED_NOTICE}")));
+        } else if reached_length_limit {
+            let _ = tx.blocking_send(InferEvent::LengthLimit);
         }
     })
 }
@@ -1229,6 +1318,7 @@ mod tests {
         ThinkRoute,
     };
     use crate::ai::error::ModelError;
+    use crate::ai::types::ModelLoadState;
 
     // --- format_chat_prompt ---
 
@@ -1555,6 +1645,39 @@ mod tests {
             manager.infer_stream("missing.gguf", request).await,
             Err(ModelError::NotLoaded(_))
         ));
+    }
+
+    #[tokio::test]
+    async fn restore_drops_marker_for_missing_or_broken_model() {
+        let dir = std::env::temp_dir().join(format!("fyr-manager-tests-{}", uuid::Uuid::new_v4()));
+        let config = types::Config::default_with_data_dir(&dir);
+        std::fs::create_dir_all(config.models_dir()).unwrap();
+        let marker = dir.join(super::ACTIVE_MODEL_FILENAME);
+        let manager = super::ModelManager::new(std::sync::Arc::new(config.clone()));
+
+        // Nothing recorded: nothing happens.
+        manager.restore_active_model().await;
+        assert!(!marker.exists());
+
+        // The recorded model was deleted.
+        std::fs::write(&marker, "gone.gguf\n").unwrap();
+        manager.restore_active_model().await;
+        assert!(!marker.exists());
+
+        // Not a plain filename.
+        std::fs::write(&marker, "../escape.gguf\n").unwrap();
+        manager.restore_active_model().await;
+        assert!(!marker.exists());
+
+        // The model fails to load (here: not a GGUF file). The marker stays
+        // removed, so a model that cannot load is not retried on every start.
+        std::fs::write(config.models_dir().join("broken.gguf"), b"not a gguf").unwrap();
+        std::fs::write(&marker, "broken.gguf\n").unwrap();
+        manager.restore_active_model().await;
+        assert!(!marker.exists());
+        assert!(matches!(manager.health("broken.gguf").await.state, ModelLoadState::Error));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

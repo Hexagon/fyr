@@ -32,6 +32,7 @@
     },
     "useLibraryHint": "Search your offline books (ZIM, EPUB, Markdown) and answer with numbered sources",
     "useLibrary": "Use library",
+    "sendShortcut": "Send (Ctrl+Enter or ⌘+Enter)",
     "send": "Send",
     "stop": "Stop",
     "restart": "Restart Conversation",
@@ -60,6 +61,7 @@
       "connectionLost": "The connection to the server was lost. Send the message again to retry.",
       "generation": "Generation failed: {error}"
     },
+    "lengthLimited": "The answer reached the length limit and may be cut off. Ask the model to continue, or choose Creative mode for longer answers.",
     "sourceN": "Source {n}"
   }
 }
