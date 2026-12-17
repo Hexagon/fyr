@@ -102,3 +102,12 @@ describe('style builders', () => {
     expect(line.type).toBe('line')
   })
 })
+
+describe('labelTextField', () => {
+  it('prefers the UI language, then the local name', async () => {
+    const { labelTextField } = await import('./style.js')
+    expect(labelTextField('en')).toEqual(['coalesce', ['get', 'name:en'], ['get', 'name_en'], ['get', 'name']])
+    expect(labelTextField('sv-SE', { withRef: true })).toEqual(['coalesce', ['get', 'name:sv'], ['get', 'name_sv'], ['get', 'name'], ['get', 'ref']])
+    expect(labelTextField('')[1]).toEqual(['get', 'name:en'])
+  })
+})

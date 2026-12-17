@@ -87,11 +87,30 @@ export const resolveSourceLayers = (availableLayers) => {
 }
 
 /**
+ * MapLibre expression for a feature's label: the name in `language`
+ * (`name:sv` in Protomaps/OpenMapTiles, `name_en`/`name_de` in Shortbread),
+ * falling back to the local name. Road labels fall back to the road number.
+ */
+export const labelTextField = (language = 'en', { withRef = false } = {}) => {
+  const lang = String(language || 'en').toLowerCase().split(/[-_]/)[0] || 'en'
+  const expr = ['coalesce', ['get', `name:${lang}`], ['get', `name_${lang}`], ['get', 'name']]
+  if (withRef) expr.push(['get', 'ref'])
+  return expr
+}
+
+/** Label layers whose `text-field` follows the UI language. */
+export const LABEL_LAYERS = [
+  { id: 'road-name-layer', withRef: true },
+  { id: 'place-name-layer', withRef: false },
+  { id: 'poi-name-layer', withRef: false }
+]
+
+/**
  * Build the default vector style layer definitions (without source binding).
  * Each entry has `{ id, layer, type, minzoom?, filter?, paint?, layout? }`
  * where `layer` is the resolved source-layer name.
  */
-export const buildVectorLayerDefs = (availableLayers) => {
+export const buildVectorLayerDefs = (availableLayers, { labelLanguage = 'en' } = {}) => {
   const {
     earthSource,
     oceanSource,
@@ -481,7 +500,7 @@ export const buildVectorLayerDefs = (availableLayers) => {
         ['none', railFilter, trackRoadFilter, walkwayRoadFilter]
       ],
       layout: {
-        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name'], ['get', 'ref']],
+        'text-field': labelTextField(labelLanguage, { withRef: true }),
         'text-font': ['Open Sans Semibold', 'Arial Unicode MS Regular'],
         'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11, 15, 14],
         'symbol-placement': 'line',
@@ -500,7 +519,7 @@ export const buildVectorLayerDefs = (availableLayers) => {
       type: 'symbol',
       minzoom: 5,
       layout: {
-        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+        'text-field': labelTextField(labelLanguage),
         'text-font': ['Open Sans Semibold', 'Arial Unicode MS Bold'],
         'text-size': ['interpolate', ['linear'], ['zoom'], 5, 10, 10, 14, 14, 18],
         'text-anchor': 'center',
@@ -519,7 +538,7 @@ export const buildVectorLayerDefs = (availableLayers) => {
       type: 'symbol',
       minzoom: 12,
       layout: {
-        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
+        'text-field': labelTextField(labelLanguage),
         'text-font': ['Open Sans Regular', 'Arial Unicode MS Regular'],
         'text-size': ['interpolate', ['linear'], ['zoom'], 12, 10, 16, 13],
         'text-anchor': 'top',
@@ -541,13 +560,13 @@ export const buildVectorLayerDefs = (availableLayers) => {
  * Layers whose source-layer is not advertised by the tileset are reported in
  * `skipped` (when the tileset advertises nothing, every layer is attempted).
  */
-export const buildVectorLayers = (availableLayers, sourceId = MAP_SOURCE_ID) => {
+export const buildVectorLayers = (availableLayers, sourceId = MAP_SOURCE_ID, { labelLanguage = 'en' } = {}) => {
   const availableList = Array.isArray(availableLayers) ? availableLayers : []
   const available = new Set(availableList)
   const layers = []
   const skipped = []
 
-  for (const layerDef of buildVectorLayerDefs(availableList)) {
+  for (const layerDef of buildVectorLayerDefs(availableList, { labelLanguage })) {
     if (availableList.length > 0 && !available.has(layerDef.layer)) {
       skipped.push(layerDef)
       continue

@@ -96,6 +96,7 @@
       "unavailable": "Native ZIM parsing is unavailable for this archive with the current parser implementation."
     },
     "selectFormat": "Select an EPUB, Markdown file, PDF, or ZIM in the library.",
+    "noReader": "Fyr has no built-in reader for {format} files. You can {link} and open it in an e-book app.",
     "pickBook": "Pick a book from the library to open the reader.",
     "status": {
       "loading": "loading",

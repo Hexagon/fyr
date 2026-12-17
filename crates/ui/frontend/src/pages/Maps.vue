@@ -259,7 +259,7 @@
                     </button>
                   </div>
                   <datalist id="maps-poi-file-options">
-                    <option v-for="f in poiFileOptions" :key="f.filename" :value="f.filename" />
+                    <option v-for="f in poiFileOptions.filter((o) => isEditablePoiFile(o.filename))" :key="f.filename" :value="f.filename" />
                   </datalist>
                 </template>
                 <p v-else class="tool-hint">{{ t('maps.track.readOnly') }}</p>
@@ -336,7 +336,7 @@
               <p v-if="poiMessage" :class="poiMessage.type === 'error' ? 'tool-error' : 'tool-success'">{{ poiMessage.text }}</p>
               <template v-if="selectedPoiFile && poiData">
                 <p class="tool-hint">
-                  <template v-if="canEdit">{{ t('maps.poi.clickToPlace') }} </template>
+                  <template v-if="canEditPoi">{{ t('maps.poi.clickToPlace') }} </template>
                   {{ t('maps.poi.featuresLoaded', { count: poiData.features.length }, poiData.features.length) }}
                 </p>
                 <div v-if="pendingPoiCoords" class="poi-name-row">
@@ -352,15 +352,19 @@
                   <button class="tool-btn-secondary" :disabled="!pendingPoiName.trim()" @click="confirmPoi">{{ t('maps.poi.add') }}</button>
                   <button class="tool-btn-icon" @click="cancelPoi" :title="t('common.cancel')" :aria-label="t('common.cancel')">✕</button>
                 </div>
+                <p v-if="!selectedPoiEditable" class="tool-hint">{{ t('maps.poi.readOnlyFormat') }}</p>
                 <div v-if="poiData.features.length > 0" class="poi-list">
-                  <div v-for="(feat, idx) in poiData.features" :key="idx" class="poi-list-item">
+                  <div v-for="(feat, idx) in poiData.features.slice(0, POI_LIST_LIMIT)" :key="idx" class="poi-list-item">
                     <button class="poi-list-name" @click="zoomToFeature(feat)" :title="t('maps.poi.show', { name: featureLabel(feat) })">
                       {{ featureIcon(feat) }} {{ featureLabel(feat) }}
                     </button>
-                    <button v-if="canEdit" class="poi-remove-btn" @click="removePoi(idx)" :title="t('common.remove')" :aria-label="t('common.remove')">✕</button>
+                    <button v-if="canEditPoi" class="poi-remove-btn" @click="removePoi(idx)" :title="t('common.remove')" :aria-label="t('common.remove')">✕</button>
                   </div>
+                  <p v-if="poiData.features.length > POI_LIST_LIMIT" class="tool-hint">
+                    {{ t('maps.poi.moreFeatures', { count: poiData.features.length - POI_LIST_LIMIT }) }}
+                  </p>
                 </div>
-                <div v-if="canEdit" class="poi-save-row">
+                <div v-if="canEditPoi" class="poi-save-row">
                   <button
                     class="tool-btn"
                     :class="{ saved: !poiDirty }"
@@ -370,7 +374,7 @@
                     {{ poiSaving ? t('maps.saving') : poiDirty ? t('maps.poi.saveChanges') : `${t('maps.poi.saved')} ✓` }}
                   </button>
                 </div>
-                <p v-else-if="poiDirty" class="tool-hint">{{ t('maps.poi.readOnly') }}</p>
+                <p v-else-if="poiDirty && !canEdit" class="tool-hint">{{ t('maps.poi.readOnly') }}</p>
               </template>
             </div>
           </div>
@@ -435,7 +439,8 @@ import {
   uniquePoiFilename,
   slugifyFilename,
   makePointFeature,
-  buildMeasureGeoJSON
+  buildMeasureGeoJSON,
+  isEditablePoiFile
 } from '../modules/maps/poi'
 import {
   MEASURE_SOURCE_ID,
@@ -448,7 +453,9 @@ import {
   buildMeasureLayers,
   buildPoiLayers,
   poiLayerIds,
-  buildTrackLayers
+  buildTrackLayers,
+  labelTextField,
+  LABEL_LAYERS
 } from '../modules/maps/style'
 import { formatCoordinate, formatDecimal, formatDms, parseCoordinate } from '../modules/maps/coords'
 import { parseMapsQuery, buildMapsQuery, deepLinkKey, DEFAULT_POINT_ZOOM } from '../modules/maps/deepLink'
@@ -493,6 +500,11 @@ const layerToggles = [
 // Saving POI files is admin-gated server-side (PUT /api/poi is protected);
 // hide the save/create/edit affordances for guests. Reactive on auth state.
 const canEdit = computed(() => !isAdminLocked())
+// FlatGeobuf (.fgb) files are shown but cannot be saved back; only GeoJSON can.
+const selectedPoiEditable = computed(() => !selectedPoiFile.value || isEditablePoiFile(selectedPoiFile.value))
+const canEditPoi = computed(() => canEdit.value && selectedPoiEditable.value)
+// Long POI files (large FlatGeobuf datasets) list only their first entries.
+const POI_LIST_LIMIT = 500
 
 // Tools state
 const activeTool = ref('none') // 'none' | 'measure' | 'poi'
@@ -971,7 +983,7 @@ const toggleLayer = (groupName) => {
 const updateCursor = () => {
   if (!mapInstance) return
   const placing = activeTool.value === 'measure' ||
-    (activeTool.value === 'poi' && canEdit.value && Boolean(selectedPoiFile.value && poiData.value))
+    (activeTool.value === 'poi' && canEditPoi.value && Boolean(selectedPoiFile.value && poiData.value))
   mapInstance.getCanvas().style.cursor = placing ? 'crosshair' : ''
 }
 
@@ -1231,7 +1243,7 @@ const createPoiFile = async () => {
 }
 
 const onPoiClick = (e) => {
-  if (!canEdit.value || !selectedPoiFile.value || !poiData.value) return
+  if (!canEditPoi.value || !selectedPoiFile.value || !poiData.value) return
   if (pendingPoiCoords.value) return
   pendingPoiCoords.value = [e.lngLat.lng, e.lngLat.lat]
   pendingPoiName.value = ''
@@ -1314,8 +1326,9 @@ const onGpxFileSelected = async (event) => {
     return
   }
 
-  if (!selectedPoiFile.value || !poiData.value) {
-    // Import into a new, not yet saved file named after the GPX.
+  if (!selectedPoiFile.value || !poiData.value || !selectedPoiEditable.value) {
+    // Import into a new, not yet saved file named after the GPX (also when
+    // a read-only FlatGeobuf file is selected).
     const existing = poiFileOptions.value.map((f) => f.filename)
     const filename = uniquePoiFilename(result.name || file.name, existing)
     localPoiFiles.value = [...localPoiFiles.value, filename]
@@ -1353,7 +1366,7 @@ const exportPoiGeoJson = () => {
 const onMapClick = (e) => {
   if (activeTool.value === 'measure') {
     onMeasureClick(e)
-  } else if (activeTool.value === 'poi' && canEdit.value && selectedPoiFile.value && poiData.value) {
+  } else if (activeTool.value === 'poi' && canEditPoi.value && selectedPoiFile.value && poiData.value) {
     onPoiClick(e)
   } else {
     showPointPopup(e)
@@ -1458,7 +1471,7 @@ const initializeMap = async () => {
     map.on('load', async () => {
       try {
         const currentMap = selectedMap.value
-        const mode = await loadMapSource(map, currentMap.filename, { origin: window.location.origin })
+        const mode = await loadMapSource(map, currentMap.filename, { origin: window.location.origin, labelLanguage: locale.value })
         // The user may have switched maps while the archive header was loading.
         if (mapInstance !== map) return
 
@@ -1488,6 +1501,9 @@ const initializeMap = async () => {
     })
 
     map.on('error', (event) => {
+      // A tile the archive does not contain (sparse MBTiles extracts, panning
+      // past the map's coverage) is normal; MapLibre shows the parent tile.
+      if (event?.error?.status === 404) return
       mapError.value = t('maps.errors.renderer')
       console.error('Map error:', event?.error || event)
     })
@@ -1519,6 +1535,14 @@ const cleanupMap = () => {
   }
   cursorLngLat.value = null
 }
+
+// Map labels follow the UI language (name:sv, …) and fall back to the local name.
+watch(locale, (language) => {
+  if (!mapInstance || !mapReady) return
+  for (const { id, withRef } of LABEL_LAYERS) {
+    if (mapInstance.getLayer(id)) mapInstance.setLayoutProperty(id, 'text-field', labelTextField(language, { withRef }))
+  }
+})
 
 watch(selectedMap, (newMap) => {
   if (newMap) {

@@ -4,6 +4,12 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 
 ## [Unreleased]
 
+### Added
+- Maps: FlatGeobuf (`.fgb`) POI files are drawn on the map and listed in the POI panel (read-only; download as GeoJSON to edit). Before, they were accepted but showed up empty.
+- Maps: vector map labels follow Fyr's language (`name:sv`, Shortbread `name_en`/`name_de`), falling back to the local name, and update when the language is switched.
+- Maps: PMTiles archives with MapLibre Tiles (MLT, tile type 6) are decoded.
+- Library: opening a `.mobi` file says there is no built-in reader and offers the file as a download, instead of asking to pick an EPUB, Markdown, PDF or ZIM.
+
 ### Changed
 - fyr.guide: the feature list and FAQ cover search and Messages, and the environment variable tables list `FYR_MESSAGING`, `FYR_FULLTEXT`, `FYR_PLACES` and `FYR_AI_THREADS`.
 - Assistant: answers cut off at the mode's maximum length get a note saying so, instead of ending mid-sentence without explanation.
@@ -24,6 +30,9 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Assistant: after a restart or power cut, Fyr loads the last loaded model again by itself. Before, guests in password mode could not use the Assistant until an admin opened the page. A model that failed to load is not retried on the next start.
 - Settings: **Download backup** was always disabled.
 - Search and library: PDF placeholder titles such as "untitled" are ignored, so the filename is shown instead.
+- Maps: MBTiles maps went blank when zoomed in past the archive's `maxzoom` (Fyr assumed z14 for vector and z19 for raster). The archive's own zoom range is used now and the deepest tiles are enlarged.
+- Maps: MBTiles files without a `format` entry (MBTiles 1.0/1.1, some converters) were served as vector tiles even when they held PNG/JPEG images; the format is now detected from the tiles, and upper-case values such as `PNG` or `jpeg` are understood.
+- Maps: a tile missing from a sparse map no longer shows the "renderer error" banner.
 
 ## [1.0.0-beta.4] - 2026-12-05
 

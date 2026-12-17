@@ -1,6 +1,7 @@
 import axios from 'axios'
 import { buildSearchParams } from '../modules/search/searchResults.js'
 import { parseSourcesEvent } from './citations.js'
+import { flatGeobufToGeoJSON, isFlatGeobuf } from '../modules/maps/poi.js'
 import { t } from '../i18n/index.js'
 
 const API_BASE = '/api'
@@ -258,6 +259,13 @@ export const apiService = {
     return { data: mapContentArray(response.data.value || response.data) }
   },
   readPoi: async (filename) => {
+    if (isFlatGeobuf(filename)) {
+      const response = await axios.get(`/data/poi/${encodeURIComponent(filename)}`, {
+        timeout: REQUEST_TIMEOUT_MS,
+        responseType: 'arraybuffer'
+      })
+      return flatGeobufToGeoJSON(response.data)
+    }
     const response = await axios.get(`/data/poi/${encodeURIComponent(filename)}`, {
       timeout: REQUEST_TIMEOUT_MS,
       headers: { Accept: 'application/json' }

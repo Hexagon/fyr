@@ -376,6 +376,12 @@
 
             </div>
 
+            <div v-else-if="unifiedReaderStatus === 'unsupported format'" class="status-card status-warning">
+              <i18n-t keypath="books.noReader" scope="global">
+                <template #format>{{ selectedFileExtension }}</template>
+                <template #link><a :href="selectedBookUrl" download>{{ t('books.pdf.downloadLink') }}</a></template>
+              </i18n-t>
+            </div>
             <div v-else-if="unifiedReaderStatus !== 'idle' && !unifiedReaderStatus.startsWith('loading')" class="status-card status-warning">
               {{ t('books.selectFormat') }}
             </div>
@@ -529,6 +535,15 @@ const filteredBooks = computed(() => {
     const titleMatch = book.title ? book.title.toLowerCase().includes(query) : false
     return nameMatch || titleMatch
   })
+})
+
+// Files without a built-in reader (MOBI) are offered as a download instead.
+const selectedBookUrl = computed(() => (selectedBook.value?.filename
+  ? `/docs/books/${encodeURIComponent(selectedBook.value.filename)}`
+  : ''))
+const selectedFileExtension = computed(() => {
+  const match = /\.([a-z0-9]+)$/i.exec(selectedBook.value?.filename || '')
+  return match ? match[1].toUpperCase() : ''
 })
 
 const selectedPdfUrl = computed(() => {

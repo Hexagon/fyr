@@ -106,6 +106,8 @@
       "saveChanges": "Spara ändringar",
       "saved": "Sparat",
       "readOnly": "Skrivskyddat läge: importerade data visas men sparas inte.",
+      "readOnlyFormat": "FlatGeobuf-filer visas skrivskyddade. Ladda ned som GeoJSON för att redigera data.",
+      "moreFeatures": "…och {count} till (listas inte)",
       "unnamed": "(namnlös)",
       "confirmDiscard": "Kasta osparade ändringar i {file}?",
       "createFailed": "Det gick inte att skapa filen: {error}",
