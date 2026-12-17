@@ -132,14 +132,26 @@ fn format_supports_search(format: &str) -> bool {
 // ---------------------------------------------------------------------------
 
 /// Extract the human-readable title from a book file.
+/// Placeholder metadata (e.g. "untitled" from many PDF generators) yields
+/// `None`, so callers fall back to the filename.
 pub fn extract_title(path: &Path, format: &str) -> Option<String> {
-    match format {
+    let title = match format {
         "epub" => extract_epub_title(path),
         "zim" => extract_zim_title(path),
         "pdf" => extract_pdf_title(path),
         "md" => extract_markdown_title(path),
         _ => None,
-    }
+    }?;
+    (!is_placeholder_title(&title)).then_some(title)
+}
+
+/// True for empty or generator-default titles that say nothing about the book.
+fn is_placeholder_title(title: &str) -> bool {
+    let t = title.trim().to_ascii_lowercase();
+    matches!(
+        t.as_str(),
+        "" | "untitled" | "untitled document" | "no title" | "unknown"
+    )
 }
 
 /// Extract the author from a book file.
@@ -1070,6 +1082,19 @@ mod tests {
         let results = search_markdown(&path, "test", 10).unwrap();
         assert_eq!(results.len(), 1);
         assert!(results[0].snippet.as_deref().unwrap().contains("test"));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn ignores_placeholder_titles() {
+        assert!(is_placeholder_title("untitled"));
+        assert!(is_placeholder_title("  Untitled Document "));
+        assert!(is_placeholder_title(""));
+        assert!(!is_placeholder_title("Untitled Goose Field Guide"));
+
+        let path = std::env::temp_dir().join("fyr-test-placeholder-title.pdf");
+        std::fs::write(&path, b"%PDF-1.4\n1 0 obj << /Title (untitled) >> endobj\n").unwrap();
+        assert_eq!(extract_title(&path, "pdf"), None);
         let _ = std::fs::remove_file(&path);
     }
 

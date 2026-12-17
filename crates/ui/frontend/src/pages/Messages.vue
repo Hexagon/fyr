@@ -15,7 +15,7 @@
               :aria-current="channel.id === activeId ? 'true' : undefined"
               @click="selectChannel(channel.id)"
             >
-              <span class="channel-icon" aria-hidden="true">{{ channel.kind === 'public' ? '📌' : '🔒' }}</span>
+              <Icon class="channel-icon" :name="channel.kind === 'public' ? 'pushpin' : 'lock'" :size="16" />
               <span class="channel-name">{{ channel.label }}</span>
               <span v-if="channel.kind === 'public' && board.unread && activeId !== channel.id" class="badge">{{ board.unread }}</span>
               <span v-if="channel.kind === 'encrypted' && !channel.remembered" class="channel-session" :title="t('messages.notRemembered')">{{ t('messages.session') }}</span>
@@ -24,7 +24,7 @@
         </ul>
 
         <details class="join-details" :open="channels.length === 1">
-        <summary>🔒 {{ t('messages.join.summary') }}</summary>
+        <summary><Icon name="lock" :size="15" /> {{ t('messages.join.summary') }}</summary>
         <form class="join-form" @submit.prevent="joinChannel" autocomplete="off">
           <label>
             <span>{{ t('messages.join.name') }}</span>
@@ -52,7 +52,7 @@
         </details>
 
         <details class="join-details">
-          <summary>🔑 {{ t('messages.keys.summary') }}</summary>
+          <summary><Icon name="key" :size="15" /> {{ t('messages.keys.summary') }}</summary>
           <div class="join-form">
             <p class="hint">{{ t('messages.keys.intro') }}</p>
             <label>
@@ -138,7 +138,7 @@
         </div>
 
         <div v-if="activeChannel?.kind === 'public' && pinned.length" class="pinned">
-          <h4>📌 {{ t('messages.pinned') }}</h4>
+          <h4><Icon name="pushpin" :size="15" /> {{ t('messages.pinned') }}</h4>
           <article v-for="m in pinned" :key="`p${m.id}`" class="pinned-item">
             <span v-if="m.category" class="chip" :class="`chip-${m.category}`">{{ categoryLabel(m.category) }}</span>
             <strong>{{ m.nick }}</strong>:
@@ -167,11 +167,11 @@
                 <span class="nick">{{ m.nick }}</span>
                 <span v-if="m.category" class="chip" :class="`chip-${m.category}`">{{ categoryLabel(m.category) }}</span>
                 <time :datetime="new Date(m.created_at).toISOString()">{{ timeLabel(m.created_at) }}</time>
-                <span v-if="m.pinned" :title="t('messages.pinned')" :aria-label="t('messages.pinned')">📌</span>
+                <span v-if="m.pinned" class="pin-mark" role="img" :title="t('messages.pinned')" :aria-label="t('messages.pinned')"><Icon name="pushpin" :size="14" /></span>
               </div>
               <p v-if="m.undecryptable" class="text muted">{{ t('messages.undecryptable') }}</p>
               <p v-else class="text"><template v-for="(seg, i) in linkify(m.text)" :key="i"><a v-if="seg.type === 'link'" :href="seg.href" target="_blank" rel="noopener noreferrer nofollow">{{ seg.text }}</a><span v-else>{{ seg.text }}</span></template></p>
-              <router-link v-if="m.lat != null && m.lng != null" class="location" :to="mapsLink({ lat: m.lat, lng: m.lng, label: m.text })">📍 {{ formatCoords(m.lat, m.lng) }}</router-link>
+              <router-link v-if="m.lat != null && m.lng != null" class="location" :to="mapsLink({ lat: m.lat, lng: m.lng, label: m.text })"><Icon name="pin" :size="14" /> {{ formatCoords(m.lat, m.lng) }}</router-link>
               <div v-if="config.can_moderate" class="mod-actions">
                 <button v-if="activeChannel?.kind === 'public'" type="button" class="link-btn" @click="setPinned(m, !m.pinned)">{{ m.pinned ? t('messages.unpin') : t('messages.pin') }}</button>
                 <button type="button" class="link-btn danger" @click="deleteMessage(m)">{{ t('common.delete') }}</button>
@@ -195,7 +195,7 @@
               <option value="">{{ t('messages.composer.chat') }}</option>
               <option v-for="c in CATEGORIES" :key="c" :value="c">{{ categoryLabel(c) }}</option>
             </select>
-            <button type="button" class="btn btn-ghost" @click="toggleLocation">{{ draft.location ? `📍 ${formatCoords(draft.location.lat, draft.location.lng)} ✕` : `📍 ${t('messages.composer.addLocation')}` }}</button>
+            <button type="button" class="btn btn-ghost" @click="toggleLocation"><Icon name="pin" :size="15" /> {{ draft.location ? `${formatCoords(draft.location.lat, draft.location.lng)} ✕` : t('messages.composer.addLocation') }}</button>
             <select v-if="activeChannel.kind === 'public'" v-model.number="draft.ttlDays" :aria-label="t('messages.composer.keepFor')">
               <option :value="1">{{ t('messages.composer.keepDays', { count: 1 }, 1) }}</option>
               <option :value="7">{{ t('messages.composer.keepDays', { count: 7 }, 7) }}</option>
@@ -220,7 +220,7 @@
           <p class="composer-foot">
             <span>{{ charCount(draft.text) }}/{{ config.limits.max_text_chars }}</span>
             <span v-if="activeChannel.kind === 'public'">{{ t('messages.composer.public') }}</span>
-            <span v-else>🔒 {{ t('messages.composer.e2e') }}</span>
+            <span v-else><Icon name="lock" :size="13" /> {{ t('messages.composer.e2e') }}</span>
           </p>
           <p v-if="sendError" class="form-error" role="alert">{{ sendError }}</p>
         </form>
@@ -238,6 +238,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { renderSVG } from 'uqr'
 import { useI18n } from 'vue-i18n'
+import Icon from '../components/Icon.vue'
 import { errorText } from '../i18n/index.js'
 import { apiService } from '../services/api'
 import { useAuthState } from '../services/auth'

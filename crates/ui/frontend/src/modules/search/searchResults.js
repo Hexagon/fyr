@@ -26,14 +26,15 @@ export const KIND_LABEL_KEYS = {
 /** Translated group heading for a result kind. */
 export const kindLabel = (kind) => t(KIND_LABEL_KEYS[kind] || 'search.kind.other')
 
+// Names from components/Icon.vue.
 export const KIND_ICONS = {
-  book: '📚',
-  article: '📄',
-  article_text: '📝',
-  content: '🔎',
-  map: '🗺️',
-  place: '🧭',
-  poi: '📍'
+  book: 'book',
+  article: 'file',
+  article_text: 'file-text',
+  content: 'search',
+  map: 'map',
+  place: 'compass',
+  poi: 'pin'
 }
 
 // Filter chips on the search page; `kinds` is sent to the API.
@@ -157,7 +158,7 @@ export function groupResults(results) {
       groups.set(kind, {
         kind,
         label: kindLabel(kind),
-        icon: KIND_ICONS[kind] || '•',
+        icon: KIND_ICONS[kind] || 'search',
         best: -Infinity,
         items: []
       })

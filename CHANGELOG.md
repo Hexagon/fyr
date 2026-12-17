@@ -8,6 +8,13 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - fyr.guide: the feature list and FAQ cover search and Messages, and the environment variable tables list `FYR_MESSAGING`, `FYR_FULLTEXT`, `FYR_PLACES` and `FYR_AI_THREADS`.
 - Assistant: answers cut off at the mode's maximum length get a note saying so, instead of ending mid-sentence without explanation.
 - Assistant: the chat no longer jumps to the bottom on every streamed word while you scroll up to read, and ⌘+Enter sends on macOS like Ctrl+Enter.
+- UI: Content Manager lists files as compact cards on phones, so **Download** and **Delete** no longer scroll out of view.
+- UI: Tools converters take two rows instead of four on phones and sit two per row on wide screens.
+- UI: Settings is narrower on wide screens; the developer-facing module state editor moved into a collapsed **Advanced** section and the "shared module bus" note is gone.
+- UI: the Overview storage bar separates Fyr's own files from other files on the disk.
+- UI: the Assistant says "No model yet" with a hint when no model is installed, instead of repeating "select a model" twice.
+- UI: Messages and Search use the app's line icons instead of emoji.
+- Accessibility: higher contrast for faint text (bottom bar, tile hints) and search highlights, a page heading and browser tab title per page, valid ARIA in search results, and safe-area padding for notched phones in landscape.
 
 ### Fixed
 - Curated catalog: upgrades now replace `DATA_DIR/curated-content.json` with the new bundled catalog if you have not edited it, so new models reach existing installations without deleting the file. Edited catalogs are kept, and startup logs once that a newer catalog is available (#99).
@@ -15,6 +22,8 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - `hexagon/fyr:dev` images are published again after each merge to `dev`. The Dev Release workflow failed on every arm64 build since it ran on closed pull requests, which may not write to the build cache.
 - Assistant: choosing another model no longer keeps the previous one in memory as well. Fyr now holds one model at a time and frees the old one before loading the next, so switching models on an 8 GB machine no longer runs out of RAM. Deleting a loaded model in Content Manager also unloads it.
 - Assistant: after a restart or power cut, Fyr loads the last loaded model again by itself. Before, guests in password mode could not use the Assistant until an admin opened the page. A model that failed to load is not retried on the next start.
+- Settings: **Download backup** was always disabled.
+- Search and library: PDF placeholder titles such as "untitled" are ignored, so the filename is shown instead.
 
 ## [1.0.0-beta.4] - 2026-12-05
 

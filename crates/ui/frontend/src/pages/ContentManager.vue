@@ -67,10 +67,10 @@
             </thead>
             <tbody>
               <tr v-for="file in visibleFiles" :key="`${file.filename}-${file.path}`">
-                <td>{{ file.filename }}</td>
-                <td>{{ formatBytes(file.size || 0) }}</td>
-                <td>{{ formatDate(file.modified) }}</td>
-                <td v-if="showIndexColumn" class="index-cell">
+                <td class="name-cell">{{ file.filename }}</td>
+                <td class="meta-cell">{{ formatBytes(file.size || 0) }}</td>
+                <td class="meta-cell">{{ formatDate(file.modified) }}</td>
+                <td v-if="showIndexColumn" class="index-cell" :data-label="t('content.columns.fulltext')">
                   <template v-if="isZimFilename(file.filename)">
                     <span
                       class="index-pill"
@@ -99,7 +99,7 @@
                     </span>
                   </template>
                 </td>
-                <td v-if="showPlacesColumn" class="index-cell">
+                <td v-if="showPlacesColumn" class="index-cell" :data-label="t('content.columns.places')">
                   <template v-if="isMapFilename(file.filename)">
                     <span
                       class="index-pill"
@@ -1691,5 +1691,90 @@ onUnmounted(() => {
 
 .sha256-input {
   font-family: monospace;
+}
+
+/* Phones: each file row becomes a compact card (name, then size and date,
+   then index status and actions) so the action buttons never scroll out of
+   view. */
+@media (max-width: 640px) {
+  .search-wrap {
+    width: 100%;
+  }
+
+  .search-input {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .sort-select {
+    flex: 1 1 auto;
+  }
+
+  .file-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .file-table,
+  .file-table tbody,
+  .file-table tr,
+  .file-table td {
+    display: block;
+  }
+
+  .file-table tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    row-gap: 0.4rem;
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .file-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .file-table td {
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .file-table .name-cell {
+    flex: 1 1 100%;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .file-table .meta-cell {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  .file-table .index-cell {
+    flex: 1 1 100%;
+    white-space: normal;
+  }
+
+  .file-table .index-cell:empty {
+    display: none;
+  }
+
+  .file-table .index-cell::before {
+    content: attr(data-label);
+    margin-right: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .file-table .actions-cell {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    margin-top: 0.15rem;
+  }
 }
 </style>
