@@ -9,10 +9,12 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Maps: vector map labels follow Fyr's language (`name:sv`, Shortbread `name_en`/`name_de`), falling back to the local name, and update when the language is switched.
 - Maps: PMTiles archives with MapLibre Tiles (MLT, tile type 6) are decoded.
 - Library: opening a `.mobi` file says there is no built-in reader and offers the file as a download, instead of asking to pick an EPUB, Markdown, PDF or ZIM.
+- Assistant: a **Copy** button under each finished answer copies it as Markdown.
 
 ### Changed
 - fyr.guide: the feature list and FAQ cover search and Messages, and the environment variable tables list `FYR_MESSAGING`, `FYR_FULLTEXT`, `FYR_PLACES` and `FYR_AI_THREADS`.
 - Assistant: answers cut off at the mode's maximum length get a note saying so, instead of ending mid-sentence without explanation.
+- Assistant: follow-up questions carry up to 40 earlier messages instead of 6; the server still drops the oldest ones that do not fit the model's context.
 - Assistant: the chat no longer jumps to the bottom on every streamed word while you scroll up to read, and ⌘+Enter sends on macOS like Ctrl+Enter.
 - UI: Content Manager lists files as compact cards on phones, so **Download** and **Delete** no longer scroll out of view.
 - UI: Tools converters take two rows instead of four on phones and sit two per row on wide screens.
@@ -23,6 +25,8 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Accessibility: higher contrast for faint text (bottom bar, tile hints) and search highlights, a page heading and browser tab title per page, valid ARIA in search results, and safe-area padding for notched phones in landscape.
 
 ### Fixed
+- Messages: **Copy** on the Share link works over plain `http://` on the local network. Before, it silently did nothing outside HTTPS or localhost.
+- `GET /api/reader/open` answers `.mobi` files with a descriptor (no inline reader) instead of 400.
 - Curated catalog: upgrades now replace `DATA_DIR/curated-content.json` with the new bundled catalog if you have not edited it, so new models reach existing installations without deleting the file. Edited catalogs are kept, and startup logs once that a newer catalog is available (#99).
 - Running Fyr from the repository without `DATA_DIR` no longer empties the bundled manuals in `public/data/books/` on startup.
 - `hexagon/fyr:dev` images are published again after each merge to `dev`. The Dev Release workflow failed on every arm64 build since it ran on closed pull requests, which may not write to the build cache.

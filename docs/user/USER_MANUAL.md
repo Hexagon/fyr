@@ -255,7 +255,7 @@ The last model you selected is remembered in browser storage. When you re-open t
 
 On phones and narrow windows the model library sits above the chat. Once a model is chosen it folds into a one-line bar showing the model name, so the chat comes first; tap ▾ to open the library and switch models.
 
-The conversation (including answer sources) is also kept in browser storage until you press **Restart Conversation**. **Regenerate** replaces the last answer instead of appending a duplicate question. If generation fails, the error is shown in the answer bubble; if the model was unloaded meanwhile, select it again in the model library.
+The conversation (including answer sources) is also kept in browser storage until you press **Restart Conversation**. **Regenerate** replaces the last answer instead of appending a duplicate question. **Copy** under a finished answer copies it as Markdown (also over plain `http://` on the local network). Up to the last 40 messages are sent along as context; Fyr drops the oldest ones that do not fit the model's context window. If generation fails, the error is shown in the answer bubble; if the model was unloaded meanwhile, select it again in the model library.
 
 ## 3c. Searching Everything
 Use the **Search…** box in the header (or press <kbd>/</kbd> anywhere outside a text field) and press Enter to open the **Search** page (`/search?q=...`). One query covers:
@@ -318,7 +318,7 @@ Open **Join or create an encrypted channel**, enter a channel name and a passphr
 - Use a strong passphrase — four or more random words. Anyone who captures the channel id on the network can try to guess a weak passphrase offline.
 - **Remember on this device** stores the channel keys (never the passphrase) in the browser so the channel stays in your list; **Forget** removes them. Without it the channel lasts until you close the tab.
 - **Move channel keys to another device** (below the join form) exports all remembered channel keys as a file encrypted with a passphrase you choose (at least 8 characters), and imports such a file on another device. Without that file passphrase the file is useless; a wrong passphrase or a modified file is rejected. The keys only work on the same Fyr server (or one restored from its backup, §6a), because channel ids depend on the server.
-- **Share** gives a link (`/messages#join=<name>`) and a QR code. The part after `#` never reaches the server. You can choose to include the passphrase in the link — anyone who sees that link or QR code can then read and post, so share it only in person. Opening such a link only fills in the form; the passphrase is removed from the address bar immediately.
+- **Share** gives a link (`/messages#join=<name>`) and a QR code; **Copy** puts the link on the clipboard, also over plain `http://` on the local network. The part after `#` never reaches the server. You can choose to include the passphrase in the link — anyone who sees that link or QR code can then read and post, so share it only in person. Opening such a link only fills in the form; the passphrase is removed from the address bar immediately.
 - Messages are end-to-end encrypted on your device; the server only stores scrambled data. Channels keep the newest 1000 messages and messages younger than 90 days. Channels with no messages are removed after a week of inactivity — anyone with the name and passphrase can simply create them again (**Create it again**).
 - Admins can delete a channel and its messages, but cannot read them.
 

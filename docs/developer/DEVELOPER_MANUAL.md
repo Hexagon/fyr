@@ -507,7 +507,7 @@ The library module (`crates/server/src/library.rs`) implements format-agnostic e
 
 Reader and ZIM endpoints:
 - `GET /api/reader/capabilities`
-- `GET /api/reader/open/:filename`
+- `GET /api/reader/open/:filename` (`zim`, `epub`, `md`, `pdf`; `mobi` returns a descriptor with every `supports_*` false, since there is no built-in reader)
 - `GET /api/reader/zim/:filename/meta`
 - `GET /api/reader/zim/:filename/capabilities`
 - `GET /api/reader/zim/:filename/native/article`
