@@ -9,6 +9,12 @@ on:
       - dev
   workflow_dispatch:
 
+# Several merges in a row would otherwise start parallel multi-arch builds
+# that race to push the same `dev` tags. Only the newest commit matters.
+concurrency:
+  group: release-dev
+  cancel-in-progress: true
+
 jobs:
   preflight:
     name: Dev Preflight

@@ -1052,7 +1052,7 @@ git push origin v1.0.0
 </ul>
 </li>
 <li><code>.github/workflows/release-dev.yml</code> (<strong>Dev Release</strong>)<ul>
-<li>Trigger: push to <code>dev</code> (every merged PR, and release commits) or manual dispatch. Runs the preflight and publishes the snapshot tags <code>hexagon/fyr:dev</code>, <code>dev-&lt;git-sha&gt;</code>, <code>dev-legacy</code>, <code>dev-&lt;git-sha&gt;-legacy</code> and the per-variant <code>dev-&lt;variant&gt;</code> / <code>dev-&lt;git-sha&gt;-&lt;variant&gt;</code> tags. No GitHub release, no version check.</li>
+<li>Trigger: push to <code>dev</code> (every merged PR, and release commits) or manual dispatch. Runs the preflight and publishes the snapshot tags <code>hexagon/fyr:dev</code>, <code>dev-&lt;git-sha&gt;</code>, <code>dev-legacy</code>, <code>dev-&lt;git-sha&gt;-legacy</code> and the per-variant <code>dev-&lt;variant&gt;</code> / <code>dev-&lt;git-sha&gt;-&lt;variant&gt;</code> tags. No GitHub release, no version check. A newer push to <code>dev</code> cancels a Dev Release that is still running, so only the newest commit is built.</li>
 </ul>
 </li>
 </ul>
