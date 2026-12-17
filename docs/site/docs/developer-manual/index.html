@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/img/apple-touch-icon.png">
     <link rel="manifest" href="/site.webmanifest">
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="/css/site.css?v=06137f43e4">
+    <link rel="stylesheet" href="/css/site.css?v=06667087b5">
 
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://fyr.guide/docs/developer-manual/">
@@ -1098,7 +1098,7 @@ git push origin v1.0.0
 <li>In <code>docs/site/index.html</code>, only the <code>&lt;!-- build:… --&gt;</code> regions (JSON-LD with <code>softwareVersion</code> from the workspace <code>Cargo.toml</code> and the FAQ, CTA band, footer, GitHub script) and the CSS cache-buster. Everything else on the landing page is hand-edited.</li>
 </ul>
 <p><code>npm run check</code> fails if any generated file is stale and runs <code>check-site.js</code> (one <code>&lt;h1&gt;</code>, heading order, unique title/description, canonical/OG tags, JSON-LD parsing, internal links and anchors, image alt/size, sitemap coverage, and <code>data-sync=&quot;index&quot;</code> snippets matching the landing page). PR validation runs it, so edits to the manuals, <code>Cargo.toml</code> version, <code>index.html</code> FAQ or site sources need <code>npm run build</code> and a commit of the regenerated files. The deploy workflow (<code>.github/workflows/docs-site.yml</code>) rebuilds and checks before uploading.</p>
-<p>Images: landing-page AVIF/WebP variants and <code>img/og-image.jpg</code> are generated from the source PNGs with <code>node optimize-images.js</code> after <code>npm install --no-save sharp@0.34.5</code> (not part of the regular build).</p>
+<p>Images: landing-page AVIF/WebP variants and <code>img/og-image.jpg</code> are generated from the source PNGs with <code>node optimize-images.js</code> after <code>npm install --no-save sharp@0.34.5</code> (not part of the regular build). The Interface section shows <code>screenshot-N.png</code> (desktop, 1280×720 CSS px at 2×) in a browser frame and <code>screenshot-N-mobile.png</code> (phone, 390×844 at 3×) in a phone frame; tab N is Maps, Library, Assistant, Search. Capture both sizes from a running Fyr with real content in English, then run the script on the full-size captures: it also shrinks the PNG fallbacks to 1600 / 780 px.</p>
 <h2 id="8-road-to-10-and-known-gaps">8. Road to 1.0 and Known Gaps<a class="heading-anchor" href="#8-road-to-10-and-known-gaps" aria-label="Link to this section">#</a></h2>
 <p>Fyr&#39;s 1.0 goal: a household, camp or community can run one box (Pi or homelab) as a hotspot and get maps for navigation, a searchable offline library, a local assistant grounded in that library, and local communication, with nothing that silently loses data or locks up the device.</p>
 <h3 id="delivered-in-the-10-betas">Delivered in the 1.0 betas<a class="heading-anchor" href="#delivered-in-the-10-betas" aria-label="Link to this section">#</a></h3>
@@ -1116,7 +1116,7 @@ git push origin v1.0.0
 <li><strong>Release engineering.</strong> Dev Release (<code>release-dev.yml</code>) now runs on push to <code>dev</code>; before, the <code>pull_request: closed</code> trigger got a read-only cache token and every arm64 build failed, so <code>hexagon/fyr:dev</code> was stale. Remaining: one green Dev Release and one release run with all four images, <code>docker run</code> smoke test of <code>latest</code>/<code>legacy</code> on amd64 and arm64, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.</li>
 <li><strong>Real-hardware validation on a Pi 4/5 with real data:</strong> full Wikipedia ZIM (full-text index build time and size, search and retrieval latency), place index for a country/continent extract, memory use with the recommended models, scrypt timing for encrypted channels on low-end phones, and the self-signed HTTPS &quot;accept the warning&quot; flow plus geolocation on real Android and iOS devices. The test suites only use synthetic data.</li>
 <li><strong>UI pass on phones and desktop:</strong> every page at 360 px, tablet and desktop widths, and the reader on real phones/tablets with a full Wikipedia ZIM (including the ZIM frame background below short articles in Wikipedia dark mode).</li>
-<li><strong>fyr.guide screenshots and release notes:</strong> the site screenshots date from July 2026 (old navigation, no Messages, Search or Overview, Qwen2.5 as the model). Retake them with real content after the UI pass, then write the 1.0.0 release notes from the beta changelogs.</li>
+<li><strong>Release notes:</strong> write the 1.0.0 release notes from the beta changelogs. (The fyr.guide screenshots were retaken in December 2026 with a Sweden map, the Swedish Wikipedia and LFM2.5, desktop and phone.)</li>
 </ol>
 <h3 id="after-10">After 1.0<a class="heading-anchor" href="#after-10" aria-label="Link to this section">#</a></h3>
 <ul>
