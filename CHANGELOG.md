@@ -4,6 +4,8 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 
 ## [Unreleased]
 
+## [1.0.0-beta.5] - 2026-12-17
+
 ### Added
 - Maps: FlatGeobuf (`.fgb`) POI files are drawn on the map and listed in the POI panel (read-only; download as GeoJSON to edit). Before, they were accepted but showed up empty.
 - Maps: vector map labels follow Fyr's language (`name:sv`, Shortbread `name_en`/`name_de`), falling back to the local name, and update when the language is switched.
