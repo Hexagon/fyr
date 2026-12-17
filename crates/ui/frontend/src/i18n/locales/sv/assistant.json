@@ -32,6 +32,7 @@
     },
     "useLibraryHint": "Sök i dina offlineböcker (ZIM, EPUB, Markdown) och svara med numrerade källor",
     "useLibrary": "Använd biblioteket",
+    "sendShortcut": "Skicka (Ctrl+Enter eller ⌘+Enter)",
     "send": "Skicka",
     "stop": "Stoppa",
     "restart": "Starta om samtalet",
@@ -45,12 +46,13 @@
     },
     "gate": {
       "loadingTitle": "Läser in modell",
+      "noModelsTitle": "Ingen modell än",
       "selectTitle": "Välj en modell",
       "unavailableTitle": "Modellen är inte tillgänglig",
       "notLoadedTitle": "Modellen är inte inläst",
       "selectBody": "Välj en modell i biblioteket för att börja ett samtal.",
+      "noModelsBody": "Lägg till en liten .gguf-modell i Innehållshanteraren för att chatta med ditt bibliotek offline.",
       "loadingNote": "Vänta medan modellen läses in …",
-      "selectNote": "Välj en modell i Modellbiblioteket för att fortsätta.",
       "unavailableNote": "Försök välja modellen igen, eller välj en annan.",
       "notLoadedNote": "Modellen måste läsas in innan du kan chatta."
     },
@@ -59,6 +61,7 @@
       "connectionLost": "Anslutningen till servern bröts. Skicka meddelandet igen för att försöka på nytt.",
       "generation": "Genereringen misslyckades: {error}"
     },
+    "lengthLimited": "Svaret nådde maxlängden och kan vara avkortat. Be modellen fortsätta, eller välj läget Kreativ för längre svar.",
     "sourceN": "Källa {n}"
   }
 }

@@ -59,6 +59,7 @@
     </header>
 
     <main id="page-content" class="page-content" tabindex="-1">
+      <h1 v-if="pageTitle" class="visually-hidden">{{ pageTitle }}</h1>
       <router-view />
     </main>
 
@@ -151,6 +152,13 @@ const bottomItems = computed(() => [
     ? { to: '/messages', name: 'Messages', icon: 'message', label: t('nav.messages'), badge: boardFeed.unread }
     : { to: '/search', name: 'Search', icon: 'search', label: t('common.search') }
 ])
+// Each route names itself: a screen-reader heading for the page and the
+// browser tab / task switcher title ("Bibliotek · Fyr").
+const pageTitle = computed(() => (route.meta.titleKey ? t(route.meta.titleKey) : ''))
+watch(pageTitle, (title) => {
+  document.title = title ? `${title} · Fyr` : t('app.documentTitle')
+}, { immediate: true })
+
 const moreActive = computed(() => !bottomItems.value.some((item) => item.name === route.name))
 
 const onKeydown = (event) => {
@@ -464,6 +472,8 @@ li:not(.admin-item) + .admin-item {
     height: 3.25rem;
     padding: 0 0.75rem;
     padding-top: env(safe-area-inset-top, 0px);
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
     height: calc(3.25rem + env(safe-area-inset-top, 0px));
   }
 
@@ -683,6 +693,8 @@ li:not(.admin-item) + .admin-item {
 
   .page-content {
     padding: 0.85rem 0.75rem 1.25rem;
+    padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+    padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
   }
 
   .app-footer {

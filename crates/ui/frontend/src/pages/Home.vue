@@ -112,8 +112,13 @@
         aria-valuemax="100"
         :aria-label="t('home.diskUsed')"
       >
-        <span :style="{ width: `${Math.max(usedFraction * 100, 1)}%` }"></span>
+        <span class="bar-fyr" :style="{ width: `${Math.max(fyrFraction * 100, 1)}%` }"></span>
+        <span class="bar-other" :style="{ width: `${Math.max(usedFraction - fyrFraction, 0) * 100}%` }"></span>
       </div>
+      <p v-if="usedFraction !== null" class="storage-legend" aria-hidden="true">
+        <span><i class="swatch swatch-fyr"></i>Fyr</span>
+        <span><i class="swatch swatch-other"></i>{{ t('home.storageOther') }}</span>
+      </p>
       <p v-if="lowDisk" class="storage-warning" role="status"><Icon name="alert" :size="15" />{{ t('home.lowDisk') }}</p>
       <details class="storage-details">
         <summary>{{ t('home.details') }}</summary>
@@ -232,6 +237,13 @@ const usedFraction = computed(() => {
   const free = storage.value?.free_bytes
   if (!cap || free === null || free === undefined) return null
   return Math.min(1, Math.max(0, (cap - free) / cap))
+})
+// Fyr's own share of the disk, drawn separately so "110 KB used" next to a
+// mostly full bar does not read as a contradiction.
+const fyrFraction = computed(() => {
+  const cap = storage.value?.capacity_bytes
+  if (!cap || usedFraction.value === null) return 0
+  return Math.min(usedFraction.value, (storage.value?.total_bytes || 0) / cap)
 })
 // Warn when the disk holding DATA_DIR is nearly full: downloads would fail.
 const lowDisk = computed(() => {
@@ -725,6 +737,7 @@ onBeforeUnmount(() => {
 }
 
 .storage-bar {
+  display: flex;
   height: 0.4rem;
   border-radius: var(--radius-pill);
   background: var(--surface-3);
@@ -734,12 +747,41 @@ onBeforeUnmount(() => {
 .storage-bar span {
   display: block;
   height: 100%;
-  border-radius: var(--radius-pill);
-  background: linear-gradient(90deg, var(--accent) 0%, var(--accent-strong) 100%);
 }
 
-.storage-bar.low span {
+.storage-bar .bar-fyr,
+.swatch-fyr {
+  background: var(--accent);
+}
+
+.storage-bar .bar-other,
+.swatch-other {
+  background: var(--text-faint);
+}
+
+.storage-bar.low .bar-other,
+.storage-bar.low ~ .storage-legend .swatch-other {
   background: var(--danger);
+}
+
+.storage-legend {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.storage-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.swatch {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
 }
 
 .storage-warning {

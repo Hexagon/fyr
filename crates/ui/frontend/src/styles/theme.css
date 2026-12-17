@@ -20,7 +20,7 @@
   /* Text */
   --text: #e9ecf1;
   --text-muted: #9ba4b4;
-  --text-faint: #6c7586;
+  --text-faint: #808a9b; /* >= 4.5:1 on --bg, --surface and --surface-2 */
 
   /* Accent: lighthouse amber */
   --accent: #f5a524;
@@ -120,6 +120,19 @@ textarea {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+/* Hidden visually, still read by screen readers. */
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Thin, unobtrusive scrollbars */

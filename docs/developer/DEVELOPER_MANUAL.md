@@ -39,6 +39,8 @@ Model lifecycle:
 - `ModelManager` scans `DATA_DIR/models` for `.gguf` files.
 - `ModelLoader` validates GGUF magic bytes and parses metadata.
 - Loader verifies tokenizer metadata before marking a model as ready.
+- One model at a time: `ModelManager::load_model` holds `load_lock` (loads and unloads are serialized), returns early when the model is already loaded, and drops every other loaded model *before* reading the new one, so peak RAM is one model. A request still generating with the old model keeps its weights (`Arc`) until it ends. Deleting a model file through `DELETE /api/content/models/:filename` unloads it first.
+- Restore after restart: a successful load of an inference-capable model writes its filename to `DATA_DIR/assistant-model.txt` (never served); unloading it removes the file. At startup `main` spawns `ModelManager::restore_active_model()`, which removes the marker, loads the model in the background and writes the marker back only on success. A model that kills the process while loading (OOM) is therefore not retried on every start.
 
 Performance recommendation:
 - Build release binaries with CPU tuning:
@@ -133,7 +135,7 @@ Flow (`ai_infer_stream` in `handlers.rs`):
 1. `ModelManager::ensure_inference_ready()` runs first, so an unloaded model still returns `409` (validation-only models `500`) without doing any retrieval. The old path (no `use_library`) is unchanged.
 2. `ai::retrieval::retrieve()` runs on the blocking pool inside `tokio::time::timeout(time_budget + 1.5 s)`; a timeout or panic degrades to "no sources".
 3. `ModelManager::infer_stream(filename, InferRequest { .., library })` fits the prompt (above) and returns `InferStream { sources, tokens }`. `sources` lists only the passages that survived budgeting, numbered as the model sees them.
-4. The SSE stream emits `event: sources` (JSON array) before the first `token`, then `token` events and `done` (plus `status: waiting` while another request holds the model, see below):
+4. The SSE stream emits `event: sources` (JSON array) before the first `token`, then `token` events and `done` (plus `status: waiting` while another request holds the model, see below, and `status: length_limit` right before `done` when generation stopped at `max_tokens` instead of an end-of-turn token; the UI then notes that the answer may be cut off):
 
 ```json
 [{"n":1,"title":"Gustav Vasa","source":"wikipedia_sv.zim","link":"/books?file=wikipedia_sv.zim&path=Gustav_Vasa"},
@@ -162,8 +164,9 @@ Frontend: `services/citations.js` validates the `sources` payload (internal `/�
 
 Catalog file:
 
-- Fyr seeds `DATA_DIR/curated-content.json` from the bundled `public/data/curated-content.json` when the file is missing.
-- Existing `DATA_DIR/curated-content.json` files are preserved so operators can maintain a local curated list across upgrades.
+- `Config::sync_curated_content` (called from `initialize_directories`) seeds `DATA_DIR/curated-content.json` from the bundled `public/data/curated-content.json` (embedded with `include_str!`) when the file is missing, and records the SHA-256 of the seeded catalog in `DATA_DIR/.curated-content.seed-sha256`. Hashes are taken with `\r` removed.
+- On later starts an existing file is replaced with the bundled catalog only if it is unedited: its hash equals the sidecar, or one of `LEGACY_CURATED_DEFAULT_SHA256` (every catalog shipped before the sidecar existed; installs from those versions have no sidecar). Edited files are kept; when the bundled catalog has changed since the sidecar was written, startup logs a warning once and updates the sidecar. A restored backup goes through the same check on the next start.
+- Changing the bundled catalog needs no extra step: the sidecar covers it. Do not remove entries from `LEGACY_CURATED_DEFAULT_SHA256`.
 - The frontend content manager reads `/data/curated-content.json`, shows curated entries when a category is empty, and keeps them as supplemental recommendations when local files already exist.
 - Curated entries may include an optional `download_url` field that queues a direct download from the content manager UI.
 - Curated entries with a `download_url` may also carry an optional `sha256` (64 hex chars); the content manager passes it to `POST /api/download` so the finished file is verified.
@@ -250,7 +253,7 @@ Container expectations:
 - Docker image builds frontend assets during image build and bundles generated files under `/app/public/static`.
 - The final Rust image build uses `FYR_USE_PREBUILT_FRONTEND=1` so `crates/server/build.rs` reuses those prebuilt assets instead of running `npm ci` again in the Rust builder stage.
 - Writable content directory is mounted to `/data`.
-- Startup sync overwrites `user-manual.md` and `developer-manual.md` in `DATA_DIR/books/` from image-bundled manuals.
+- Startup sync overwrites `user-manual.md` and `developer-manual.md` in `DATA_DIR/books/` from image-bundled manuals on every start. When `DATA_DIR/books` is the source directory itself (`DATA_DIR` unset, running from the repository), the copy is skipped: copying a file onto itself would truncate it.
 - Healthcheck uses `GET /api/status` on `${FYR_PORT:-8080}`: plain HTTP first, then `curl -k https://` so it also passes in HTTPS mode (`-k` only skips verifying Fyr's own certificate for this local probe).
 - HTTPS in Docker: `-e FYR_TLS=self-signed` (certificate persisted in the `/data` volume under `tls/`) and pass the host's names/LAN IPs in `FYR_TLS_SANS`, because the container only sees its bridge address. Provided certificates are bind-mounted read-only (the installers use `/run/fyr-tls/cert.pem` and `key.pem`) and must be readable by UID 1000.
 - Startup performs writable-path preflight checks and fails fast if `DATA_DIR` is not writable.
@@ -673,7 +676,7 @@ git push origin v1.0.0
     Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`. The installers (`docs/site/install.sh`, `install.ps1`) accept `next`, `dev` and exact tags; their legacy mapping (`apply_legacy_tag` / `Resolve-LegacyTag`) turns `next` into `next-legacy`/`next-pc-legacy`/`next-rpi-legacy` and `vX.Y.Z[-pre]` into `<tag>-legacy`/`-pc-legacy`/`-rpi-legacy`, so keep it in step with these tag names.
   - Creates the GitHub release with generated notes. Pre-releases are marked *pre-release* and never *Latest*; `v0.*` stable tags are also marked pre-release (pre-1.0), as before.
 - `.github/workflows/release-dev.yml` (**Dev Release**)
-  - Trigger: merged PR into `dev` (or manual dispatch). Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check.
+  - Trigger: push to `dev` (every merged PR, and release commits) or manual dispatch. Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check.
 
 Required repository secrets:
 - `DOCKERHUB_USERNAME`
@@ -717,26 +720,27 @@ Images: landing-page AVIF/WebP variants and `img/og-image.jpg` are generated fro
 
 Fyr's 1.0 goal: a household, camp or community can run one box (Pi or homelab) as a hotspot and get maps for navigation, a searchable offline library, a local assistant grounded in that library, and local communication, with nothing that silently loses data or locks up the device.
 
-### Delivered on `next` (1.0 candidates)
-- **Library:** accent- and case-insensitive global search across books, ZIM article titles, Markdown/EPUB text, maps and POIs (§11); deep links, reading positions, bookmarks, "Continue reading", reader themes (§12); PDF reader on pdf.js with the same features plus in-book search (§12).
-- **Maps:** deep links, coordinate readout/copy/go-to (decimal, DMS, `geo:`), GPX import/export, track recording, line/polygon POIs, place search by name from vector-tile labels (§ 15).
-- **Assistant:** "Ask your library" answers with cited sources (§1.1), context-window budgeting, prompt-injection hardening of library text, POST inference.
-- **Messages:** public Board channel plus end-to-end encrypted passphrase channels (§3.5, rule 8 in AGENTS.md).
-- **Content:** resumable, checksum-verified downloads; graceful shutdown that keeps partial downloads.
-- **Platform:** English and Swedish UI (vue-i18n, § 14), installable web app manifest, lazy-loaded pages, `FYR_TRUSTED_PROXIES`, Vitest frontend tests, faster fyr.guide with guides and rendered manuals.
-- **Backup and portability:** admin backup/restore of settings, POIs, catalog, download history and the messages database (§3.5); encrypted export/import of channel keys; export/import of reading progress and bookmarks (§12); upgrade guide from 0.5.x in the User Manual (§6b).
+### Delivered in the 1.0 betas
+- **Library:** accent- and case-insensitive global search across books, ZIM article titles and full text (background FTS5 index, § 13), Markdown/EPUB text, maps, places and POIs (§ 11); deep links, reading positions, bookmarks, "Continue reading", reader themes, one-row reader toolbar, focus mode and master/detail layout on phones (§ 12); PDF reader on pdf.js with the same features plus in-book search.
+- **Maps:** deep links, coordinate readout/copy/go-to (decimal, DMS, `geo:`), GPX import/export, track recording, line/polygon POIs, place search from vector-tile labels (§ 15).
+- **Assistant:** "Ask your library" answers with cited sources (§ 1.1), context-window budgeting, prompt-injection hardening, GGUF chat templates, Qwen3/LFM2/Gemma 3 support, RAM-based model recommendations, cancellation on disconnect.
+- **Messages:** public Board channel plus end-to-end encrypted passphrase channels (§ 3.5, rule 8 in AGENTS.md).
+- **Content:** resumable, checksum-verified downloads (every curated entry with a `download_url` has a `sha256`); an unedited curated catalog is replaced by the bundled one on upgrade (#99); graceful shutdown that keeps partial downloads.
+- **Platform:** built-in HTTPS (§ 3.6, installer `--https`), English and Swedish UI (§ 14), installable web app, Overview page with readiness checklist (§ 16), `FYR_TRUSTED_PROXIES`, Vitest frontend tests, fyr.guide with guides and rendered manuals.
+- **Backup and portability:** admin backup/restore of settings, POIs, catalog, download history and messages (§ 3.5); encrypted export/import of channel keys; export/import of reading progress and bookmarks (§ 12); upgrade guide from 0.5.x (User Manual § 6b).
 
 ### Remaining before 1.0 (priority order)
-1. **HTTPS without a separate proxy — delivered on `next`** (§ 3.6): `FYR_TLS=self-signed` or `FYR_TLS_CERT`/`FYR_TLS_KEY` (rustls), optional `FYR_HTTP_REDIRECT_PORT`, installer `--https`. Remaining: validate the "accept the warning" flow and geolocation on real Android/iOS devices.
-2. **Real-hardware validation.** Measure on a Pi 4/5 with real data: full Wikipedia ZIM search and retrieval latency, vector PMTiles/MBTiles styling, scrypt timing on low-end phones, memory use with a loaded model. The test suites run only on synthetic data.
-3. ~~**Full-text recall for ZIM.**~~ Delivered on `next`: background SQLite FTS5 index per archive, used by global search (`article_text`) and assistant retrieval (§ 13). Open: measure index size and build time for a full Wikipedia on a Pi.
-4. ~~**Place search on maps**~~ Delivered on `next`: background place index per vector map (PMTiles/MBTiles), `place` kind in global search, search box on the Maps page (§ 15). Open: measure build time and index size for a country/continent extract on a Pi; bundled gazetteer for raster-only setups.
-5. ~~**Internationalization**~~ Delivered on `next`: English and Swedish UI with per-browser language choice (§ 14). Open: further locales, translated manuals.
-6. **PDF via pdf.js — delivered on `next`** (§ 12): pdf.js reader with page memory, bookmarks, `&page=` deep links and client-side in-book search. Remaining: global search and assistant retrieval over PDF text (server-side extraction).
-7. **Backup and portability (remaining):** optional server-side reading progress for guests on shared devices; restoring the messages database without a restart.
-8. **Curated catalog checksums:** fill `sha256` for curated downloads so one-click downloads are verified.
-9. **Release engineering:** 1.0 betas are `v1.0.0-beta.N` tags on `dev` (see § 5; 0.9.0 was the last 0.x pre-release). Remaining: verified multi-arch Docker builds, version bump to 1.0.0 (the 0.5.x upgrade guide is in the User Manual §6b; extend it with any new data folders or env vars).
-10. **Library reader cleanup (remaining):** the one-row toolbar, `⋯` menu, master/detail layout on phones/tablets, focus mode that hides the app chrome and the ZIM link/scrollbar fix are done (§ 12, reader shell notes). Open: auto-hide the reader toolbar while scrolling down in focus mode (needs scroll events from the ZIM/EPUB iframes and the PDF viewer); split `Books.vue` (≈ 2 200 lines) into library panel, toolbar/menu and bookmarks panel components; consider moving **Move reading progress** from the bottom of the Library panel into Settings; check the ZIM frame background below short articles in real Wikipedia dark mode (not reproducible with synthetic archives); test the layout on real phones/tablets with a full Wikipedia ZIM.
+1. **Release engineering.** Dev Release (`release-dev.yml`) now runs on push to `dev`; before, the `pull_request: closed` trigger got a read-only cache token and every arm64 build failed, so `hexagon/fyr:dev` was stale. Remaining: one green Dev Release and one release run with all four images, `docker run` smoke test of `latest`/`legacy` on amd64 and arm64, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.
+2. **Real-hardware validation on a Pi 4/5 with real data:** full Wikipedia ZIM (full-text index build time and size, search and retrieval latency), place index for a country/continent extract, memory use with the recommended models, scrypt timing for encrypted channels on low-end phones, and the self-signed HTTPS "accept the warning" flow plus geolocation on real Android and iOS devices. The test suites only use synthetic data.
+3. **UI pass on phones and desktop:** every page at 360 px, tablet and desktop widths, and the reader on real phones/tablets with a full Wikipedia ZIM (including the ZIM frame background below short articles in Wikipedia dark mode).
+4. **fyr.guide screenshots and release notes:** the site screenshots date from July 2026 (old navigation, no Messages, Search or Overview, Qwen2.5 as the model). Retake them with real content after the UI pass, then write the 1.0.0 release notes from the beta changelogs.
+
+### After 1.0
+- Global search and assistant retrieval over PDF text (server-side extraction).
+- Server-side reading progress for guests on shared devices; restoring the messages database without a restart.
+- Auto-hide the reader toolbar while scrolling in focus mode; split `Books.vue` (≈ 2 400 lines) into library panel, toolbar/menu and bookmarks components; consider moving **Move reading progress** into Settings.
+- Bundled gazetteer for raster-only setups; GPSd as a location source (issue #12).
+- Further UI locales and translated manuals.
 
 ### Known gaps
 - Interrupted URL downloads are not resumed automatically after a restart; the user clicks **Resume** (`POST /api/download/:task_id/retry`). Interrupted local imports are not resumable and must be re-imported.
@@ -905,8 +909,8 @@ Vector maps carry place labels inside compressed tiles. A background worker extr
 
 **Sun times.** `calculateSunEventMinutes` returns UTC minutes; `getLocationClock` shifts them by the same longitude-estimated offset as `timeText` (earlier releases printed UTC) and exposes `daylightLeftMinutes` (`daylightLeft()`: 0 outside sunrise–sunset, `null` without a location or during polar day/night).
 
-**Navigation (`App.vue`).** Sticky frosted top bar (`.topbar`) with the menu built from `navItems` (icons from `components/Icon.vue`; admin tools are icon-only with a tooltip and pushed right). 769–1100 px: all items icon-only. ≤ 1440 px: clock hidden. ≤ 768 px: one compact row (logo, search, language) and a fixed bottom tab bar (`bottomItems`: Overview, Maps, Library, Messages or Search when messaging is off) with **More**, which opens the same menu (`#primary-navigation`) as a bottom sheet with a backdrop; route changes and <kbd>Esc</kbd> close it. Fixed elements reserve `env(safe-area-inset-*)`; `.app-container` is padded so content is never hidden behind the bar. The footer version comes from `package.json` at build time (a Vite `define` constant set in `vite.config.js`).
+**Navigation (`App.vue`).** Sticky frosted top bar (`.topbar`) with the menu built from `navItems` (icons from `components/Icon.vue`; admin tools are icon-only with a tooltip and pushed right). 769–1100 px: all items icon-only. ≤ 1440 px: clock hidden. ≤ 768 px: one compact row (logo, search, language) and a fixed bottom tab bar (`bottomItems`: Overview, Maps, Library, Messages or Search when messaging is off) with **More**, which opens the same menu (`#primary-navigation`) as a bottom sheet with a backdrop; route changes and <kbd>Esc</kbd> close it. Fixed elements reserve `env(safe-area-inset-*)`; `.app-container` is padded so content is never hidden behind the bar. The footer version comes from `package.json` at build time (a Vite `define` constant set in `vite.config.js`). `index.html` sets `viewport-fit=cover` so those `env()` insets are non-zero on notched phones. `App.vue` turns the route's `meta.titleKey` into a visually hidden `<h1>` and the document title (`<title> · Fyr`); pages start their own headings below it.
 
-**Design tokens (`src/styles/theme.css`).** Imported once in `main.js`. One dark palette with one accent (lighthouse amber): surfaces `--bg`, `--surface-sunken`, `--surface`, `--surface-2`, `--surface-3`; borders `--border`, `--border-strong`; text `--text`, `--text-muted`, `--text-faint`; accent `--accent`, `--accent-strong`, `--accent-text` (accent-coloured text/links), `--accent-soft`, `--accent-line`, `--on-accent` (text on accent fills — always pair it with an `--accent` background); semantic `--success`, `--danger` (+ `-soft`), `--info`; shape `--radius-sm/--radius/--radius-lg/--radius-pill`, `--ring`; fonts `--font-sans`, `--font-mono`. Use tokens instead of literal colours in new CSS. Page-local aliases (`--panel`, `--line`, `--muted`, …) in Books, Search, Tools and Messages point at these tokens; never redefine `--text` or `--accent` locally. Reader page colours (`READER_THEME_COLORS`, PDF pages) are deliberately separate.
+**Design tokens (`src/styles/theme.css`).** Imported once in `main.js`. One dark palette with one accent (lighthouse amber): surfaces `--bg`, `--surface-sunken`, `--surface`, `--surface-2`, `--surface-3`; borders `--border`, `--border-strong`; text `--text`, `--text-muted`, `--text-faint` (all at least 4.5:1 on `--bg`, `--surface` and `--surface-2`); accent `--accent`, `--accent-strong`, `--accent-text` (accent-coloured text/links), `--accent-soft`, `--accent-line`, `--on-accent` (text on accent fills — always pair it with an `--accent` background); semantic `--success`, `--danger` (+ `-soft`), `--info`; shape `--radius-sm/--radius/--radius-lg/--radius-pill`, `--ring`; fonts `--font-sans`, `--font-mono`. Use tokens instead of literal colours in new CSS. Page-local aliases (`--panel`, `--line`, `--muted`, …) in Books, Search, Tools and Messages point at these tokens; never redefine `--text` or `--accent` locally. Reader page colours (`READER_THEME_COLORS`, PDF pages) are deliberately separate.
 
-**Icons (`components/Icon.vue`).** `<Icon name="map" :size="18" />`: 24×24 stroke icons drawn with `currentColor`, shapes after Lucide (ISC). Add new shapes to `ICONS` there; never pass user data to it (it renders the static table with `v-html`).
+**Icons (`components/Icon.vue`).** `<Icon name="map" :size="18" />`: 24×24 stroke icons drawn with `currentColor`, shapes after Lucide (ISC). Add new shapes to `ICONS` there; never pass user data to it (it renders the static table with `v-html`). Use icons rather than emoji in UI chrome (search result groups use `KIND_ICONS` names). `theme.css` also defines a global `.visually-hidden` utility.

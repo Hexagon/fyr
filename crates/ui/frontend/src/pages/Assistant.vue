@@ -71,6 +71,7 @@
                   <div class="think-content">{{ message.thinkText || (message.waitingForModel ? t('assistant.waitingForModel') : t('assistant.preparing')) }}<span v-if="message.isThinking || message.waitingForFirstToken" class="think-cursor">▌</span></div>
                 </details>
                 <div v-html="renderAssistantMarkdown(message)" @click="onMarkdownClick"></div>
+                <p v-if="message.lengthLimited" class="bubble-note">{{ t('assistant.lengthLimited') }}</p>
                 <p v-if="message.error" class="bubble-error">{{ message.error }}</p>
                 <div v-if="Array.isArray(message.sources)" class="sources-row">
                   <span class="sources-label">{{ t('assistant.sources') }}</span>
@@ -105,7 +106,8 @@
               class="prompt-input"
               rows="4"
               :placeholder="t('assistant.promptPlaceholder')"
-              @keydown.enter.ctrl.prevent="sendPrompt"
+              aria-keyshortcuts="Control+Enter Meta+Enter"
+              @keydown.enter="onPromptKeydown"
             ></textarea>
 
             <div class="preset-row">
@@ -131,7 +133,7 @@
 
             <div class="action-row">
               <template v-if="!streaming">
-                <button class="btn btn-primary" @click="sendPrompt" :disabled="!canSend">{{ t('assistant.send') }}</button>
+                <button class="btn btn-primary" :title="t('assistant.sendShortcut')" @click="sendPrompt" :disabled="!canSend">{{ t('assistant.send') }}</button>
               </template>
               <template v-else>
                 <button class="btn btn-danger" @click="stopGeneration">{{ t('assistant.stop') }}</button>
@@ -146,7 +148,7 @@
           <div class="assistant-gate-card">
             <h3>{{ assistantEmptyTitle }}</h3>
             <p class="assistant-gate-body">{{ assistantEmptyBody }}</p>
-            <p class="assistant-gate-note">{{ assistantGateNote }}</p>
+            <p v-if="assistantGateNote" class="assistant-gate-note">{{ assistantGateNote }}</p>
           </div>
         </div>
       </section>
@@ -232,6 +234,7 @@ const modelStatusText = computed(() => {
 
 const assistantEmptyTitle = computed(() => {
   if (loadingModel.value) return t('assistant.gate.loadingTitle')
+  if (!selectedModel.value && !models.value.length) return t('assistant.gate.noModelsTitle')
   if (!selectedModel.value) return t('assistant.gate.selectTitle')
   if (modelHealth.value?.error) return t('assistant.gate.unavailableTitle')
   return t('assistant.gate.notLoadedTitle')
@@ -239,6 +242,7 @@ const assistantEmptyTitle = computed(() => {
 
 const assistantEmptyBody = computed(() => {
   if (loadingModel.value) return modelStatusText.value
+  if (!selectedModel.value && !models.value.length) return t('assistant.gate.noModelsBody')
   if (!selectedModel.value) return t('assistant.gate.selectBody')
   if (modelHealth.value?.error) return modelStatusText.value
   return modelStatusText.value
@@ -246,7 +250,8 @@ const assistantEmptyBody = computed(() => {
 
 const assistantGateNote = computed(() => {
   if (loadingModel.value) return t('assistant.gate.loadingNote')
-  if (!selectedModel.value) return t('assistant.gate.selectNote')
+  // The body already says what to do when no model is selected.
+  if (!selectedModel.value) return ''
   if (modelHealth.value?.error) return t('assistant.gate.unavailableNote')
   return t('assistant.gate.notLoadedNote')
 })
@@ -266,12 +271,26 @@ const toggleSidebar = () => {
   sidebarCollapsed.value = !sidebarCollapsed.value
 }
 
-const scrollChatHistoryToBottom = async () => {
+// Follow streamed text only while the reader is at the end of the chat:
+// someone who scrolled up to read an earlier answer is not pulled back down
+// by every token. Sending a message always scrolls (`force`).
+const NEAR_BOTTOM_PX = 80
+const scrollChatHistoryToBottom = async (force = false) => {
+  const before = chatHistoryRef.value
+  const wasNearBottom = !before || before.scrollHeight - before.scrollTop - before.clientHeight <= NEAR_BOTTOM_PX
   await nextTick()
   const element = chatHistoryRef.value
-  if (element) {
+  if (element && (force || wasNearBottom)) {
     element.scrollTop = element.scrollHeight
   }
+}
+
+// Ctrl+Enter (Windows/Linux) or Cmd+Enter (macOS) sends; plain Enter adds
+// a new line, which is what phone keyboards expect.
+const onPromptKeydown = (event) => {
+  if (event.isComposing || !(event.ctrlKey || event.metaKey)) return
+  event.preventDefault()
+  sendPrompt()
 }
 
 const persistConversation = () => {
@@ -285,6 +304,7 @@ const persistConversation = () => {
       isThinking: false,
       streaming: false,
       ...(Array.isArray(message.sources) ? { sources: message.sources } : {}),
+      ...(message.lengthLimited ? { lengthLimited: true } : {}),
       ...(message.error ? { error: message.error } : {})
     }))
 
@@ -320,6 +340,7 @@ const restoreConversation = () => {
         isThinking: false,
         streaming: false,
         sources: Array.isArray(message.sources) ? normalizeSources(message.sources) : null,
+        lengthLimited: message.lengthLimited === true,
         error: typeof message.error === 'string' ? message.error : ''
       }))
   } catch {
@@ -413,6 +434,7 @@ const sendPrompt = () => {
     isThinking: false,
     waitingForFirstToken: true,
     waitingForModel: false,
+    lengthLimited: false,
     streaming: true,
     sources: null,
     error: ''
@@ -443,6 +465,8 @@ const sendPrompt = () => {
       onStatus: (status) => {
         if (status === 'waiting') {
           assistantMessage.waitingForModel = true
+        } else if (status === 'length_limit') {
+          assistantMessage.lengthLimited = true
         }
       },
       onToken: (token) => {
@@ -478,7 +502,7 @@ const sendPrompt = () => {
   )
 
   prompt.value = ''
-  scrollChatHistoryToBottom()
+  scrollChatHistoryToBottom(true)
 }
 
 const describeStreamError = (error) => {
@@ -1003,6 +1027,13 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   margin: 0.5rem 0 0;
   color: var(--danger);
   font-size: 0.85rem;
+}
+
+.bubble-note {
+  margin: 0.5rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  font-style: italic;
 }
 
 .sources-row {

@@ -69,7 +69,7 @@
     "device": "Device {tag}",
     "undecryptable": "Unable to decrypt this message.",
     "composer": {
-      "nicknamePlaceholder": "Your nickname (shown with your messages)",
+      "nicknamePlaceholder": "Your nickname, shown with messages",
       "category": "Category",
       "chat": "Chat",
       "addLocation": "Add location",

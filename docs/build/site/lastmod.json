@@ -1,7 +1,7 @@
 {
   "/": {
-    "hash": "76da1d3b6dd19ef8",
-    "lastmod": "2026-12-05"
+    "hash": "9e01f55f54e2e940",
+    "lastmod": "2026-12-16"
   },
   "/guides/offline-wikipedia-raspberry-pi/": {
     "hash": "dd58709e9c91647a",
@@ -12,8 +12,8 @@
     "lastmod": "2026-12-05"
   },
   "/guides/local-ai-assistant-offline/": {
-    "hash": "359a2955a5fcffb1",
-    "lastmod": "2026-12-05"
+    "hash": "f1826e9a3a301a26",
+    "lastmod": "2026-12-17"
   },
   "/guides/off-grid-emergency-knowledge-server/": {
     "hash": "d91989404affca5f",
@@ -28,12 +28,12 @@
     "lastmod": "2026-12-05"
   },
   "/docs/user-manual/": {
-    "hash": "894b44e1d860d63e",
-    "lastmod": "2026-12-16"
+    "hash": "ab3ae900682f13a5",
+    "lastmod": "2026-12-17"
   },
   "/docs/developer-manual/": {
-    "hash": "866d0f87547f6088",
-    "lastmod": "2026-12-16"
+    "hash": "1d52847b67218690",
+    "lastmod": "2026-12-17"
   },
   "/docs/": {
     "hash": "413a00bb51746bc0",

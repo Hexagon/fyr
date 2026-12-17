@@ -32,6 +32,7 @@
     },
     "useLibraryHint": "Search your offline books (ZIM, EPUB, Markdown) and answer with numbered sources",
     "useLibrary": "Use library",
+    "sendShortcut": "Send (Ctrl+Enter or ⌘+Enter)",
     "send": "Send",
     "stop": "Stop",
     "restart": "Restart Conversation",
@@ -45,12 +46,13 @@
     },
     "gate": {
       "loadingTitle": "Loading model",
+      "noModelsTitle": "No model yet",
       "selectTitle": "Select a model",
       "unavailableTitle": "Model unavailable",
       "notLoadedTitle": "Model not loaded",
       "selectBody": "Choose a model from the library to begin a conversation.",
+      "noModelsBody": "Add a small .gguf model in the Content Manager to chat with your library offline.",
       "loadingNote": "Please wait while the model loads…",
-      "selectNote": "Select a model in the Model Library to continue.",
       "unavailableNote": "Try selecting the model again, or choose a different one.",
       "notLoadedNote": "The model needs to be loaded before you can chat."
     },
@@ -59,6 +61,7 @@
       "connectionLost": "The connection to the server was lost. Send the message again to retry.",
       "generation": "Generation failed: {error}"
     },
+    "lengthLimited": "The answer reached the length limit and may be cut off. Ask the model to continue, or choose Creative mode for longer answers.",
     "sourceN": "Source {n}"
   }
 }

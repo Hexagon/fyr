@@ -156,19 +156,20 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 - **Today:** the clock and date. With a saved location (**Settings → Location**) it also shows sunrise, sunset and how much daylight is left today, all in the location's estimated local time (from longitude, without daylight saving time). Without a location, admins get a **Set your location** link.
 - **Shortcut tiles:** Maps, Library, Search, Messages (when enabled), Assistant and Tools. Each tile says what is there, for example "3 maps", "No maps yet" or "Needs a model".
 - **Be ready before you need it** (admins only): a checklist of what an offline Fyr box should hold before the network goes away: a map of your area, an offline reference library (ZIM archives such as Wikipedia and WikiMed, plus books), a home location, and optionally POI files with key places and an AI model. Each open item has a button that opens the right Content Manager folder or Settings. The checklist disappears once everything is done.
-- **Storage** (admins only): used and free space with a usage bar and a warning when the disk is almost full (under 2 GB or 5% free). **Details** shows the data directory, per-folder usage, the HTTPS certificate fingerprint and the server version.
+- **Storage** (admins only): how much Fyr uses and how much is free, with a disk bar that separates Fyr's own files from everything else on the disk, and a warning when the disk is almost full (under 2 GB or 5% free). **Details** shows the data directory, per-folder usage, the HTTPS certificate fingerprint and the server version.
 - Guests on an empty server see a short note asking them to contact whoever runs it.
 
 ### Header and navigation
 - **Desktop:** the top bar holds the sections, the search box (press <kbd>/</kbd>), the language selector and a clock (hidden on narrower screens). For admins, **Content Manager** and **Settings** are the two icons right of the sections (hover for the name). On tablets the sections show as icons only.
 - **Phones:** a single compact top row with the Fyr icon, the search box and the language selector. A bar at the bottom of the screen gives one-tap access to **Overview**, **Maps**, **Library** and **Messages** (or **Search** when messaging is off), with an unread badge on Messages. **More** opens a panel with every section; tap outside it or press <kbd>Esc</kbd> to close it.
-- On phones the Content Manager folders are a scrollable row of chips above the files, and **Tools** uses the tabs at the top instead of the side list.
+- On phones the Content Manager folders are a scrollable row of chips above the files, each file is a compact card with its **Download** and **Delete** buttons, and **Tools** uses the tabs at the top instead of the side list. On wide screens Tools shows two converters per row.
+- Each page sets the browser tab title (for example "Library · Fyr"), which also helps when switching between several Fyr tabs or home-screen apps.
 
 ## 3b. Using the AI Assistant
 - Open the Assistant tab from the top navigation.
 - Use **Open Content Manager** from the Assistant sidebar to jump to the Models section for `.gguf` uploads.
 - For text generation, use GGUF files that include tokenizer metadata.
-- Select a model; Fyr loads it automatically when possible. With `FYR_ADMIN_PASSWORD` set, only an admin can load or unload models; guests can chat with a model that is already loaded. Loaded models do not survive a restart of Fyr.
+- Select a model; Fyr loads it automatically when possible. With `FYR_ADMIN_PASSWORD` set, only an admin can load or unload models; guests can chat with a model that is already loaded. Fyr keeps one model in memory at a time: choosing another model unloads the previous one first, so two models never compete for RAM. After a restart (or a power cut) Fyr loads the last loaded model again in the background, so the Assistant works without an admin visiting the page. If that model failed to load, Fyr does not retry it on the next start.
 - Enter a prompt and send it to start live token streaming.
 
 > **Model choice notes:**
@@ -178,7 +179,8 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 > * Fyr formats the conversation with the chat template stored in the model file, so models get the prompt format they were trained on (for example Mistral's `[INST]` format). If a model has no usable template, Fyr uses its built-in format for that architecture.
 > * Small Qwen3 and LFM2 models are good choices on older CPU-only machines: generation speed mostly follows the model file size.
 > * Inference runs entirely on CPU with SIMD acceleration: **NEON** on ARM (aarch64, including Raspberry Pi 4/5) and **AVX2/FMA** on x86\_64. No GPU is needed.
-> * The assistant shows a **Thinking** block immediately after you send a prompt, then streams the visible reply as it arrives.
+> * The assistant shows a **Thinking** block immediately after you send a prompt, then streams the visible reply as it arrives. Press **Ctrl+Enter** (**⌘+Enter** on a Mac) to send; plain Enter adds a new line. The chat follows the answer while you are at the bottom, but stays put if you scroll up to read.
+> * If an answer stops because it reached the mode's maximum length (512 tokens for Precise and Balanced, 1024 for Creative), a note under the answer says it may be cut off. Ask the model to continue, or switch to Creative.
 > * The model answers one request at a time. If someone else's answer is still being generated, the Thinking block says **Waiting for the previous answer to finish…** until it is your turn. If you close the page or lose the connection (for example when a phone screen turns off), Fyr stops generating that answer within a moment, so the next question does not have to wait for it. Send the message again to retry.
 > * Models with a built-in reasoning mode (such as the DeepSeek-R1 distills of Qwen2.5 and Llama, or Qwen3 Thinking models) emit a `<think>…</think>` block before their response. Fyr displays that reasoning in the same collapsible **Thinking** section and streams it live while the model reasons. If a model uses up the whole answer length while still reasoning, Fyr says so instead of showing an empty reply.
 > * Hybrid Qwen3 models (for example Qwen3-1.7B or Qwen3-4B, which can both think and answer directly) run with thinking switched off, so answers start right away. Qwen3 *Instruct-2507* models never think.
@@ -205,7 +207,7 @@ Alternatives in the catalog: `Qwen2.5-3B-Instruct` `Q6_K` (the previous default,
 > * Speed on a 4-core x86_64 CPU, tokens per second while writing the answer: LFM2.5-1.2B ~24, Qwen3-1.7B ~17, LFM2-2.6B ~11, Gemma 3 4B ~8, Qwen3-4B-Instruct-2507 ~8, Llama 3.2 3B ~8, Phi-3.5 mini ~8, Qwen2.5-3B Q6_K ~6.
 > * Fyr's CPU runtime repacks model weights into a faster layout the first time they are used and keeps the original weights too, so a model needs roughly **three times its file size** in RAM. On CPUs with Intel AMX (recent Xeons) it needs more. Raspberry Pi (aarch64) figures have not been measured yet.
 > * LFM2/LFM2.5 models use the LFM Open License v1.0, which limits commercial use to organisations under USD 10M in annual revenue; read it before using them commercially. Qwen3 models are Apache-2.0. Gemma 3 models use the Gemma Terms of Use.
-> * The catalog in your data folder (`DATA_DIR/curated-content.json`) is never overwritten on upgrade. To get the new recommendations, delete that file and restart Fyr (it is re-created from the bundled copy), or edit it by hand.
+> * When you upgrade, Fyr replaces the catalog in your data folder (`DATA_DIR/curated-content.json`) with the new bundled one, as long as you have not edited it. An edited catalog is kept, and the server log says a newer one is available: delete the file and restart Fyr to get it, or edit it by hand.
 
 GGUF files can be downloaded from [Hugging Face](https://huggingface.co/models?library=gguf&sort=trending). Recommended sources:
 
@@ -304,7 +306,7 @@ Messages has no user accounts. Everyone picks a nickname once per device (stored
 ### The Board (public)
 The **Board** is always listed first. It is a public chat that everyone who can reach the server can read; the server stores it in plain text.
 
-- Posts can carry a **category** chip — *Info*, *Need*, *Offer* or *Alert* — and an optional **location** (📍). A location links to the Maps page centred on that spot. **Add location** uses the browser's location when the page is served over HTTPS (or localhost); on a plain-HTTP hotspot it falls back to the location saved in Settings.
+- Posts can carry a **category** chip — *Info*, *Need*, *Offer* or *Alert* — and an optional **location** (map pin). A location links to the Maps page centred on that spot. **Add location** uses the browser's location when the page is served over HTTPS (or localhost); on a plain-HTTP hotspot it falls back to the location saved in Settings.
 - Board posts expire after 30 days by default; pick 1 day to 1 year in the composer.
 - Admins can **pin** important posts (pinned posts stay at the top and never expire) and **delete** posts.
 - Active **Alert** posts also appear as a banner on the Overview page. Each visitor can dismiss them.
@@ -413,6 +415,7 @@ The **Maps** page is built to be usable for navigation without network access.
 ### Downloads
 - Use **Content Manager** to queue URL downloads.
 - Large URL download timeout is centrally configurable from **Settings → Downloads** as **Request timeout (seconds)**.
+- **Settings → Advanced: module state** (collapsed by default) shows and edits the raw per-module state stored on the server. It is only needed for troubleshooting.
 - Advanced path: the same value is persisted in `settings.modules.downloads.request_timeout_seconds`.
 - When a content folder is empty, Content Manager shows curated recommendations from `curated-content.json` instead of a blank listing.
 - When a content folder already has files, Content Manager keeps those recommendations visible as suggested additional sources.
@@ -428,7 +431,7 @@ The **Maps** page is built to be usable for navigation without network access.
 - Resume, Retry and other download actions require admin access when Fyr runs with `FYR_ADMIN_PASSWORD`, and are unavailable in `FYR_READONLY` mode.
 - Content listings and download tasks refresh automatically as task state changes.
 - You can cancel queued or in-progress downloads from the download manager.
-- Fyr does not overwrite your `curated-content.json` catalog when it already exists in `DATA_DIR`, so you can keep local recommendations there across updates.
+- Fyr updates `DATA_DIR/curated-content.json` to the bundled catalog on upgrade only if you have not edited it. If you edit it, your copy is kept across updates.
 
 ## 5. ZIM Reading
 - Select a `.zim` file in Books and Fyr opens it using the native reader module.

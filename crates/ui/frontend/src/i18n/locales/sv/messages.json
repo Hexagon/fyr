@@ -69,7 +69,7 @@
     "device": "Enhet {tag}",
     "undecryptable": "Det gick inte att dekryptera meddelandet.",
     "composer": {
-      "nicknamePlaceholder": "Ditt smeknamn (visas med dina meddelanden)",
+      "nicknamePlaceholder": "Smeknamn som visas i meddelanden",
       "category": "Kategori",
       "chat": "Chatt",
       "addLocation": "Lägg till plats",
