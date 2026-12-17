@@ -12,6 +12,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Assistant: a **Copy** button under each finished answer copies it as Markdown.
 
 ### Changed
+- Dev Release: a new push to `dev` cancels a Dev Release that is still running, instead of starting parallel multi-arch builds that push the same `dev` tags.
 - fyr.guide: the feature list and FAQ cover search and Messages, and the environment variable tables list `FYR_MESSAGING`, `FYR_FULLTEXT`, `FYR_PLACES` and `FYR_AI_THREADS`.
 - Assistant: answers cut off at the mode's maximum length get a note saying so, instead of ending mid-sentence without explanation.
 - Assistant: follow-up questions carry up to 40 earlier messages instead of 6; the server still drops the oldest ones that do not fit the model's context.

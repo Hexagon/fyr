@@ -676,7 +676,7 @@ git push origin v1.0.0
     Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`. The installers (`docs/site/install.sh`, `install.ps1`) accept `next`, `dev` and exact tags; their legacy mapping (`apply_legacy_tag` / `Resolve-LegacyTag`) turns `next` into `next-legacy`/`next-pc-legacy`/`next-rpi-legacy` and `vX.Y.Z[-pre]` into `<tag>-legacy`/`-pc-legacy`/`-rpi-legacy`, so keep it in step with these tag names.
   - Creates the GitHub release with generated notes. Pre-releases are marked *pre-release* and never *Latest*; `v0.*` stable tags are also marked pre-release (pre-1.0), as before.
 - `.github/workflows/release-dev.yml` (**Dev Release**)
-  - Trigger: push to `dev` (every merged PR, and release commits) or manual dispatch. Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check.
+  - Trigger: push to `dev` (every merged PR, and release commits) or manual dispatch. Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check. A newer push to `dev` cancels a Dev Release that is still running, so only the newest commit is built.
 
 Required repository secrets:
 - `DOCKERHUB_USERNAME`
