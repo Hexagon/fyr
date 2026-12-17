@@ -673,7 +673,7 @@ git push origin v1.0.0
     Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`. The installers (`docs/site/install.sh`, `install.ps1`) accept `next`, `dev` and exact tags; their legacy mapping (`apply_legacy_tag` / `Resolve-LegacyTag`) turns `next` into `next-legacy`/`next-pc-legacy`/`next-rpi-legacy` and `vX.Y.Z[-pre]` into `<tag>-legacy`/`-pc-legacy`/`-rpi-legacy`, so keep it in step with these tag names.
   - Creates the GitHub release with generated notes. Pre-releases are marked *pre-release* and never *Latest*; `v0.*` stable tags are also marked pre-release (pre-1.0), as before.
 - `.github/workflows/release-dev.yml` (**Dev Release**)
-  - Trigger: merged PR into `dev` (or manual dispatch). Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check.
+  - Trigger: push to `dev` (every merged PR, and release commits) or manual dispatch. Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check.
 
 Required repository secrets:
 - `DOCKERHUB_USERNAME`
@@ -717,26 +717,27 @@ Images: landing-page AVIF/WebP variants and `img/og-image.jpg` are generated fro
 
 Fyr's 1.0 goal: a household, camp or community can run one box (Pi or homelab) as a hotspot and get maps for navigation, a searchable offline library, a local assistant grounded in that library, and local communication, with nothing that silently loses data or locks up the device.
 
-### Delivered on `next` (1.0 candidates)
-- **Library:** accent- and case-insensitive global search across books, ZIM article titles, Markdown/EPUB text, maps and POIs (§11); deep links, reading positions, bookmarks, "Continue reading", reader themes (§12); PDF reader on pdf.js with the same features plus in-book search (§12).
-- **Maps:** deep links, coordinate readout/copy/go-to (decimal, DMS, `geo:`), GPX import/export, track recording, line/polygon POIs, place search by name from vector-tile labels (§ 15).
-- **Assistant:** "Ask your library" answers with cited sources (§1.1), context-window budgeting, prompt-injection hardening of library text, POST inference.
-- **Messages:** public Board channel plus end-to-end encrypted passphrase channels (§3.5, rule 8 in AGENTS.md).
-- **Content:** resumable, checksum-verified downloads; graceful shutdown that keeps partial downloads.
-- **Platform:** English and Swedish UI (vue-i18n, § 14), installable web app manifest, lazy-loaded pages, `FYR_TRUSTED_PROXIES`, Vitest frontend tests, faster fyr.guide with guides and rendered manuals.
-- **Backup and portability:** admin backup/restore of settings, POIs, catalog, download history and the messages database (§3.5); encrypted export/import of channel keys; export/import of reading progress and bookmarks (§12); upgrade guide from 0.5.x in the User Manual (§6b).
+### Delivered in the 1.0 betas
+- **Library:** accent- and case-insensitive global search across books, ZIM article titles and full text (background FTS5 index, § 13), Markdown/EPUB text, maps, places and POIs (§ 11); deep links, reading positions, bookmarks, "Continue reading", reader themes, one-row reader toolbar, focus mode and master/detail layout on phones (§ 12); PDF reader on pdf.js with the same features plus in-book search.
+- **Maps:** deep links, coordinate readout/copy/go-to (decimal, DMS, `geo:`), GPX import/export, track recording, line/polygon POIs, place search from vector-tile labels (§ 15).
+- **Assistant:** "Ask your library" answers with cited sources (§ 1.1), context-window budgeting, prompt-injection hardening, GGUF chat templates, Qwen3/LFM2/Gemma 3 support, RAM-based model recommendations, cancellation on disconnect.
+- **Messages:** public Board channel plus end-to-end encrypted passphrase channels (§ 3.5, rule 8 in AGENTS.md).
+- **Content:** resumable, checksum-verified downloads (every curated entry with a `download_url` has a `sha256`); an unedited curated catalog is replaced by the bundled one on upgrade (#99); graceful shutdown that keeps partial downloads.
+- **Platform:** built-in HTTPS (§ 3.6, installer `--https`), English and Swedish UI (§ 14), installable web app, Overview page with readiness checklist (§ 16), `FYR_TRUSTED_PROXIES`, Vitest frontend tests, fyr.guide with guides and rendered manuals.
+- **Backup and portability:** admin backup/restore of settings, POIs, catalog, download history and messages (§ 3.5); encrypted export/import of channel keys; export/import of reading progress and bookmarks (§ 12); upgrade guide from 0.5.x (User Manual § 6b).
 
 ### Remaining before 1.0 (priority order)
-1. **HTTPS without a separate proxy — delivered on `next`** (§ 3.6): `FYR_TLS=self-signed` or `FYR_TLS_CERT`/`FYR_TLS_KEY` (rustls), optional `FYR_HTTP_REDIRECT_PORT`, installer `--https`. Remaining: validate the "accept the warning" flow and geolocation on real Android/iOS devices.
-2. **Real-hardware validation.** Measure on a Pi 4/5 with real data: full Wikipedia ZIM search and retrieval latency, vector PMTiles/MBTiles styling, scrypt timing on low-end phones, memory use with a loaded model. The test suites run only on synthetic data.
-3. ~~**Full-text recall for ZIM.**~~ Delivered on `next`: background SQLite FTS5 index per archive, used by global search (`article_text`) and assistant retrieval (§ 13). Open: measure index size and build time for a full Wikipedia on a Pi.
-4. ~~**Place search on maps**~~ Delivered on `next`: background place index per vector map (PMTiles/MBTiles), `place` kind in global search, search box on the Maps page (§ 15). Open: measure build time and index size for a country/continent extract on a Pi; bundled gazetteer for raster-only setups.
-5. ~~**Internationalization**~~ Delivered on `next`: English and Swedish UI with per-browser language choice (§ 14). Open: further locales, translated manuals.
-6. **PDF via pdf.js — delivered on `next`** (§ 12): pdf.js reader with page memory, bookmarks, `&page=` deep links and client-side in-book search. Remaining: global search and assistant retrieval over PDF text (server-side extraction).
-7. **Backup and portability (remaining):** optional server-side reading progress for guests on shared devices; restoring the messages database without a restart.
-8. **Curated catalog checksums:** fill `sha256` for curated downloads so one-click downloads are verified.
-9. **Release engineering:** 1.0 betas are `v1.0.0-beta.N` tags on `dev` (see § 5; 0.9.0 was the last 0.x pre-release). Remaining: verified multi-arch Docker builds, version bump to 1.0.0 (the 0.5.x upgrade guide is in the User Manual §6b; extend it with any new data folders or env vars).
-10. **Library reader cleanup (remaining):** the one-row toolbar, `⋯` menu, master/detail layout on phones/tablets, focus mode that hides the app chrome and the ZIM link/scrollbar fix are done (§ 12, reader shell notes). Open: auto-hide the reader toolbar while scrolling down in focus mode (needs scroll events from the ZIM/EPUB iframes and the PDF viewer); split `Books.vue` (≈ 2 200 lines) into library panel, toolbar/menu and bookmarks panel components; consider moving **Move reading progress** from the bottom of the Library panel into Settings; check the ZIM frame background below short articles in real Wikipedia dark mode (not reproducible with synthetic archives); test the layout on real phones/tablets with a full Wikipedia ZIM.
+1. **Release engineering.** Dev Release (`release-dev.yml`) now runs on push to `dev`; before, the `pull_request: closed` trigger got a read-only cache token and every arm64 build failed, so `hexagon/fyr:dev` was stale. Remaining: one green Dev Release and one release run with all four images, `docker run` smoke test of `latest`/`legacy` on amd64 and arm64, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.
+2. **Real-hardware validation on a Pi 4/5 with real data:** full Wikipedia ZIM (full-text index build time and size, search and retrieval latency), place index for a country/continent extract, memory use with the recommended models, scrypt timing for encrypted channels on low-end phones, and the self-signed HTTPS "accept the warning" flow plus geolocation on real Android and iOS devices. The test suites only use synthetic data.
+3. **UI pass on phones and desktop:** every page at 360 px, tablet and desktop widths, and the reader on real phones/tablets with a full Wikipedia ZIM (including the ZIM frame background below short articles in Wikipedia dark mode).
+4. **fyr.guide screenshots and release notes:** the site screenshots date from July 2026 (old navigation, no Messages, Search or Overview, Qwen2.5 as the model). Retake them with real content after the UI pass, then write the 1.0.0 release notes from the beta changelogs.
+
+### After 1.0
+- Global search and assistant retrieval over PDF text (server-side extraction).
+- Server-side reading progress for guests on shared devices; restoring the messages database without a restart.
+- Auto-hide the reader toolbar while scrolling in focus mode; split `Books.vue` (≈ 2 400 lines) into library panel, toolbar/menu and bookmarks components; consider moving **Move reading progress** into Settings.
+- Bundled gazetteer for raster-only setups; GPSd as a location source (issue #12).
+- Further UI locales and translated manuals.
 
 ### Known gaps
 - Interrupted URL downloads are not resumed automatically after a restart; the user clicks **Resume** (`POST /api/download/:task_id/retry`). Interrupted local imports are not resumable and must be re-imported.
