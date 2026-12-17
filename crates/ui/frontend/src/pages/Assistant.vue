@@ -88,11 +88,11 @@
                         :to="source.link"
                         :title="`${source.title} — ${source.source}`"
                       >
-                        <span class="source-num">[{{ source.n }}]</span> {{ source.title }}
+                        <span class="source-num">[{{ source.n }}]</span><span class="source-title">{{ source.title }}</span>
                         <span class="source-file">{{ source.source }}</span>
                       </router-link>
                       <span v-else class="source-chip" :title="`${source.title} — ${source.source}`">
-                        <span class="source-num">[{{ source.n }}]</span> {{ source.title }}
+                        <span class="source-num">[{{ source.n }}]</span><span class="source-title">{{ source.title }}</span>
                         <span class="source-file">{{ source.source }}</span>
                       </span>
                     </template>
@@ -1102,11 +1102,16 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   font-style: italic;
 }
 
+/* One line per chip: on a phone the title and file name are shortened with an
+   ellipsis instead of wrapping letter by letter (the full text is the title). */
 .source-chip {
   display: inline-flex;
   align-items: baseline;
   gap: 0.3rem;
+  min-width: 0;
   max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
   padding: 0.2rem 0.55rem;
   border: 1px solid var(--border-strong);
   border-radius: 999px;
@@ -1114,7 +1119,6 @@ watch(selectedPreset, (value) => writePref(STORAGE_KEY_PRESET, value))
   color: var(--text);
   font-size: 0.8rem;
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
 
 a.source-chip:hover {
@@ -1123,11 +1127,22 @@ a.source-chip:hover {
 }
 
 .source-num {
+  flex: none;
   color: var(--success);
   font-weight: 600;
 }
 
+.source-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .source-file {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-muted);
   font-size: 0.75rem;
 }

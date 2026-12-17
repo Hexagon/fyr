@@ -158,6 +158,12 @@ const buildZimSandboxDocument = (headHtml, bodyHtml, rootAttrs = {}) => {
     'body{min-height:100%;overflow-x:visible;overflow-y:auto!important;scrollbar-width:auto}' +
     'body,main,article,section,div{scrollbar-width:auto}' +
     'body *{scrollbar-width:auto}' +
+    // Wikipedia ZIMs use the desktop skin: on a phone the floated infobox and
+    // thumbnails keep their desktop width and are cut off at the right edge.
+    '@media (max-width:640px){' +
+    '.infobox,.thumb,.tright,.tleft,.floatright,.floatleft{float:none!important;width:auto!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;box-sizing:border-box}' +
+    'img{max-width:100%;height:auto}' +
+    '}' +
     '</style>'
 
   const navScript =

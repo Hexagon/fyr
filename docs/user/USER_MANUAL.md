@@ -253,7 +253,7 @@ The **Use library** setting and your chosen mode are remembered per browser.
 
 The last model you selected is remembered in browser storage. When you re-open the Assistant, Fyr will automatically re-select and attempt to load that model. If the load fails (e.g. the model file was removed), an error message is shown in the chat and you can select another model manually.
 
-On phones and narrow windows the model library sits above the chat. Once a model is chosen it folds into a one-line bar showing the model name, so the chat comes first; tap ▾ to open the library and switch models.
+On phones and narrow windows the model library sits above the chat, and long source names in an answer are shortened with … (the full name shows when you hold or hover over the source). Once a model is chosen it folds into a one-line bar showing the model name, so the chat comes first; tap ▾ to open the library and switch models.
 
 The conversation (including answer sources) is also kept in browser storage until you press **Restart Conversation**. **Regenerate** replaces the last answer instead of appending a duplicate question. **Copy** under a finished answer copies it as Markdown (also over plain `http://` on the local network). Up to the last 40 messages are sent along as context; Fyr drops the oldest ones that do not fit the model's context window. If generation fails, the error is shown in the answer bubble; if the model was unloaded meanwhile, select it again in the model library.
 
@@ -383,7 +383,7 @@ pmtiles extract https://build.protomaps.com/<YYYYMMDD>.pmtiles world.pmtiles --b
 ### Navigating with maps off-grid
 The **Maps** page is built to be usable for navigation without network access.
 
-- **Opening a map:** pick a map in *Available Maps*. When nothing else positions the view, the map opens on its own coverage area (or on your saved location if that lies inside it). The selected map is written to the address bar (`/maps?map=<file>`), so the view can be bookmarked or shared.
+- **Opening a map:** pick a map in *Available Maps*. On phones the map list folds away once a map is shown and the layer panel starts folded, so the map is not covered; tap their buttons to open them. When nothing else positions the view, the map opens on its own coverage area (or on your saved location if that lies inside it). The selected map is written to the address bar (`/maps?map=<file>`), so the view can be bookmarked or shared.
 - **Coordinates:** the bottom status bar shows the coordinate under the mouse pointer (🖱) or, on touch screens, the map centre (⊕). Click it to copy it. The **DEC/DMS** button switches between decimal degrees (`59.32930, 18.06860`) and degrees-minutes-seconds (`59°19'45.5"N 18°04'07.0"E`); the choice is remembered in the browser. A scale bar is shown in the lower-right corner.
 - **Click any point** on the map (with no tool active) to see its coordinate in both formats with **Copy** and **Copy link** buttons. Clicking a POI or track shows its name (and length for tracks).
 - **Find a place:** in *Tools*, type a town, lake or peak name; see [Place search on maps](#place-search-on-maps).

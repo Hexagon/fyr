@@ -23,6 +23,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - UI: the Assistant says "No model yet" with a hint when no model is installed, instead of repeating "select a model" twice.
 - UI: Messages and Search use the app's line icons instead of emoji.
 - Accessibility: higher contrast for faint text (bottom bar, tile hints) and search highlights, a page heading and browser tab title per page, valid ARIA in search results, and safe-area padding for notched phones in landscape.
+- fyr.guide: new screenshots of Maps, Library, Assistant and Search taken with real content, each shown on a laptop and a phone.
 
 ### Fixed
 - Messages: **Copy** on the Share link works over plain `http://` on the local network. Before, it silently did nothing outside HTTPS or localhost.
@@ -37,6 +38,9 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Maps: MBTiles maps went blank when zoomed in past the archive's `maxzoom` (Fyr assumed z14 for vector and z19 for raster). The archive's own zoom range is used now and the deepest tiles are enlarged.
 - Maps: MBTiles files without a `format` entry (MBTiles 1.0/1.1, some converters) were served as vector tiles even when they held PNG/JPEG images; the format is now detected from the tiles, and upper-case values such as `PNG` or `jpeg` are understood.
 - Maps: a tile missing from a sparse map no longer shows the "renderer error" banner.
+- Maps on phones: the map list and the layer panel no longer cover the whole map. The layer panel starts folded and the map list folds once a map is shown.
+- Library on phones: Wikipedia infoboxes and thumbnails in ZIM articles fit the screen instead of being cut off at the right edge.
+- Assistant on phones: source chips under an answer stay on one line and shorten long titles and file names, instead of breaking letter by letter.
 
 ## [1.0.0-beta.4] - 2026-12-05
 
