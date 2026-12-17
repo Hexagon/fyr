@@ -18,7 +18,7 @@
     <!-- Performance: self-hosted fonts, prebuilt Tailwind CSS (docs/build/build-site.js), LCP hero preload -->
     <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/img/hero-1376.avif" as="image" type="image/avif" fetchpriority="high">
-    <link rel="stylesheet" href="/css/site.css?v=06137f43e4">
+    <link rel="stylesheet" href="/css/site.css?v=06667087b5">
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
@@ -376,53 +376,81 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center mb-12">
                 <h2 class="text-3xl font-bold text-gray-900">Designed for speed and clarity.</h2>
-                <p class="mt-4 text-lg text-gray-600">Explore the clean local dashboard and workspace interfaces.</p>
+                <p class="mt-4 text-lg text-gray-600">The same offline maps, library, assistant and search on a laptop or a phone. Real content: a Sweden map, the Swedish Wikipedia and a 1.2B model on CPU.</p>
                 
                 <!-- Tab Controls Slider -->
                 <div class="mt-8 inline-flex max-w-full p-1.5 bg-gray-300 rounded-xl space-x-1 shadow-inner [&>button]:px-4 sm:[&>button]:px-6">
                     <button onclick="switchTab(1)" id="tab-btn-1" class="px-6 py-2.5 rounded-lg text-sm font-semibold transition-all bg-gray-200 text-gray-900 shadow-sm">Maps</button>
                     <button onclick="switchTab(2)" id="tab-btn-2" class="px-6 py-2.5 rounded-lg text-sm font-semibold transition-all text-gray-600 hover:text-gray-900">Library</button>
                     <button onclick="switchTab(3)" id="tab-btn-3" class="px-6 py-2.5 rounded-lg text-sm font-semibold transition-all text-gray-600 hover:text-gray-900">Assistant</button>
-                    <button onclick="switchTab(4)" id="tab-btn-4" class="px-6 py-2.5 rounded-lg text-sm font-semibold transition-all text-gray-600 hover:text-gray-900">Tools</button>
+                    <button onclick="switchTab(4)" id="tab-btn-4" class="px-6 py-2.5 rounded-lg text-sm font-semibold transition-all text-gray-600 hover:text-gray-900">Search</button>
                 </div>
             </div>
 
-            <!-- Simulated Browser Window Container -->
-            <div class="bg-gray-200 rounded-2xl shadow-2xl border border-gray-400 overflow-hidden max-w-5xl mx-auto">
-                <div class="flex items-center justify-between px-4 py-3 bg-gray-100 border-b border-gray-200">
-                    <div class="flex items-center space-x-2">
-                        <div class="w-3 h-3 rounded-full bg-red-400"></div>
-                        <div class="w-3 h-3 rounded-full bg-yellow-400"></div>
-                        <div class="w-3 h-3 rounded-full bg-green-400"></div>
+            <!-- Desktop browser window with the phone view beside it (phone only on wide screens; on phones only the phone view) -->
+            <div class="relative max-w-5xl mx-auto lg:pr-28">
+                <div class="hidden sm:block bg-gray-200 rounded-2xl shadow-2xl border border-gray-400 overflow-hidden">
+                    <div class="flex items-center justify-between px-4 py-3 bg-gray-100 border-b border-gray-200">
+                        <div class="flex items-center space-x-2">
+                            <div class="w-3 h-3 rounded-full bg-red-400"></div>
+                            <div class="w-3 h-3 rounded-full bg-yellow-400"></div>
+                            <div class="w-3 h-3 rounded-full bg-green-400"></div>
+                        </div>
+                        <div class="bg-gray-100 px-4 py-1 rounded-md text-xs text-gray-500 font-mono border border-gray-400 w-96 text-center truncate shadow-xs">
+                            http://fyr.local:8080
+                        </div>
+                        <div class="w-12"></div>
                     </div>
-                    <div class="bg-gray-100 px-4 py-1 rounded-md text-xs text-gray-500 font-mono border border-gray-400 w-96 text-center truncate shadow-xs">
-                        http://localhost:8080
+
+                    <!-- Screenshot Display Viewport -->
+                    <div class="relative bg-gray-900 aspect-video overflow-hidden">
+                    <picture>
+                        <source type="image/avif" srcset="/img/screenshot-1-800.avif 800w, /img/screenshot-1-1600.avif 1600w, /img/screenshot-1-2560.avif 2560w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
+                        <source type="image/webp" srcset="/img/screenshot-1-800.webp 800w, /img/screenshot-1-1600.webp 1600w, /img/screenshot-1-2560.webp 2560w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
+                        <img id="screenshot-1" src="/img/screenshot-1.png" alt="Fyr Maps page: an offline OpenStreetMap vector map of central Stockholm with labels in the UI language, the map picker and layer panel" width="1600" height="900" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-100">
+                    </picture>
+                    <picture>
+                        <source type="image/avif" srcset="/img/screenshot-2-800.avif 800w, /img/screenshot-2-1600.avif 1600w, /img/screenshot-2-2560.avif 2560w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
+                        <source type="image/webp" srcset="/img/screenshot-2-800.webp 800w, /img/screenshot-2-1600.webp 1600w, /img/screenshot-2-2560.webp 2560w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
+                        <img id="screenshot-2" src="/img/screenshot-2.png" alt="Fyr Library page: the Library reading the Swedish Wikipedia article on the right of public access from a full Wikipedia ZIM archive" width="1600" height="900" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
+                    </picture>
+                    <picture>
+                        <source type="image/avif" srcset="/img/screenshot-3-800.avif 800w, /img/screenshot-3-1600.avif 1600w, /img/screenshot-3-2560.avif 2560w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
+                        <source type="image/webp" srcset="/img/screenshot-3-800.webp 800w, /img/screenshot-3-1600.webp 1600w, /img/screenshot-3-2560.webp 2560w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
+                        <img id="screenshot-3" src="/img/screenshot-3.png" alt="Fyr Assistant page: the Assistant answering a question with the LFM2.5 1.2B GGUF model on CPU, with Precise, Balanced and Creative modes and the Use library switch" width="1600" height="900" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
+                    </picture>
+                    <picture>
+                        <source type="image/avif" srcset="/img/screenshot-4-800.avif 800w, /img/screenshot-4-1600.avif 1600w, /img/screenshot-4-2560.avif 2560w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
+                        <source type="image/webp" srcset="/img/screenshot-4-800.webp 800w, /img/screenshot-4-1600.webp 1600w, /img/screenshot-4-2560.webp 2560w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
+                        <img id="screenshot-4" src="/img/screenshot-4.png" alt="Fyr Search page: global search for Kiruna returning towns, churches and hospitals from the offline map place index in a few milliseconds" width="1600" height="900" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
+                    </picture>
                     </div>
-                    <div class="w-12"></div>
                 </div>
 
-                <!-- Screenshot Display Viewport -->
-                <div class="relative bg-gray-900 aspect-[1629/734] overflow-hidden">
-                    <picture>
-                        <source type="image/avif" srcset="/img/screenshot-1-800.avif 800w, /img/screenshot-1-1629.avif 1629w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
-                        <source type="image/webp" srcset="/img/screenshot-1-800.webp 800w, /img/screenshot-1-1629.webp 1629w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
-                        <img id="screenshot-1" src="/img/screenshot-1.png" alt="Fyr Maps page: an offline OpenStreetMap vector map of a city with the map picker and layer controls" width="1629" height="734" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-100">
-                    </picture>
-                    <picture>
-                        <source type="image/avif" srcset="/img/screenshot-2-800.avif 800w, /img/screenshot-2-1628.avif 1628w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
-                        <source type="image/webp" srcset="/img/screenshot-2-800.webp 800w, /img/screenshot-2-1628.webp 1628w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
-                        <img id="screenshot-2" src="/img/screenshot-2.png" alt="Fyr Library page reading the Python documentation from a ZIM archive, with PDF, Markdown and Wikipedia ZIM files in the library list" width="1628" height="734" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
-                    </picture>
-                    <picture>
-                        <source type="image/avif" srcset="/img/screenshot-3-800.avif 800w, /img/screenshot-3-1628.avif 1628w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
-                        <source type="image/webp" srcset="/img/screenshot-3-800.webp 800w, /img/screenshot-3-1628.webp 1628w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
-                        <img id="screenshot-3" src="/img/screenshot-3.png" alt="Fyr Assistant page with a Qwen2.5 3B GGUF model loaded on CPU, a short chat, and Precise, Balanced and Creative modes" width="1628" height="734" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
-                    </picture>
-                    <picture>
-                        <source type="image/avif" srcset="/img/screenshot-4-800.avif 800w, /img/screenshot-4-1627.avif 1627w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
-                        <source type="image/webp" srcset="/img/screenshot-4-800.webp 800w, /img/screenshot-4-1627.webp 1627w" sizes="(min-width: 1088px) 1022px, calc(100vw - 34px)">
-                        <img id="screenshot-4" src="/img/screenshot-4.png" alt="Fyr Tools page with offline unit converters for length, mass and temperature" width="1627" height="734" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
-                    </picture>
+                <!-- Phone -->
+                <div class="mx-auto w-[240px] sm:hidden lg:block lg:absolute lg:right-0 lg:-bottom-12 rounded-[2.25rem] bg-gray-900 p-2.5 shadow-2xl ring-1 ring-gray-700">
+                    <div class="relative aspect-[390/844] overflow-hidden rounded-[1.75rem] bg-gray-900">
+                        <picture>
+                            <source type="image/avif" srcset="/img/screenshot-1-mobile-480.avif 480w, /img/screenshot-1-mobile-780.avif 780w" sizes="240px">
+                            <source type="image/webp" srcset="/img/screenshot-1-mobile-480.webp 480w, /img/screenshot-1-mobile-780.webp 780w" sizes="240px">
+                            <img id="screenshot-m-1" src="/img/screenshot-1-mobile.png" alt="Fyr Maps: the Maps page on a phone: the Stockholm map with folded panels and the bottom navigation" width="780" height="1688" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-100">
+                        </picture>
+                        <picture>
+                            <source type="image/avif" srcset="/img/screenshot-2-mobile-480.avif 480w, /img/screenshot-2-mobile-780.avif 780w" sizes="240px">
+                            <source type="image/webp" srcset="/img/screenshot-2-mobile-480.webp 480w, /img/screenshot-2-mobile-780.webp 780w" sizes="240px">
+                            <img id="screenshot-m-2" src="/img/screenshot-2-mobile.png" alt="Fyr Library: the same Wikipedia article in the phone reader" width="780" height="1688" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
+                        </picture>
+                        <picture>
+                            <source type="image/avif" srcset="/img/screenshot-3-mobile-480.avif 480w, /img/screenshot-3-mobile-780.avif 780w" sizes="240px">
+                            <source type="image/webp" srcset="/img/screenshot-3-mobile-480.webp 480w, /img/screenshot-3-mobile-780.webp 780w" sizes="240px">
+                            <img id="screenshot-m-3" src="/img/screenshot-3-mobile.png" alt="Fyr Assistant: the Assistant on a phone with the model library folded into one line" width="780" height="1688" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
+                        </picture>
+                        <picture>
+                            <source type="image/avif" srcset="/img/screenshot-4-mobile-480.avif 480w, /img/screenshot-4-mobile-780.avif 780w" sizes="240px">
+                            <source type="image/webp" srcset="/img/screenshot-4-mobile-480.webp 480w, /img/screenshot-4-mobile-780.webp 780w" sizes="240px">
+                            <img id="screenshot-m-4" src="/img/screenshot-4-mobile.png" alt="Fyr Search: global search on a phone" width="780" height="1688" loading="lazy" decoding="async" class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300 opacity-0 pointer-events-none">
+                        </picture>
+                    </div>
                 </div>
             </div>
         </div>
@@ -1172,9 +1200,9 @@ git checkout main   # or dev, or a specific tag</code></pre>
                 }
             }
 
-            // Show/hide screenshots
+            // Show/hide screenshots (desktop window and phone)
             for (let i = 1; i <= TABS; i++) {
-                const img = document.getElementById('screenshot-' + i);
+                for (const img of [document.getElementById('screenshot-' + i), document.getElementById('screenshot-m-' + i)]) {
                 if (img) {
                     if (i === tabIndex) {
                         img.classList.remove('opacity-0', 'pointer-events-none');
@@ -1183,6 +1211,7 @@ git checkout main   # or dev, or a specific tag</code></pre>
                         img.classList.add('opacity-0', 'pointer-events-none');
                         img.classList.remove('opacity-100');
                     }
+                }
                 }
             }
         }

@@ -479,8 +479,16 @@ const mapsError = ref(null)
 const mapError = ref(null)
 const selectedMap = ref(null)
 const selectedMapBounds = ref(null)
+// On phones the map list and layer panel together cover the whole map: start
+// with the layers folded and fold the map list once a map is shown.
+const isPhoneLayout = () =>
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+  window.matchMedia('(max-width: 768px)').matches
 const showSelector = ref(true)
-const showLayers = ref(true)
+const showLayers = ref(!isPhoneLayout())
+watch(selectedMap, (map) => {
+  if (map && isPhoneLayout()) showSelector.value = false
+})
 const showInfo = ref(false)
 const showTools = ref(false)
 const renderMode = ref('unknown')

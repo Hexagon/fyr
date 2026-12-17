@@ -28,10 +28,16 @@ const JOBS = [
   // The hero is object-cover scaled to >=1376 CSS px wide at every viewport,
   // so only the full-size variant is useful.
   { src: 'hero.png', widths: [1376] },
-  { src: 'screenshot-1.png', widths: [800, 1629] },
-  { src: 'screenshot-2.png', widths: [800, 1628] },
-  { src: 'screenshot-3.png', widths: [800, 1628] },
-  { src: 'screenshot-4.png', widths: [800, 1627] },
+  // Desktop screenshots: 1280x720 CSS px at 2x. Shown up to 1022 CSS px wide.
+  { src: 'screenshot-1.png', widths: [800, 1600, 2560] },
+  { src: 'screenshot-2.png', widths: [800, 1600, 2560] },
+  { src: 'screenshot-3.png', widths: [800, 1600, 2560] },
+  { src: 'screenshot-4.png', widths: [800, 1600, 2560] },
+  // Phone screenshots: 390x844 CSS px at 3x. Shown about 240 CSS px wide.
+  { src: 'screenshot-1-mobile.png', widths: [480, 780] },
+  { src: 'screenshot-2-mobile.png', widths: [480, 780] },
+  { src: 'screenshot-3-mobile.png', widths: [480, 780] },
+  { src: 'screenshot-4-mobile.png', widths: [480, 780] },
 ];
 
 async function main() {
@@ -44,6 +50,20 @@ async function main() {
       await pipeline().avif({ quality: 55, effort: 6 }).toFile(avif);
       await pipeline().webp({ quality: 78, effort: 6 }).toFile(webp);
       console.log(`${path.basename(avif)} ${fs.statSync(avif).size}  ${path.basename(webp)} ${fs.statSync(webp).size}`);
+    }
+  }
+  // The PNGs are the fallback for browsers without AVIF/WebP and the
+  // structured-data screenshots. They are shrunk in place, so run this script
+  // on fresh full-size captures (otherwise the 2560 px variants come out smaller).
+  for (const job of JOBS) {
+    if (!job.src.startsWith('screenshot-')) continue;
+    const src = path.join(IMG, job.src);
+    const maxWidth = job.src.includes('-mobile') ? 780 : 1600;
+    const meta = await sharp(src).metadata();
+    if (meta.width > maxWidth) {
+      const buf = await sharp(src).resize({ width: maxWidth }).png({ compressionLevel: 9, palette: true, quality: 90 }).toBuffer();
+      fs.writeFileSync(src, buf);
+      console.log(`${job.src} resized to ${maxWidth}px (${buf.length} bytes)`);
     }
   }
   // Social preview (Open Graph / Twitter): JPEG is the most widely supported.

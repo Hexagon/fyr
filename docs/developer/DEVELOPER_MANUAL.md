@@ -714,7 +714,7 @@ GitHub Pages deploys `docs/site/` verbatim, so generated site files are committe
 
 `npm run check` fails if any generated file is stale and runs `check-site.js` (one `<h1>`, heading order, unique title/description, canonical/OG tags, JSON-LD parsing, internal links and anchors, image alt/size, sitemap coverage, and `data-sync="index"` snippets matching the landing page). PR validation runs it, so edits to the manuals, `Cargo.toml` version, `index.html` FAQ or site sources need `npm run build` and a commit of the regenerated files. The deploy workflow (`.github/workflows/docs-site.yml`) rebuilds and checks before uploading.
 
-Images: landing-page AVIF/WebP variants and `img/og-image.jpg` are generated from the source PNGs with `node optimize-images.js` after `npm install --no-save sharp@0.34.5` (not part of the regular build).
+Images: landing-page AVIF/WebP variants and `img/og-image.jpg` are generated from the source PNGs with `node optimize-images.js` after `npm install --no-save sharp@0.34.5` (not part of the regular build). The Interface section shows `screenshot-N.png` (desktop, 1280×720 CSS px at 2×) in a browser frame and `screenshot-N-mobile.png` (phone, 390×844 at 3×) in a phone frame; tab N is Maps, Library, Assistant, Search. Capture both sizes from a running Fyr with real content in English, then run the script on the full-size captures: it also shrinks the PNG fallbacks to 1600 / 780 px.
 
 ## 8. Road to 1.0 and Known Gaps
 
@@ -733,7 +733,7 @@ Fyr's 1.0 goal: a household, camp or community can run one box (Pi or homelab) a
 1. **Release engineering.** Dev Release (`release-dev.yml`) now runs on push to `dev`; before, the `pull_request: closed` trigger got a read-only cache token and every arm64 build failed, so `hexagon/fyr:dev` was stale. Remaining: one green Dev Release and one release run with all four images, `docker run` smoke test of `latest`/`legacy` on amd64 and arm64, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.
 2. **Real-hardware validation on a Pi 4/5 with real data:** full Wikipedia ZIM (full-text index build time and size, search and retrieval latency), place index for a country/continent extract, memory use with the recommended models, scrypt timing for encrypted channels on low-end phones, and the self-signed HTTPS "accept the warning" flow plus geolocation on real Android and iOS devices. The test suites only use synthetic data.
 3. **UI pass on phones and desktop:** every page at 360 px, tablet and desktop widths, and the reader on real phones/tablets with a full Wikipedia ZIM (including the ZIM frame background below short articles in Wikipedia dark mode).
-4. **fyr.guide screenshots and release notes:** the site screenshots date from July 2026 (old navigation, no Messages, Search or Overview, Qwen2.5 as the model). Retake them with real content after the UI pass, then write the 1.0.0 release notes from the beta changelogs.
+4. **Release notes:** write the 1.0.0 release notes from the beta changelogs. (The fyr.guide screenshots were retaken in December 2026 with a Sweden map, the Swedish Wikipedia and LFM2.5, desktop and phone.)
 
 ### After 1.0
 - Global search and assistant retrieval over PDF text (server-side extraction).
