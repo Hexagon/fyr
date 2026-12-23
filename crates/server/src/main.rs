@@ -344,6 +344,8 @@ fn create_router(state: AppState) -> Router {
     // Protected (mutating) routes — guarded by the admin middleware.
     let protected = Router::new()
         .route("/api/download", post(handlers::create_download))
+        .route("/api/download/map", post(handlers::create_map_download))
+        .route("/api/catalog/lookup", post(handlers::catalog_lookup))
         .route("/api/download/:task_id", delete(handlers::cancel_download))
         .route("/api/download/:task_id/dismiss", delete(handlers::dismiss_download))
         .route("/api/download/:task_id/retry", post(handlers::retry_download))
@@ -1198,6 +1200,41 @@ mod tests {
         assert_eq!(good.status(), StatusCode::CREATED);
 
         let _ = fs::remove_dir_all(data_dir);
+    }
+
+    #[tokio::test]
+    async fn catalog_downloads_validate_input_and_require_admin() {
+        const REGION: &str = r#"{"name":"sweden","bbox":[10.5,55.2,24.2,69.1],"max_zoom":14}"#;
+        const LOOKUP: &str = r#"{"kind":"kiwix","name":"wikipedia_sv_all","file":"wikipedia_sv_all_maxi"}"#;
+
+        let state = test_state();
+        let data_dir = state.config.data_dir.clone();
+        let app = create_router(state);
+        for (path, body) in [
+            ("/api/catalog/lookup", r#"{"kind":"kiwix","name":"a&count=-1","file":"a"}"#),
+            ("/api/catalog/lookup", r#"{"kind":"kiwix","name":"a","file":"../a"}"#),
+            ("/api/catalog/lookup", r#"{"kind":"map","bbox":[24,55,10,69],"max_zoom":14}"#),
+            ("/api/download/map", r#"{"name":"../x","bbox":[10,55,24,69],"max_zoom":14}"#),
+            ("/api/download/map", r#"{"name":"x","bbox":[10,55,24,69],"max_zoom":16}"#),
+        ] {
+            let response = post_json(&app, path, body, None).await;
+            assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{path} {body}");
+        }
+        let _ = fs::remove_dir_all(data_dir);
+
+        for (readonly, expected) in [(false, StatusCode::UNAUTHORIZED), (true, StatusCode::FORBIDDEN)] {
+            let mut state = test_state();
+            let data_dir = state.config.data_dir.clone();
+            let mut config = (*state.config).clone();
+            config.auth.admin_password = Some("secret".to_string());
+            config.auth.readonly = readonly;
+            state.config = Arc::new(config);
+            let app = create_router(state);
+            for (path, body) in [("/api/catalog/lookup", LOOKUP), ("/api/download/map", REGION)] {
+                assert_eq!(post_json(&app, path, body, None).await.status(), expected, "{path}");
+            }
+            let _ = fs::remove_dir_all(data_dir);
+        }
     }
 
     // --- End download retry endpoint ---------------------------------------

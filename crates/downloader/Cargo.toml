@@ -21,3 +21,8 @@ tracing.workspace = true
 chrono = { version = "0.4", features = ["serde"] }
 ring.workspace = true
 hex.workspace = true
+futures.workspace = true
+# Map extracts: gzip-compressed PMTiles directories (already in the tree via zip).
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# Kiwix catalog (OPDS/Atom) and Metalink documents; pure Rust, no DTD support.
+roxmltree = "0.20"

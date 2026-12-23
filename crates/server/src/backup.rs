@@ -936,6 +936,8 @@ fn sanitize_download_tasks(raw: &[u8]) -> Result<Vec<u8>, RestoreError> {
         }
         task.resumable = false;
         task.resumed_from = None;
+        // Names a file on disk; the next download sets it from the response.
+        task.filename = None;
         kept.insert(key, task);
     }
     if dropped > 0 {

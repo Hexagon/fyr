@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-10-26",
-      "dateModified": "2026-12-17",
+      "dateModified": "2026-12-23",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -92,15 +92,9 @@
         },
         {
           "@type": "HowToStep",
-          "name": "Step 2: Get map data for your region",
-          "text": "You have two well-trodden options, both listed in Fyr's curated content catalog.",
-          "url": "https://fyr.guide/guides/offline-maps-server/#get-maps"
-        },
-        {
-          "@type": "HowToStep",
-          "name": "Step 3: Load the maps into Fyr",
+          "name": "Step 2: Get map data for your region# Option A: get a country from the catalog# Open Content Manager → Maps and press Get next to a country. Fyr shows the size, cuts the area out of the Protomaps world map and saves it, so you can skip step 3. Option B: download a ready-made PMTiles extract# BBBike publishes pre-generated OpenStreetMap extracts for many cities and regions, including PMTiles files in the Shortbread vector schema. Download the .pmtiles file for your area — it is ready to use as-is. Option C: cut your own region with the pmtiles CLI# Install the pmtiles command-line tool, find the latest dated planet build at maps.protomaps.com/builds, and extract a bounding box. The tool only downloads the tiles inside your box: pmtiles extract https://build.protomaps.com/<YYYYMMDD>.pmtiles sweden.pmtiles --bbox=4.7,55.0,24.2,69.1 --maxzoom=15 A low-zoom world basemap is a good companion for the overview levels: pmtiles extract https://build.protomaps.com/<YYYYMMDD>.pmtiles world.pmtiles --bbox=-180,-85.0511,180,85.0511 --maxzoom=8 The --bbox order is west,south,east,north in degrees. Each extra zoom level roughly quadruples the tile count, so lower --maxzoom if the file gets too large for your storage; street-level detail generally needs zoom 14–15. Already have MBTiles?# Existing .mbtiles archives — vector or raster — can be used as they are. Step 3: Load the maps into Fyr",
           "text": "In Content Manager, paste a download URL or use Local Imports to upload the file. .pmtiles and .mbtiles files are routed to the maps/ folder automatically. With a bind-mounted data directory you can also copy files straight into <data-dir>/maps/.",
-          "url": "https://fyr.guide/guides/offline-maps-server/#load"
+          "url": "https://fyr.guide/guides/offline-maps-server/#get-maps"
         },
         {
           "@type": "HowToStep",
@@ -145,7 +139,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/guides/" class="hover:text-brand-200 transition-colors">Guides</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Offline maps server</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Build a self-hosted offline maps server</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Serve OpenStreetMap vector and raster maps from PMTiles or MBTiles files on your own hardware, and browse them from any device — without a tile server, map API key, or internet connection.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-17">2026-12-17</time> · 3 min read · Applies to Fyr v1.0.0-beta.5</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-23">2026-12-23</time> · 4 min read · Applies to Fyr v1.0.0-beta.5</p>
         </div>
     </header>
 
@@ -179,10 +173,11 @@
 <p>On Windows, use <code>irm https://fyr.guide/install.ps1 | iex</code> in PowerShell. Manual Docker commands and data-directory options are in the <a href="/#installation">installation guide</a>. Make sure other devices can reach Fyr: the installer and the documented <code>docker run</code> command bind to all interfaces (<code>FYR_HOST=0.0.0.0</code>).</p>
 
 <h2 id="get-maps" data-step>Step 2: Get map data for your region<a class="heading-anchor" href="#get-maps" aria-label="Link to this section">#</a></h2>
-<p>You have two well-trodden options, both listed in Fyr's curated content catalog.</p>
-<h3 id="option-a-download-a-ready-made-pmtiles-extract">Option A: download a ready-made PMTiles extract<a class="heading-anchor" href="#option-a-download-a-ready-made-pmtiles-extract" aria-label="Link to this section">#</a></h3>
+<h3 id="option-a-get-a-country-from-the-catalog">Option A: get a country from the catalog<a class="heading-anchor" href="#option-a-get-a-country-from-the-catalog" aria-label="Link to this section">#</a></h3>
+<p>Open <strong>Content Manager → Maps</strong> and press <strong>Get</strong> next to a country. Fyr shows the size, cuts the area out of the Protomaps world map and saves it, so you can skip step 3.</p>
+<h3 id="option-b-download-a-ready-made-pmtiles-extract">Option B: download a ready-made PMTiles extract<a class="heading-anchor" href="#option-b-download-a-ready-made-pmtiles-extract" aria-label="Link to this section">#</a></h3>
 <p><a href="https://data.bbbike.org/osm/region/" rel="noopener">BBBike</a> publishes pre-generated OpenStreetMap extracts for many cities and regions, including PMTiles files in the Shortbread vector schema. Download the <code>.pmtiles</code> file for your area — it is ready to use as-is.</p>
-<h3 id="option-b-cut-your-own-region-with-the-pmtiles-cli">Option B: cut your own region with the pmtiles CLI<a class="heading-anchor" href="#option-b-cut-your-own-region-with-the-pmtiles-cli" aria-label="Link to this section">#</a></h3>
+<h3 id="option-c-cut-your-own-region-with-the-pmtiles-cli">Option C: cut your own region with the pmtiles CLI<a class="heading-anchor" href="#option-c-cut-your-own-region-with-the-pmtiles-cli" aria-label="Link to this section">#</a></h3>
 <p>Install the <a href="https://docs.protomaps.com/pmtiles/cli" rel="noopener"><code>pmtiles</code> command-line tool</a>, find the latest dated planet build at <a href="https://maps.protomaps.com/builds/" rel="noopener">maps.protomaps.com/builds</a>, and extract a bounding box. The tool only downloads the tiles inside your box:</p>
 <pre><code>pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles sweden.pmtiles --bbox=4.7,55.0,24.2,69.1 --maxzoom=15</code></pre>
 <p>A low-zoom world basemap is a good companion for the overview levels:</p>

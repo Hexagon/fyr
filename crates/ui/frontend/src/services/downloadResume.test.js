@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canRetryDownload,
+  describeDownloadError,
   describeResumeState,
   formatByteCount,
   isActiveDownloadStatus,
@@ -31,6 +32,21 @@ describe('canRetryDownload', () => {
     expect(canRetryDownload(urlTask({ status: 'completed' }))).toBe(false)
     expect(canRetryDownload({ status: 'failed', source: { type: 'LocalFile', path: 'x.epub' } })).toBe(false)
     expect(canRetryDownload(null)).toBe(false)
+  })
+})
+
+describe('describeDownloadError', () => {
+  it('explains known failures and keeps useful technical detail', () => {
+    expect(describeDownloadError(urlTask({ error: null }))).toBeNull()
+    const page = describeDownloadError(urlTask({ error: 'raw', error_code: 'web_page' }))
+    expect(page.text).toMatch(/web page/)
+    expect(page.detail).toBeNull()
+    expect(describeDownloadError(urlTask({ error: 'raw', error_code: 'network' })).detail).toBe('raw')
+    expect(describeDownloadError(urlTask({ error: 'raw', error_code: 'http', http_status: 503 })).text).toContain('503')
+  })
+
+  it('shows the raw message for older or unknown failures', () => {
+    expect(describeDownloadError(urlTask({ error: 'raw' }))).toEqual({ text: 'raw', detail: null })
   })
 })
 

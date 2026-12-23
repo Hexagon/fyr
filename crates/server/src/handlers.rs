@@ -1129,6 +1129,114 @@ pub async fn create_download(
     ))
 }
 
+/// What a curated catalog entry points at when it has no fixed address.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum CatalogLookup {
+    /// Newest `<file>_YYYY-MM.zim` of the Kiwix book `name`.
+    Kiwix { name: String, file: String },
+    /// Region of the newest Protomaps world map.
+    Map { bbox: [f64; 4], max_zoom: u8 },
+}
+
+/// `url` and `sha256` are absent for map regions: those are created with
+/// `POST /api/download/map`.
+#[derive(Default, Serialize)]
+pub struct CatalogOffer {
+    pub size: u64,
+    pub url: Option<String>,
+    pub sha256: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct CreateMapDownloadRequest {
+    pub name: String,
+    pub bbox: [f64; 4],
+    pub max_zoom: u8,
+}
+
+type JsonError = (StatusCode, Json<serde_json::Value>);
+
+fn coded_error(status: StatusCode, code: &str, message: impl std::fmt::Display) -> JsonError {
+    (status, Json(serde_json::json!({ "code": code, "message": message.to_string() })))
+}
+
+fn catalog_error(error: downloader::catalog::CatalogError) -> JsonError {
+    warn!("Catalog lookup failed: {}", error);
+    match &error {
+        downloader::catalog::CatalogError::Unreachable(_) => {
+            coded_error(StatusCode::BAD_GATEWAY, "source_unreachable", error)
+        }
+        downloader::catalog::CatalogError::NotFound(_) => coded_error(StatusCode::NOT_FOUND, "source_changed", error),
+    }
+}
+
+fn check_region(bbox: [f64; 4], max_zoom: u8) -> Result<(), JsonError> {
+    if downloader::map_extract::is_valid_region(bbox, max_zoom) {
+        return Ok(());
+    }
+    Err(coded_error(
+        StatusCode::BAD_REQUEST,
+        "invalid_region",
+        "bbox must be [west, south, east, north] in degrees and max_zoom at most 15",
+    ))
+}
+
+/// POST /api/catalog/lookup — Find the current file behind a catalog entry
+/// and its size, without downloading it.
+///
+/// Admin-only: it makes the server contact Kiwix or Protomaps. Clients send
+/// names and coordinates, never addresses.
+pub async fn catalog_lookup(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CatalogLookup>,
+) -> Result<Json<CatalogOffer>, JsonError> {
+    let manager = &state.download_manager;
+    match request {
+        CatalogLookup::Kiwix { name, file } => {
+            if !downloader::catalog::is_valid_slug(&name) || !downloader::catalog::is_valid_slug(&file) {
+                return Err(coded_error(StatusCode::BAD_REQUEST, "invalid_name", "invalid archive name"));
+            }
+            let file = manager.resolve_kiwix(&name, &file).await.map_err(catalog_error)?;
+            Ok(Json(CatalogOffer { size: file.size, url: Some(file.url), sha256: file.sha256 }))
+        }
+        CatalogLookup::Map { bbox, max_zoom } => {
+            check_region(bbox, max_zoom)?;
+            let url = manager.latest_map_build().await.map_err(catalog_error)?;
+            let size = manager.map_extract_size(&url, bbox, max_zoom).await.map_err(|error| {
+                warn!("Map size lookup failed: {}", error);
+                let code = match &error {
+                    downloader::map_extract::ExtractError::Invalid(_) => "source_changed",
+                    _ => "source_unreachable",
+                };
+                coded_error(StatusCode::BAD_GATEWAY, code, error)
+            })?;
+            Ok(Json(CatalogOffer { size, ..Default::default() }))
+        }
+    }
+}
+
+/// POST /api/download/map — Cut a region out of the newest world map into
+/// `maps/<name>.pmtiles`.
+pub async fn create_map_download(
+    State(state): State<Arc<AppState>>,
+    Json(request): Json<CreateMapDownloadRequest>,
+) -> Result<(StatusCode, Json<CreateDownloadResponse>), JsonError> {
+    check_region(request.bbox, request.max_zoom)?;
+    if !downloader::catalog::is_valid_slug(&request.name) {
+        return Err(coded_error(StatusCode::BAD_REQUEST, "invalid_name", "invalid map name"));
+    }
+    let url = state.download_manager.latest_map_build().await.map_err(catalog_error)?;
+    let source = DownloadSource::MapExtract {
+        url,
+        name: request.name,
+        bbox: request.bbox,
+        max_zoom: request.max_zoom,
+    };
+    let task_id = state.download_manager.create_task(source).await;
+    Ok((StatusCode::CREATED, Json(CreateDownloadResponse { task_id })))
+}
+
 // --- Download resume / retry -------------------------------------------------
 
 /// POST /api/download/:task_id/retry — Re-queue a failed or cancelled URL

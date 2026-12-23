@@ -6,6 +6,9 @@
     "Fyr seeds this catalog when missing and replaces an unedited copy in DATA_DIR with the bundled one on upgrade. Once you edit it, your copy is kept.",
     "Entries may include an optional download_url for direct downloads from the Content Manager.",
     "Entries with a download_url may also include an optional sha256 (64 hex characters); Fyr verifies the finished download against it and rejects mismatches.",
+    "Book entries may name a Kiwix archive instead: kiwix.name is the book in the Kiwix catalog and kiwix.file the file name without its date. Fyr looks up the newest edition when you ask for it.",
+    "Map entries may describe a region to cut out of the Protomaps world map: region.bbox is [west, south, east, north] in degrees and region.max_zoom 0-15 (14 shows streets and buildings; each step up roughly doubles the size). Copy an entry and change these to add your own area.",
+    "label_i18n and notes_i18n hold optional translations by language code, for example { \"sv\": \"...\" }.",
     "Model entries are ordered from the lightest to the heaviest. min_ram_gb is the total system RAM Fyr recommends for that model (measured working memory plus room for the OS); high_ram marks models meant for 32 GB+ machines."
   ],
   "assistant": {
@@ -206,13 +209,149 @@
     ],
     "books": [
       {
+        "id": "wikipedia-sv",
+        "label": "Wikipedia in Swedish",
+        "label_i18n": {
+          "sv": "Wikipedia på svenska"
+        },
+        "formats": [
+          "zim"
+        ],
+        "kiwix": {
+          "name": "wikipedia_sv_all",
+          "file": "wikipedia_sv_all_maxi"
+        },
+        "approx_size_gb": 17,
+        "notes": "The whole Swedish Wikipedia with pictures.",
+        "notes_i18n": {
+          "sv": "Hela svenska Wikipedia med bilder."
+        }
+      },
+      {
+        "id": "wikipedia-sv-nopic",
+        "label": "Wikipedia in Swedish, without pictures",
+        "label_i18n": {
+          "sv": "Wikipedia på svenska, utan bilder"
+        },
+        "formats": [
+          "zim"
+        ],
+        "kiwix": {
+          "name": "wikipedia_sv_all",
+          "file": "wikipedia_sv_all_nopic"
+        },
+        "approx_size_gb": 7.6,
+        "notes": "The whole Swedish Wikipedia, text only.",
+        "notes_i18n": {
+          "sv": "Hela svenska Wikipedia, bara text."
+        }
+      },
+      {
+        "id": "wikimed-en",
+        "label": "Medical encyclopedia (WikiMed)",
+        "label_i18n": {
+          "sv": "Medicinsk uppslagsbok (WikiMed)"
+        },
+        "formats": [
+          "zim"
+        ],
+        "kiwix": {
+          "name": "wikipedia_en_medicine",
+          "file": "wikipedia_en_medicine_maxi"
+        },
+        "approx_size_gb": 1.8,
+        "notes": "Wikipedia's articles on health, diseases and medicines, in English.",
+        "notes_i18n": {
+          "sv": "Wikipedias artiklar om hälsa, sjukdomar och läkemedel, på engelska."
+        }
+      },
+      {
+        "id": "post-disaster-en",
+        "label": "Post-disaster handbooks",
+        "label_i18n": {
+          "sv": "Handböcker för krissituationer"
+        },
+        "formats": [
+          "zim"
+        ],
+        "kiwix": {
+          "name": "zimgit-post-disaster_en",
+          "file": "zimgit-post-disaster_en"
+        },
+        "approx_size_gb": 0.6,
+        "notes": "A collection of practical guides for the time after a disaster, in English.",
+        "notes_i18n": {
+          "sv": "En samling praktiska guider för tiden efter en katastrof, på engelska."
+        }
+      },
+      {
+        "id": "wikipedia-en-top",
+        "label": "Wikipedia in English, most read articles",
+        "label_i18n": {
+          "sv": "Wikipedia på engelska, mest lästa artiklarna"
+        },
+        "formats": [
+          "zim"
+        ],
+        "kiwix": {
+          "name": "wikipedia_en_top",
+          "file": "wikipedia_en_top_nopic"
+        },
+        "approx_size_gb": 2.2,
+        "notes": "A selection that fits small devices, text only.",
+        "notes_i18n": {
+          "sv": "Ett urval som ryms på små enheter, bara text."
+        }
+      },
+      {
+        "id": "wikipedia-en-nopic",
+        "label": "Wikipedia in English, without pictures",
+        "label_i18n": {
+          "sv": "Wikipedia på engelska, utan bilder"
+        },
+        "formats": [
+          "zim"
+        ],
+        "kiwix": {
+          "name": "wikipedia_en_all",
+          "file": "wikipedia_en_all_nopic"
+        },
+        "approx_size_gb": 53,
+        "notes": "The whole English Wikipedia, text only.",
+        "notes_i18n": {
+          "sv": "Hela engelska Wikipedia, bara text."
+        }
+      },
+      {
+        "id": "wikipedia-en",
+        "label": "Wikipedia in English",
+        "label_i18n": {
+          "sv": "Wikipedia på engelska"
+        },
+        "formats": [
+          "zim"
+        ],
+        "kiwix": {
+          "name": "wikipedia_en_all",
+          "file": "wikipedia_en_all_maxi"
+        },
+        "approx_size_gb": 124,
+        "notes": "The whole English Wikipedia with pictures. Needs a large disk.",
+        "notes_i18n": {
+          "sv": "Hela engelska Wikipedia med bilder. Kräver en stor disk."
+        }
+      },
+      {
         "id": "standard-ebooks",
         "label": "Standard Ebooks catalog",
         "formats": [
           "epub"
         ],
         "source": "https://standardebooks.org/ebooks",
-        "notes": "High-quality public-domain ebooks that import directly into Fyr's books folder."
+        "notes": "High-quality public-domain ebooks that import directly into Fyr's books folder.",
+        "notes_i18n": {
+          "sv": "Påkostade e-böcker på engelska som är fria från upphovsrätt."
+        }
       },
       {
         "id": "project-gutenberg",
@@ -222,7 +361,10 @@
           "txt"
         ],
         "source": "https://www.gutenberg.org/ebooks/",
-        "notes": "Large public-domain library; prefer EPUB when available for the built-in reader."
+        "notes": "Large public-domain library; prefer EPUB when available for the built-in reader.",
+        "notes_i18n": {
+          "sv": "Stort bibliotek med böcker som är fria från upphovsrätt. Välj EPUB när det finns."
+        }
       },
       {
         "id": "kiwix-library",
@@ -231,10 +373,279 @@
           "zim"
         ],
         "source": "https://library.kiwix.org/",
-        "notes": "Trusted source for offline ZIM archives such as Wikipedia, Wiktionary, and Stack Exchange snapshots."
+        "notes": "Trusted source for offline ZIM archives such as Wikipedia, Wiktionary, and Stack Exchange snapshots.",
+        "notes_i18n": {
+          "sv": "Alla offlinearkiv (ZIM), till exempel Wiktionary och Stack Exchange. Ladda ned filen och importera den här."
+        }
       }
     ],
     "maps": [
+      {
+        "id": "map-sweden",
+        "label": "Sweden",
+        "label_i18n": {
+          "sv": "Sverige"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "sweden",
+          "bbox": [10.5, 55.2, 24.2, 69.1],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-norway",
+        "label": "Norway",
+        "label_i18n": {
+          "sv": "Norge"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "norway",
+          "bbox": [4.0, 57.9, 31.2, 71.3],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-denmark",
+        "label": "Denmark",
+        "label_i18n": {
+          "sv": "Danmark"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "denmark",
+          "bbox": [8.0, 54.5, 15.3, 57.9],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-finland",
+        "label": "Finland",
+        "label_i18n": {
+          "sv": "Finland"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "finland",
+          "bbox": [19.0, 59.4, 31.6, 70.1],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-iceland",
+        "label": "Iceland",
+        "label_i18n": {
+          "sv": "Island"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "iceland",
+          "bbox": [-24.7, 63.2, -13.3, 66.7],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-baltics",
+        "label": "Estonia, Latvia and Lithuania",
+        "label_i18n": {
+          "sv": "Estland, Lettland och Litauen"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "baltics",
+          "bbox": [20.9, 53.8, 28.3, 59.8],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-germany",
+        "label": "Germany",
+        "label_i18n": {
+          "sv": "Tyskland"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "germany",
+          "bbox": [5.8, 47.2, 15.1, 55.1],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-netherlands-belgium",
+        "label": "Netherlands and Belgium",
+        "label_i18n": {
+          "sv": "Nederländerna och Belgien"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "netherlands-belgium",
+          "bbox": [2.5, 49.4, 7.3, 53.6],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-uk-ireland",
+        "label": "United Kingdom and Ireland",
+        "label_i18n": {
+          "sv": "Storbritannien och Irland"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "uk-ireland",
+          "bbox": [-10.8, 49.8, 1.9, 60.9],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-france",
+        "label": "France",
+        "label_i18n": {
+          "sv": "Frankrike"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "france",
+          "bbox": [-5.3, 41.3, 9.7, 51.2],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-spain-portugal",
+        "label": "Spain and Portugal",
+        "label_i18n": {
+          "sv": "Spanien och Portugal"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "spain-portugal",
+          "bbox": [-9.6, 35.9, 4.4, 43.9],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-italy",
+        "label": "Italy",
+        "label_i18n": {
+          "sv": "Italien"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "italy",
+          "bbox": [6.6, 35.4, 18.6, 47.2],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-poland",
+        "label": "Poland",
+        "label_i18n": {
+          "sv": "Polen"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "poland",
+          "bbox": [14.1, 48.9, 24.2, 54.9],
+          "max_zoom": 14
+        },
+        "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
+        "notes_i18n": {
+          "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
+        }
+      },
+      {
+        "id": "map-world",
+        "label": "World overview",
+        "label_i18n": {
+          "sv": "Världen, översikt"
+        },
+        "formats": [
+          "pmtiles"
+        ],
+        "region": {
+          "name": "world",
+          "bbox": [-180, -85, 180, 85],
+          "max_zoom": 6
+        },
+        "notes": "Countries, seas and large cities. A small companion to a detailed map.",
+        "notes_i18n": {
+          "sv": "Länder, hav och större städer. Ett litet komplement till en detaljerad karta."
+        }
+      },
       {
         "id": "bbbike-osm-pmtiles",
         "label": "BBBike OSM PMTiles downloads",
@@ -242,7 +653,10 @@
           "pmtiles"
         ],
         "source": "https://data.bbbike.org/osm/region/",
-        "notes": "Pre-generated PMTiles extracts from OpenStreetMap that Fyr can serve directly from /data/maps."
+        "notes": "Pre-generated PMTiles extracts from OpenStreetMap that Fyr can serve directly from /data/maps.",
+        "notes_i18n": {
+          "sv": "Färdiga kartor över fler städer och regioner. Ladda ned filen och importera den här."
+        }
       },
       {
         "id": "protomaps-cli",
@@ -251,7 +665,10 @@
           "pmtiles"
         ],
         "source": "https://docs.protomaps.com/pmtiles/cli",
-        "notes": "CLI tool to extract regional PMTiles archives from a global planet file."
+        "notes": "CLI tool to extract regional PMTiles archives from a global planet file.",
+        "notes_i18n": {
+          "sv": "Kommandoradsverktyg för att klippa ut egna områden ur världskartan."
+        }
       }
     ]
   }

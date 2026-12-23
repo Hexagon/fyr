@@ -165,9 +165,37 @@
                 <div v-if="item.meta.length" class="curated-meta">
                   <span v-for="meta in item.meta" :key="`${item.id}-${meta}`" class="curated-chip">{{ meta }}</span>
                 </div>
+                <div v-if="offer?.itemId === item.id" class="curated-offer" role="status" aria-live="polite">
+                  <p v-if="offer.error" class="error-text">{{ offer.error }}</p>
+                  <p v-else-if="offer.loading" class="status-text">
+                    {{ item.lookup.kind === 'map' ? t('content.offer.checkingMap') : t('content.offer.checking') }}
+                  </p>
+                  <p v-else-if="offerTooLarge" class="error-text">
+                    {{ t('content.offer.tooLarge', { size: formatBytes(offer.size), free: formatBytes(offer.free) }) }}
+                  </p>
+                  <p v-else class="status-text">
+                    {{ t('content.offer.summary', { size: formatBytes(offer.size) }) }}
+                    <template v-if="offer.free != null">{{ t('content.offer.free', { free: formatBytes(offer.free) }) }}</template>
+                  </p>
+                </div>
               </div>
 
               <div class="curated-actions">
+                <template v-if="item.lookup">
+                  <template v-if="offer?.itemId === item.id && offer.size">
+                    <button class="btn btn-secondary btn-inline" @click="offer = null">{{ t('common.cancel') }}</button>
+                    <button
+                      class="btn btn-primary btn-inline"
+                      :disabled="offerTooLarge || urlDownloadPending"
+                      @click="acceptOffer(item)"
+                    >
+                      {{ t('content.offer.download', { size: formatBytes(offer.size) }) }}
+                    </button>
+                  </template>
+                  <button v-else class="btn btn-primary btn-inline" :disabled="Boolean(offer?.loading)" @click="requestOffer(item)">
+                    {{ t('content.offer.check') }}
+                  </button>
+                </template>
                 <button
                   v-if="item.downloadUrl"
                   class="btn btn-primary btn-inline"
@@ -226,7 +254,7 @@
             <p v-if="importError" class="error-text" role="alert" aria-live="assertive">{{ importError }}</p>
           </div>
 
-          <div class="downloads-panel">
+          <div ref="downloadsPanel" class="downloads-panel">
             <div class="download-header">
               <h3>{{ t('content.downloads.title') }}</h3>
               <span class="pill">{{ pendingUploads.length + downloads.length }}</span>
@@ -282,7 +310,13 @@
                 >
                   {{ t('content.downloads.dismiss') }}
                 </button>
-                <p v-if="dl.error" class="error-text" role="alert" aria-live="assertive">{{ dl.error }}</p>
+                <template v-if="describeDownloadError(dl)">
+                  <p class="error-text" role="alert" aria-live="assertive">{{ describeDownloadError(dl).text }}</p>
+                  <details v-if="describeDownloadError(dl).detail" class="download-detail">
+                    <summary>{{ t('content.failure.details') }}</summary>
+                    {{ describeDownloadError(dl).detail }}
+                  </details>
+                </template>
               </div>
             </div>
             <p v-else-if="!downloadsLoading" class="empty-state">{{ t('content.downloads.empty') }}</p>
@@ -364,11 +398,13 @@ import {
 } from '../modules/maps/placeIndex.js'
 import {
   canRetryDownload,
+  describeDownloadError,
   describeResumeState,
   isActiveDownloadStatus,
   normalizeSha256Input,
   retryActionLabel
 } from '../services/downloadResume'
+import { catalogLookup, exceedsFreeSpace, localizedField, lookupErrorKey } from '../services/curatedCatalog.js'
 
 const sidebarCollapsed = ref(false)
 const FOLDER_ICONS = Object.freeze({ maps: 'map', books: 'book', poi: 'pin', models: 'bot', misc: 'folder' })
@@ -597,7 +633,7 @@ const buildCuratedMeta = (category, item) => {
     ? t('content.curated.formats', { formats: item.formats.map((format) => String(format).toUpperCase()).join(', ') })
     : null
 
-  return [formats].filter(Boolean)
+  return [formatApproximateGigabytes(item.approx_size_gb), formats].filter(Boolean)
 }
 
 const normalizedCuratedItems = (category) => {
@@ -611,8 +647,10 @@ const normalizedCuratedItems = (category) => {
     id: item.id || `${category}-${index}`,
     title: category === 'models'
       ? [item.model, item.quantization].filter(Boolean).join(' • ') || item.id || t('content.curated.recommendedModel')
-      : item.label || item.id || t('content.curated.recommendedSource'),
-    description: item.recommended_for || item.notes || '',
+      : localizedField(item, 'label', locale.value) || item.id || t('content.curated.recommendedSource'),
+    description: item.recommended_for || localizedField(item, 'notes', locale.value),
+    lookup: catalogLookup(item),
+    region: item.region || null,
     downloadUrl: String(item.download_url || '').trim(),
     sha256: String(item.sha256 || '').trim(),
     source: String(item.source || '').trim(),
@@ -698,6 +736,56 @@ const handleDownload = async () => {
   }
 }
 
+const downloadsPanel = ref(null)
+// The catalog can be long; show the new download instead of leaving it off screen.
+const showDownloads = () => downloadsPanel.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+
+// Lookup result for one catalog entry: { itemId, loading, error, size, url, sha256, free }.
+const offer = ref(null)
+const offerTooLarge = computed(() => exceedsFreeSpace(offer.value?.size, offer.value?.free))
+
+const requestOffer = async (item) => {
+  const current = { itemId: item.id, loading: true }
+  offer.value = current
+  let next
+  try {
+    const [found, storage] = await Promise.all([
+      apiService.lookupCatalogEntry(item.lookup),
+      apiService.getStorage().catch(() => null)
+    ])
+    next = { itemId: item.id, ...found.data, free: storage?.data?.free_bytes ?? null }
+  } catch (err) {
+    const key = lookupErrorKey(err)
+    next = { itemId: item.id, error: key ? t(key) : apiService.handleError(err) }
+  }
+  // Ignore the answer if the folder changed or another entry was chosen.
+  if (offer.value?.itemId === current.itemId && offer.value.loading) offer.value = next
+}
+
+const acceptOffer = async (item) => {
+  const { url, sha256 } = offer.value
+  if (item.lookup.kind === 'kiwix') {
+    await startCuratedDownload({ downloadUrl: url, sha256 })
+    if (!urlDownloadError.value) offer.value = null
+    return
+  }
+  urlDownloadPending.value = true
+  urlDownloadError.value = null
+  try {
+    await apiService.createMapDownload(item.region)
+    offer.value = null
+    urlDownloadStatus.value = t('content.downloads.queued')
+    await loadDownloads()
+    scheduleDownloadRefresh()
+    showDownloads()
+  } catch (err) {
+    const key = lookupErrorKey(err)
+    offer.value = { itemId: item.id, error: key ? t(key) : apiService.handleError(err) }
+  } finally {
+    urlDownloadPending.value = false
+  }
+}
+
 const startCuratedDownload = async (item) => {
   if (!item?.downloadUrl || urlDownloadPending.value) return
   downloadUrl.value = item.downloadUrl
@@ -705,6 +793,7 @@ const startCuratedDownload = async (item) => {
   downloadSha256.value = item.sha256 || ''
   urlDownloadError.value = null
   await handleDownload()
+  showDownloads()
 }
 
 const isDownloadCancellable = (status) => isActiveDownloadStatus(status)
@@ -915,6 +1004,7 @@ const importFiles = async (files) => {
 
 const describeDownloadSource = (source) => {
   if (!source) return t('content.downloads.unknownSource')
+  if (source.type === 'MapExtract') return t('content.downloads.map', { name: source.name })
   if (source.url) return source.url
   if (source.path) {
     const path = String(source.path)
@@ -1481,6 +1571,20 @@ onUnmounted(() => {
   padding: 0.2rem 0.5rem;
   font-size: 0.75rem;
   color: var(--text);
+}
+
+.curated-offer p {
+  margin: 0;
+}
+
+.downloads-panel {
+  scroll-margin-top: 5rem;
+}
+
+.download-detail {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
 
 .curated-actions {

@@ -452,6 +452,10 @@ export const apiService = {
   // Download Management
   // `sha256` is optional; when set the server verifies the finished file.
   createDownload: (url, sha256 = null) => api.post('/download', sha256 ? { url, sha256 } : { url }),
+  // Current file and size behind a catalog entry without a fixed address.
+  // Reading the world map's index can take a while on a slow connection.
+  lookupCatalogEntry: (lookup) => api.post('/catalog/lookup', lookup, { timeout: 300000 }),
+  createMapDownload: (region) => api.post('/download/map', region),
   // Re-queue a failed URL download; resumes from the kept partial file.
   retryDownload: (taskId) => api.post(`/download/${encodeURIComponent(taskId)}/retry`),
   cancelDownload: (taskId) => api.delete(`/download/${taskId}`),

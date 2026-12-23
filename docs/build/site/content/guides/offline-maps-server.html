@@ -24,10 +24,11 @@
 <p>On Windows, use <code>irm https://fyr.guide/install.ps1 | iex</code> in PowerShell. Manual Docker commands and data-directory options are in the <a href="/#installation">installation guide</a>. Make sure other devices can reach Fyr: the installer and the documented <code>docker run</code> command bind to all interfaces (<code>FYR_HOST=0.0.0.0</code>).</p>
 
 <h2 id="get-maps" data-step>Step 2: Get map data for your region</h2>
-<p>You have two well-trodden options, both listed in Fyr's curated content catalog.</p>
-<h3>Option A: download a ready-made PMTiles extract</h3>
+<h3>Option A: get a country from the catalog</h3>
+<p>Open <strong>Content Manager → Maps</strong> and press <strong>Get</strong> next to a country. Fyr shows the size, cuts the area out of the Protomaps world map and saves it, so you can skip step 3.</p>
+<h3>Option B: download a ready-made PMTiles extract</h3>
 <p><a href="https://data.bbbike.org/osm/region/" rel="noopener">BBBike</a> publishes pre-generated OpenStreetMap extracts for many cities and regions, including PMTiles files in the Shortbread vector schema. Download the <code>.pmtiles</code> file for your area — it is ready to use as-is.</p>
-<h3>Option B: cut your own region with the pmtiles CLI</h3>
+<h3>Option C: cut your own region with the pmtiles CLI</h3>
 <p>Install the <a href="https://docs.protomaps.com/pmtiles/cli" rel="noopener"><code>pmtiles</code> command-line tool</a>, find the latest dated planet build at <a href="https://maps.protomaps.com/builds/" rel="noopener">maps.protomaps.com/builds</a>, and extract a bounding box. The tool only downloads the tiles inside your box:</p>
 <pre><code>pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles sweden.pmtiles --bbox=4.7,55.0,24.2,69.1 --maxzoom=15</code></pre>
 <p>A low-zoom world basemap is a good companion for the overview levels:</p>

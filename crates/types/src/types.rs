@@ -144,6 +144,37 @@ pub struct DownloadTask {
     /// `Range` request; `None` when the transfer started from byte zero.
     #[serde(default)]
     pub resumed_from: Option<u64>,
+    /// Machine-readable reason for a failure, so clients can translate it.
+    /// `error` always holds the technical message.
+    #[serde(default)]
+    pub error_code: Option<DownloadErrorCode>,
+    /// HTTP status behind an [`DownloadErrorCode::Http`] failure.
+    #[serde(default)]
+    pub http_status: Option<u16>,
+    /// File name announced by the server (`Content-Disposition` or the
+    /// address after redirects) when the URL itself has no usable one.
+    #[serde(default)]
+    pub filename: Option<String>,
+}
+
+/// Why a download task failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DownloadErrorCode {
+    /// The server could not be reached or the connection kept breaking.
+    Network,
+    /// The server answered with an HTTP error (see `http_status`).
+    Http,
+    /// The address leads to a web page instead of a file.
+    WebPage,
+    /// The file type is not one Fyr has a folder for.
+    UnsupportedType,
+    /// The finished file does not match the expected SHA-256.
+    Checksum,
+    /// Writing, moving or reading the file on this device failed.
+    Storage,
+    /// Fyr stopped while the download was running.
+    Interrupted,
 }
 
 /// Source of content being downloaded
@@ -152,6 +183,9 @@ pub struct DownloadTask {
 pub enum DownloadSource {
     Url { url: String },
     LocalFile { path: PathBuf },
+    /// A region cut out of a remote PMTiles world map with HTTP range
+    /// requests. `bbox` is `[west, south, east, north]` in degrees.
+    MapExtract { url: String, name: String, bbox: [f64; 4], max_zoom: u8 },
 }
 
 /// Server configuration

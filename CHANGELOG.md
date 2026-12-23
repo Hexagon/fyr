@@ -4,6 +4,18 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 
 ## [Unreleased]
 
+### Added
+- Content Manager: Wikipedia (Swedish and English), the WikiMed medical encyclopedia and post-disaster handbooks download straight from the catalog. Fyr finds the newest Kiwix edition, shows its size and the free disk space before anything is downloaded, and verifies the checksum when Kiwix publishes one.
+- Content Manager: maps of Sweden, its neighbours and other European countries, plus a world overview, download straight from the catalog. Fyr cuts the region out of the Protomaps world map (OpenStreetMap data) itself, without extra tools, and can resume an interrupted map. Add your own regions in `curated-content.json`.
+- Catalog entries for books and maps are shown in Swedish when the UI is.
+
+### Changed
+- Content Manager: failed downloads say what went wrong in plain words, in English or Swedish, instead of a raw network error. The technical message is still available for connection and storage errors.
+- URL downloads use the file name announced by the server when the address has none (for example `/ebooks/1342`).
+
+### Fixed
+- URL downloads: an address that leads to a web page, or to a file type Fyr has no folder for, now fails with an explanation. Before, it was reported as completed while the file stayed hidden in `inbox/`, and a web page named `.zim` showed up as a book.
+
 ### Security
 - Updated axios to 1.23.0, which fixes a high-severity advisory (GHSA-6746-99mh-37fc).
 

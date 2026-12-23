@@ -56,7 +56,8 @@
       "retry": "Retry",
       "keptOf": "{kept} of {total} kept – resume continues from there",
       "kept": "{kept} kept – resume continues from there",
-      "resumedFrom": "Resumed from {bytes}"
+      "resumedFrom": "Resumed from {bytes}",
+      "map": "Map: {name}"
     },
     "status": {
       "queued": "queued",
@@ -153,6 +154,28 @@
       "rasterHint": "Raster maps have no place names to search",
       "unsupported": "Not searchable"
     },
-    "placesLowDisk": "Place indexing is paused because free disk space is low."
+    "placesLowDisk": "Place indexing is paused because free disk space is low.",
+    "offer": {
+      "check": "Get",
+      "checking": "Checking latest version...",
+      "checkingMap": "Calculating map size...",
+      "summary": "{size} to download.",
+      "free": "{free} free on this device.",
+      "tooLarge": "Not enough space: {size} needed, {free} free.",
+      "download": "Download {size}",
+      "unreachable": "Could not reach the source. Fyr needs an internet connection to download new content.",
+      "changed": "The source no longer offers this. Try another entry, or update Fyr."
+    },
+    "failure": {
+      "network": "The connection failed. Check that this device is online, then try again.",
+      "http": "The source answered with an error (HTTP {status}). Try again later.",
+      "gone": "The file is no longer at this address (HTTP {status}).",
+      "webPage": "The address leads to a web page, not a file. Open the page and copy the link to the file itself.",
+      "unsupportedType": "Fyr cannot use this type of file. The address must lead to a file such as .zim, .epub or .pmtiles.",
+      "checksum": "The downloaded file was damaged or is not the expected one, and has been removed.",
+      "storage": "The file could not be saved. Check that there is free disk space.",
+      "interrupted": "Fyr was restarted during the download.",
+      "details": "Technical details"
+    }
   }
 }
