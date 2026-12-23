@@ -20,12 +20,16 @@
     },
     "available": "Available Maps",
     "loading": "Loading maps...",
-    "noMaps": "No maps available.",
-    "addMaps": "Add maps",
-    "selectMap": "Select a map to view",
+    "selectMap": "Choose a map in the list.",
+    "empty": {
+      "title": "No maps yet",
+      "admin": "Download a ready-made map of a country, or upload your own .pmtiles or .mbtiles file.",
+      "add": "Add a map",
+      "guest": "The person who runs this Fyr can add maps. They will show up here."
+    },
     "layers": {
       "title": "Map Layers",
-      "rasterNotice": "Raster mode detected. Vector layer controls are disabled.",
+      "rasterNotice": "This map is made of pictures, so layers cannot be switched on or off.",
       "water": "Water",
       "landuse": "Land Use",
       "park": "Parks",
@@ -36,6 +40,9 @@
       "labels": "Labels"
     },
     "info": {
+      "file": "File: {file}",
+      "size": "Size: {size}",
+      "added": "Added: {date}",
       "mode": "Mode: {mode}",
       "coverage": "Coverage: {bounds}",
       "vector": "Vector tiles",
@@ -142,11 +149,6 @@
       "copyFailed": "Copy failed",
       "copyLink": "Copy link"
     },
-    "note": {
-      "vector": "Vector tile mode. Layers can be styled and toggled.",
-      "raster": "Raster tile mode. Tiles are pre-rendered and styling controls are limited.",
-      "detecting": "Detecting tile mode."
-    },
     "errors": {
       "notAvailable": "Map \"{name}\" is not available.",
       "savingFailed": "Saving failed",
@@ -179,7 +181,7 @@
       "hint": "Searches place names in indexed vector maps and your POI files.",
       "tooShort": "Type at least {count} characters.",
       "error": "Place search failed. Try again.",
-      "onMap": "on {map}"
+      "onMap": "on the {map} map"
     }
   }
 }

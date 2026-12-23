@@ -43,9 +43,9 @@ export function mapsLinkQuery(link) {
 /**
  * Normalise an `/api/search` response into Maps page results:
  * `{ id, kind, title, detail, icon, query, lat, lng }`. Only place and POI
- * hits with a valid Maps deep link survive.
+ * hits with a valid Maps deep link survive. `mapTitle` names a map file.
  */
-export function toPlaceResults(raw) {
+export function toPlaceResults(raw, mapTitle = (filename) => filename) {
   const out = []
   const seen = new Set()
   for (const item of normalizeResults(raw)) {
@@ -54,14 +54,14 @@ export function toPlaceResults(raw) {
     if (!query || seen.has(item.link)) continue
     seen.add(item.link)
     const detail = item.kind === 'place'
-      ? [item.subtitle || placeKindLabel(item.placeKind), item.source ? t('maps.search.onMap', { map: item.source }) : '']
+      ? [item.subtitle || placeKindLabel(item.placeKind), item.source ? t('maps.search.onMap', { map: mapTitle(item.source) }) : '']
       : [placeKindLabel('poi'), item.source]
     out.push({
       id: item.link,
       kind: item.kind,
       title: item.title,
       detail: detail.filter(Boolean).join(' · '),
-      icon: item.kind === 'place' ? placeKindIcon(item.placeKind) : '📍',
+      icon: item.kind === 'place' ? placeKindIcon(item.placeKind) : 'pin',
       query,
       lat: item.lat,
       lng: item.lng
@@ -79,7 +79,7 @@ export function toPlaceResults(raw) {
  * query aborts the request of an older one, and late responses for older
  * queries are ignored.
  */
-export function createPlaceSearch({ request, onState, debounceMs = PLACE_SEARCH_DEBOUNCE_MS, setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createPlaceSearch({ request, onState, mapTitle, debounceMs = PLACE_SEARCH_DEBOUNCE_MS, setTimer = setTimeout, clearTimer = clearTimeout }) {
   let timer = null
   let seq = 0
   let controller = null
@@ -99,7 +99,7 @@ export function createPlaceSearch({ request, onState, debounceMs = PLACE_SEARCH_
     try {
       const raw = await request(q, { signal: ctrl?.signal })
       if (id !== seq) return
-      emit({ status: 'done', query: q, results: toPlaceResults(raw) })
+      emit({ status: 'done', query: q, results: toPlaceResults(raw, mapTitle) })
     } catch (error) {
       if (id !== seq) return
       emit({ status: 'error', query: q, error })
