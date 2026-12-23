@@ -12,11 +12,15 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Search: **Did you mean …?** suggests a spelling found in your own library when a word looks misspelled.
 
 ### Changed
+- Maps: maps are listed by name ("Sweden", "Sverige") instead of file name, and a single map opens by itself.
+- Maps: without any maps, the page explains how to add one. Visitors without admin access are no longer sent to a page they cannot use.
+- Maps: buttons use the same icons as the rest of Fyr instead of emoji, and opening Tools closes the layer panel.
 - Search: titles that contain your words as whole words rank above titles that only start with the same letters ("sea" lists "Sea ice" before "Seaweed").
 - Content Manager: failed downloads say what went wrong in plain words, in English or Swedish, instead of a raw network error. The technical message is still available for connection and storage errors.
 - URL downloads use the file name announced by the server when the address has none (for example `/ebooks/1342`).
 
 ### Fixed
+- Maps: the scale bar and the map credits are no longer hidden behind other controls.
 - URL downloads: an address that leads to a web page, or to a file type Fyr has no folder for, now fails with an explanation. Before, it was reported as completed while the file stayed hidden in `inbox/`, and a web page named `.zim` showed up as a book.
 
 ### Security

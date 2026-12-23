@@ -20,12 +20,16 @@
     },
     "available": "Tillgängliga kartor",
     "loading": "Läser in kartor …",
-    "noMaps": "Inga kartor finns.",
-    "addMaps": "Lägg till kartor",
-    "selectMap": "Välj en karta att visa",
+    "selectMap": "Välj en karta i listan.",
+    "empty": {
+      "title": "Inga kartor än",
+      "admin": "Ladda ned en färdig karta över ett land, eller lägg till en egen .pmtiles- eller .mbtiles-fil.",
+      "add": "Lägg till en karta",
+      "guest": "Den som sköter Fyr kan lägga till kartor. De visas här när de finns."
+    },
     "layers": {
       "title": "Kartlager",
-      "rasterNotice": "Rasterläge upptäckt. Inställningar för vektorlager är avstängda.",
+      "rasterNotice": "Den här kartan består av bilder, så lager kan inte slås av eller på.",
       "water": "Vatten",
       "landuse": "Markanvändning",
       "park": "Parker",
@@ -36,6 +40,9 @@
       "labels": "Etiketter"
     },
     "info": {
+      "file": "Fil: {file}",
+      "size": "Storlek: {size}",
+      "added": "Tillagd: {date}",
       "mode": "Läge: {mode}",
       "coverage": "Täckning: {bounds}",
       "vector": "Vektorplattor",
@@ -142,11 +149,6 @@
       "copyFailed": "Kopieringen misslyckades",
       "copyLink": "Kopiera länk"
     },
-    "note": {
-      "vector": "Vektorplattläge. Lager kan stylas och slås av och på.",
-      "raster": "Rasterplattläge. Plattorna är förrenderade och stilinställningarna är begränsade.",
-      "detecting": "Identifierar plattläge."
-    },
     "errors": {
       "notAvailable": "Kartan ”{name}” är inte tillgänglig.",
       "savingFailed": "Det gick inte att spara",
@@ -179,7 +181,7 @@
       "hint": "Söker bland ortnamn i indexerade vektorkartor och i dina POI-filer.",
       "tooShort": "Skriv minst {count} tecken.",
       "error": "Platssökningen misslyckades. Försök igen.",
-      "onMap": "på {map}"
+      "onMap": "kartan {map}"
     }
   }
 }

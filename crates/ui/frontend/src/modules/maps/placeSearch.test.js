@@ -61,8 +61,8 @@ describe('place search helpers', () => {
     expect(results.map((r) => r.title)).toEqual(['Malmö', 'Malmö hut'])
     expect(results[0]).toMatchObject({
       kind: 'place',
-      detail: 'City · on sweden.pmtiles',
-      icon: '🏙️',
+      detail: 'City · on the sweden.pmtiles map',
+      icon: 'building',
       query: { map: 'sweden.pmtiles', lat: '55.605', lng: '13.0038', zoom: '11', label: 'Malmö' }
     })
     expect(results[1]).toMatchObject({ kind: 'poi', detail: 'Point of interest · huts.geojson', query: { lat: '55.6', lng: '13', zoom: '14' } })
@@ -74,12 +74,12 @@ describe('place search helpers', () => {
     expect(placeKindLabel('hot_spring')).toBe('Hot spring')
     expect(placeKindLabel('')).toBe('')
     expect(humanizeKind('  under__score-kind ')).toBe('Under score kind')
-    expect(placeKindIcon('peak')).toBe('⛰️')
-    expect(placeKindIcon('nope')).toBe('📍')
+    expect(placeKindIcon('peak')).toBe('mountain')
+    expect(placeKindIcon('nope')).toBe('pin')
     try {
       await setLocale('sv', { persist: false })
       expect(placeKindLabel('lake')).toBe('Sjö')
-      expect(toPlaceResults(response)[0].detail).toBe('Stad · på sweden.pmtiles')
+      expect(toPlaceResults(response)[0].detail).toBe('Stad · kartan sweden.pmtiles')
     } finally {
       await setLocale('en', { persist: false })
     }
