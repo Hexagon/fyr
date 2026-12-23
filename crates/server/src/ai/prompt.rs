@@ -115,9 +115,9 @@ fn library_frame(entries: &str, count: usize) -> String {
 /// mentioned: small models copy any number they see here.
 fn library_instructions(count: usize) -> String {
     let cite = if count == 1 {
-        "When you use the source, cite it inline as [1]. It is the only source, so never write another number in square brackets.".to_string()
+        "Put [1] after each fact you take from the source.".to_string()
     } else {
-        format!("Cite the sources you use inline with their number in square brackets, for example [1]. Only the sources [1] to [{count}] exist; never cite another number.")
+        format!("Put the number of the source in square brackets after each fact you take from it, for example [1]. The sources are [1] to [{count}]; never cite another number.")
     };
     format!("Answer using the library sources above when they are relevant. {cite} If the sources do not contain the answer, say clearly that the library does not cover it before answering from general knowledge.")
 }

@@ -90,6 +90,9 @@ const QUESTION_WORDS: &[&str] = &[
     "hjälper",
 ];
 
+/// Question words that can start a name ("Long Island", "Bästa korven").
+const NAME_STARTS: &[&str] = &["long", "best", "better", "good", "lång", "långa", "bäst", "bästa", "bra", "bättre"];
+
 /// Hard limits for one retrieval run.
 #[derive(Debug, Clone)]
 pub struct RetrievalLimits {
@@ -247,21 +250,25 @@ fn word_tokens(text: &str) -> impl Iterator<Item = &str> {
 
 /// Lowercase keyword terms from a prompt, in first-occurrence order, without
 /// duplicates, stop words or tokens shorter than three characters. Question
-/// words only count when there is nothing else to look for.
+/// words only count when there is nothing else to look for or when they start a
+/// name with the next word ("Long Island", but not "how long does").
 pub fn extract_keywords(prompt: &str) -> Vec<String> {
+    let words: Vec<String> = word_tokens(prompt).map(str::to_lowercase).collect();
+    let names_topic = |word: &String| is_keyword(word) && !is_question_word(word);
+    let has_topic = words.iter().any(names_topic);
     let mut seen = HashSet::new();
-    let mut out = Vec::new();
-    for token in word_tokens(prompt) {
-        let lower = token.to_lowercase();
-        if is_keyword(&lower) && seen.insert(lower.clone()) {
-            out.push(lower);
-        }
-    }
-    if out.iter().any(|word| !is_question_word(word)) {
-        out.retain(|word| !is_question_word(word));
-    }
-    out.truncate(MAX_KEYWORDS);
-    out
+    words
+        .iter()
+        .enumerate()
+        .filter(|(i, word)| {
+            let starts_name = || NAME_STARTS.contains(&word.as_str()) && words.get(i + 1).is_some_and(names_topic);
+            is_keyword(word) && (!has_topic || names_topic(word) || starts_name())
+        })
+        .map(|(_, word)| word)
+        .filter(|word| seen.insert(*word))
+        .take(MAX_KEYWORDS)
+        .cloned()
+        .collect()
 }
 
 fn is_question_word(lower: &str) -> bool {
@@ -307,7 +314,7 @@ fn capitalize_first_only(word: &str) -> String {
 /// Sentence_case variants.
 pub fn title_candidates(prompt: &str) -> Vec<String> {
     let runs = keyword_runs(prompt);
-    let keywords = extract_keywords(prompt);
+    let has_topic = runs.iter().flatten().any(|word| !is_question_word(&word.to_lowercase()));
     let mut phrases: Vec<Vec<String>> = Vec::new();
     for size in (1..=3).rev() {
         for run in &runs {
@@ -316,7 +323,7 @@ pub fn title_candidates(prompt: &str) -> Vec<String> {
             }
             for window in run.windows(size) {
                 // "Long Island" is worth a lookup, "Long" on its own is not.
-                if size == 1 && !keywords.contains(&window[0].to_lowercase()) {
+                if size == 1 && has_topic && is_question_word(&window[0].to_lowercase()) {
                     continue;
                 }
                 phrases.push(window.to_vec());
@@ -748,7 +755,11 @@ fn keyword_stems(keywords: &[String]) -> Vec<String> {
     let mut stems: Vec<String> = Vec::new();
     for keyword in keywords {
         let folded = crate::search::fold(keyword);
-        let stem = crate::fulltext::light_stem(&folded).0.to_string();
+        let mut stem = crate::fulltext::light_stem(&folded).0.to_string();
+        // "purify" also stands for "purified" and "purification".
+        if stem.chars().count() >= 6 && stem.ends_with(['y', 'e']) {
+            stem.pop();
+        }
         if !stem.is_empty() && !stems.contains(&stem) {
             stems.push(stem);
         }
@@ -756,22 +767,22 @@ fn keyword_stems(keywords: &[String]) -> Vec<String> {
     stems
 }
 
-/// How many of `stems` occur in `texts`, in any word form. Stems of at least
-/// four characters also match longer words ("vatten" in "vattenrening").
-fn covered_stems<'a>(stems: &[String], texts: impl Iterator<Item = &'a str>) -> usize {
-    let mut found = vec![false; stems.len()];
-    for text in texts {
-        let folded = crate::search::fold(text);
-        for token in word_tokens(&folded) {
-            let token_stem = crate::fulltext::light_stem(token).0;
-            for (stem, found) in stems.iter().zip(&mut found) {
-                *found = *found
-                    || token_stem == stem
-                    || (stem.chars().count() >= 4 && token.starts_with(stem.as_str()));
-            }
+/// Mark in `found` which of `stems` occur in `text`, in any word form. Stems of
+/// at least four characters also match longer words ("vatten" in
+/// "vattenrening").
+fn mark_covered(stems: &[String], text: &str, found: &mut [bool]) {
+    if found.iter().all(|f| *f) {
+        return;
+    }
+    let folded = crate::search::fold(text);
+    for token in word_tokens(&folded) {
+        let token_stem = crate::fulltext::light_stem(token).0;
+        for (stem, found) in stems.iter().zip(found.iter_mut()) {
+            *found = *found
+                || token_stem == stem
+                || (stem.chars().count() >= 4 && token.starts_with(stem.as_str()));
         }
     }
-    found.into_iter().filter(|f| *f).count()
 }
 
 /// Question words a source must cover, given how many there are (`total`)
@@ -798,6 +809,19 @@ pub fn select_passages(
     limits: &RetrievalLimits,
 ) -> Vec<Passage> {
     let scores = score_candidates(&candidates, keywords);
+    // Coverage looks at everything found in a document, not only at the
+    // excerpts that end up in the prompt.
+    let stems = keyword_stems(keywords);
+    let mut covered: HashMap<String, Vec<bool>> = HashMap::new();
+    for candidate in &candidates {
+        let found = covered.entry(candidate.doc_key.clone()).or_insert_with(|| {
+            let mut found = vec![false; stems.len()];
+            mark_covered(&stems, &candidate.title, &mut found);
+            found
+        });
+        mark_covered(&stems, &candidate.text, found);
+    }
+    let coverage = |key: &str| covered.get(key).map_or(0, |found| found.iter().filter(|f| **f).count());
     let mut by_doc: HashMap<String, Vec<(f64, Candidate)>> = HashMap::new();
     let mut doc_order: Vec<String> = Vec::new();
     for (candidate, score) in candidates.into_iter().zip(scores) {
@@ -810,7 +834,6 @@ pub fn select_passages(
         by_doc.entry(candidate.doc_key.clone()).or_default().push((score, candidate));
     }
 
-    let stems = keyword_stems(keywords);
     let mut docs: Vec<(f64, usize, usize, Vec<(f64, Candidate)>)> = doc_order
         .into_iter()
         .enumerate()
@@ -821,8 +844,7 @@ pub fn select_passages(
             // Best chunk dominates; a second strong chunk adds a little.
             let doc_score = chunks.first().map(|c| c.0).unwrap_or(0.0)
                 + chunks.iter().skip(1).map(|c| c.0 * 0.25).sum::<f64>();
-            let title = chunks.first().map(|c| c.1.title.as_str());
-            let covered = covered_stems(&stems, title.into_iter().chain(chunks.iter().map(|c| c.1.text.as_str())));
+            let covered = chunks.first().map_or(0, |c| coverage(&c.1.doc_key));
             (doc_score, index, covered, chunks)
         })
         .collect();
@@ -1555,7 +1577,9 @@ mod tests {
         assert_eq!(extract_keywords("How does photosynthesis work?"), vec!["photosynthesis"]);
         assert_eq!(extract_keywords("Vad betyder fotosyntes?"), vec!["fotosyntes"]);
         assert_eq!(extract_keywords("What is work?"), vec!["work"]);
-        let candidates = title_candidates("What is the best beach on Long Island?");
+        assert_eq!(extract_keywords("Tell me about the history of Long Island"), vec!["history", "long", "island"]);
+        assert_eq!(extract_keywords("How long does it take to boil water?"), vec!["boil", "water"]);
+        let candidates = title_candidates("What is the best way to see Long Island?");
         assert!(candidates.contains(&"Long_Island".to_string()));
         assert!(!candidates.contains(&"Long".to_string()) && !candidates.contains(&"Best".to_string()));
     }
@@ -1582,7 +1606,21 @@ mod tests {
         // Word forms, compounds and accents count as the same word.
         let swedish = ("Vattenrening", "Vattnet kokas. Vattenrening i hemmet tar bort bakterier.");
         assert_eq!(titles("Hur renar man vatten från bakterier?", &[swedish]), ["Vattenrening"]);
+        let guide = ("Storage", "Purified water keeps for months in a clean container.");
+        assert_eq!(titles("How do I purify water?", &[guide]), ["Storage"]);
         assert_eq!(titles("Vasa?", &[("Gustav Vasa", "Gustav Vasa var kung.")]), ["Gustav Vasa"]);
+    }
+
+    #[test]
+    fn coverage_counts_the_whole_document() {
+        let limits = RetrievalLimits { max_paragraphs_per_source: 1, ..Default::default() };
+        let candidates = vec![
+            candidate("a", "Burn", 1, "A burn is an injury. Burn depth decides how a burn heals."),
+            candidate("a", "Burn", 2, "The treatment depends on the depth."),
+            candidate("b", "Fire", 1, "They treat a burn victim at the hospital."),
+        ];
+        let passages = select_passages(candidates, &extract_keywords("How do I treat a burn?"), &[], 4, &limits);
+        assert!(passages.iter().any(|p| p.title == "Burn"), "{passages:#?}");
     }
 
     #[test]
