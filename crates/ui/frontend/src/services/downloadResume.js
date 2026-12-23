@@ -21,10 +21,34 @@ export const formatByteCount = (bytes) => formatBytes(toBytes(bytes))
 /** True for statuses where a worker is (or is about to be) running. */
 export const isActiveDownloadStatus = (status) => ACTIVE_STATUSES.includes(String(status || '').toLowerCase())
 
-/** A failed or cancelled URL task can be re-queued; local imports cannot. */
+/** Failed or cancelled downloads can be re-queued; local imports cannot. */
 export const canRetryDownload = (task) => {
   if (!task?.source?.url) return false
   return RETRIABLE_STATUSES.includes(String(task.status || '').toLowerCase())
+}
+
+const ERROR_KEYS = {
+  network: 'content.failure.network',
+  web_page: 'content.failure.webPage',
+  unsupported_type: 'content.failure.unsupportedType',
+  checksum: 'content.failure.checksum',
+  storage: 'content.failure.storage',
+  interrupted: 'content.failure.interrupted'
+}
+
+/**
+ * Why a download failed, in the UI language. Returns `{ text, detail }`:
+ * `detail` is the server's technical message when it adds something.
+ */
+export const describeDownloadError = (task) => {
+  if (!task?.error) return null
+  if (task.error_code === 'http') {
+    const key = [404, 410].includes(task.http_status) ? 'content.failure.gone' : 'content.failure.http'
+    return { text: t(key, { status: task.http_status }), detail: null }
+  }
+  const key = ERROR_KEYS[task.error_code]
+  if (!key) return { text: task.error, detail: null }
+  return { text: t(key), detail: ['network', 'storage'].includes(task.error_code) ? task.error : null }
 }
 
 /** Bytes that a retry will keep, or 0 when it would start from scratch. */

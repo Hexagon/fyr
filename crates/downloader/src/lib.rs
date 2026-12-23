@@ -7,6 +7,8 @@
 
 pub mod router;
 pub mod manager;
+pub mod catalog;
+pub mod map_extract;
 #[cfg(test)]
 mod test_server;
 

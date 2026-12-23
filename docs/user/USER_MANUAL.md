@@ -188,7 +188,7 @@ Fyr's interface is available in **English** and **Swedish (Svenska)**. On first 
 
 ### Where to find compatible models
 
-Fyr ships a manually editable curated catalog at `public/data/curated-content.json` (served at `/data/curated-content.json`). It records tested model tiers together with recommended download sources for books and maps, and can also include optional direct `download_url` entries for one-click downloads in Content Manager.
+Fyr ships a manually editable curated catalog at `public/data/curated-content.json` (served at `/data/curated-content.json`). It records tested model tiers together with books and maps to download in Content Manager; see [Content from the catalog](#content-from-the-catalog).
 
 Recommended models by system, from that catalog (lightest first). RAM figures are the working memory measured while answering on an x86_64 CPU; leave room for the OS and other services on top:
 
@@ -369,6 +369,9 @@ All data is stored under `public/data/` (or `DATA_DIR` if you override it).
 
 **Obtaining PMTiles maps:**
 
+**From the catalog (easiest):**
+Open **Content Manager → Maps**, press **Get** next to a country and then **Download**. Fyr cuts that area out of the [Protomaps](https://protomaps.com/) world map, made from OpenStreetMap data, and saves it as a map file. See [Content from the catalog](#content-from-the-catalog) for how to add other areas.
+
 **Pre-compiled Shortbread maps (BBBike):**
 Download ready-to-use `.pmtiles` files from [data.bbbike.org](https://data.bbbike.org/osm/region/).
 
@@ -422,16 +425,28 @@ The **Maps** page is built to be usable for navigation without network access.
 - Use the **Local Imports** panel in Content Manager (button or drag/drop) to upload local files and enqueue local import tasks.
 - Use the **Download** button in each Content Manager file row to download a local copy from the browser. Files are streamed from disk with the original filename, so even multi-gigabyte ZIM archives and models download without loading into server memory, and browsers or download managers can resume an interrupted transfer.
 - Downloads are auto-routed by recognized extension to the correct folder.
-- If a URL points to an unrecognized extension, the file remains in `inbox/` until you move it manually.
+- The address must lead to a file, not to the web page that describes it. If it leads to a web page or a file type Fyr has no folder for, the download fails with an explanation and nothing is kept. When the address has no file name, Fyr uses the one the server announces.
 - The task list persists across restarts.
 - **Resumable URL downloads** (for flaky off-grid links): when a URL download drops mid-transfer, Fyr keeps the bytes it already has and automatically continues from that point (HTTP `Range`) instead of starting over. If the link stays down, or Fyr is stopped or restarted mid-download, the task is marked **failed** but keeps its partial file; the task shows how much was kept (e.g. "1.2 GB of 4 GB kept") and a **Resume** button. Click it to continue where it stopped. Servers that do not support resuming, or whose file changed in the meantime, are downloaded again from the start automatically.
 - Stopping Fyr cleanly (Ctrl+C, `docker stop`, or a service stop) saves the progress of running downloads so they can be resumed after the next start.
 - Failed or cancelled URL downloads without kept data show a **Retry** button that starts them again. Dismissing a failed task deletes any kept partial data; cancelling a running download deletes it as well. Local imports that were interrupted must be re-imported.
-- **Checksum verification**: enter an optional **SHA-256 checksum** next to the URL field. After the download finishes, Fyr verifies the file (status **verifying**) before moving it into place; on a mismatch the task fails with "checksum mismatch" and the file is removed. Curated catalog entries that include a `sha256` value are verified automatically when you click **Download now**.
+- **Checksum verification**: enter an optional **SHA-256 checksum** next to the URL field. After the download finishes, Fyr verifies the file (status **verifying**) before moving it into place; on a mismatch the task fails and the file is removed. Curated catalog entries that include a `sha256` value are verified automatically when you click **Download now**.
 - Resume, Retry and other download actions require admin access when Fyr runs with `FYR_ADMIN_PASSWORD`, and are unavailable in `FYR_READONLY` mode.
 - Content listings and download tasks refresh automatically as task state changes.
 - You can cancel queued or in-progress downloads from the download manager.
 - Fyr updates `DATA_DIR/curated-content.json` to the bundled catalog on upgrade only if you have not edited it. If you edit it, your copy is kept across updates.
+
+### Content from the catalog
+Entries in **Content Manager → Books** and **Maps** with a **Get** button download without leaving Fyr:
+
+1. Press **Get**. Fyr looks up the newest edition and shows its exact size and the free space on the device. For a large map this can take a minute.
+2. Press **Download**. If there is not enough free space the button is disabled.
+
+- Fyr itself needs internet access for this, not only the browser. The server contacts Kiwix (books) or Protomaps (maps) only when you press a button.
+- Books are Kiwix archives; the checksum published by Kiwix is verified when available.
+- Maps cover a rectangle around the country and show streets and buildings. An interrupted map can be resumed for about a week, as long as the same edition of the world map is available; after that, dismiss the task and start again. Downloading a region again replaces the map with a newer one.
+- **Your own area:** copy a map entry in `DATA_DIR/curated-content.json` and change `id`, `label` and `region`: `name` becomes the file name, `bbox` is `[west, south, east, north]` in degrees and `max_zoom` is 0–15 (14 shows streets and buildings; each step up roughly doubles the size). Areas that cross the 180° meridian are not supported.
+- **Another book:** copy a book entry and change `kiwix.name` (the book's name in the Kiwix catalog, such as `wikipedia_de_all`) and `kiwix.file` (the file name without its date, such as `wikipedia_de_all_maxi`).
 
 ## 5. ZIM Reading
 - Select a `.zim` file in Books and Fyr opens it using the native reader module.
@@ -607,9 +622,10 @@ If you expose Fyr to people you do not fully trust, review `FYR_ADMIN_PASSWORD`/
 ### Download is stuck or failed
 - Open Content Manager and inspect the download status/error line.
 - Cancel the task and retry the URL.
-- A task that shows "interrupted by server restart – retry to resume" (or "…server shutdown…") was running when Fyr stopped; click **Resume** to continue from the kept bytes.
+- A task that shows "Fyr was restarted during the download" was running when Fyr stopped; click **Resume** to continue from the kept bytes.
 - A task that failed after several attempts on an unreliable link keeps its data too; click **Resume** once the connection is back.
-- "checksum mismatch" means the downloaded file differs from the expected SHA-256: check the checksum value and the source, then retry.
+- "The address leads to a web page" means you copied the address of a page. Open it and copy the link of the download itself; it usually ends in `.zim`, `.epub` or `.pmtiles`.
+- "The downloaded file was damaged or is not the expected one" means it differs from the expected SHA-256: check the checksum value and the source, then retry.
 - For repeated failures, verify the source URL is reachable and supports direct file transfer.
 
 ### ZIM view not loading

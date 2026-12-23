@@ -34,6 +34,8 @@ pub struct ServerState {
     /// Faults applied to the next responses, one per response.
     pub faults: VecDeque<Fault>,
     pub requests: Vec<LoggedRequest>,
+    /// Additional raw response header lines, e.g. `Content-Type: text/html`.
+    pub extra_headers: Vec<String>,
 }
 
 pub struct TestServer {
@@ -52,6 +54,7 @@ impl TestServer {
             support_range,
             faults: VecDeque::new(),
             requests: Vec::new(),
+            extra_headers: Vec::new(),
         }));
 
         let shared = Arc::clone(&state);
@@ -127,6 +130,8 @@ async fn handle(mut socket: TcpStream, state: Arc<Mutex<ServerState>>) -> std::i
                 headers.push(format!("Last-Modified: {modified}"));
             }
 
+            headers.extend(s.extra_headers.iter().cloned());
+
             let validator_ok = match &if_range {
                 None => true,
                 Some(value) => s.etag.as_deref() == Some(value) || s.last_modified.as_deref() == Some(value),
@@ -135,17 +140,18 @@ async fn handle(mut socket: TcpStream, state: Arc<Mutex<ServerState>>) -> std::i
                 .as_deref()
                 .filter(|_| s.support_range && validator_ok)
                 .and_then(|value| value.strip_prefix("bytes="))
-                .and_then(|value| value.strip_suffix('-'))
-                .and_then(|value| value.parse::<u64>().ok());
+                .and_then(|value| value.split_once('-'))
+                .and_then(|(start, end)| Some((start.parse::<u64>().ok()?, end.parse::<u64>().ok())));
 
             match start {
-                Some(start) if start >= len => {
+                Some((start, _)) if start >= len => {
                     headers.push(format!("Content-Range: bytes */{len}"));
                     ("416 Range Not Satisfiable", headers, Vec::new(), None)
                 }
-                Some(start) => {
-                    headers.push(format!("Content-Range: bytes {}-{}/{}", start, len - 1, len));
-                    ("206 Partial Content", headers, s.body[start as usize..].to_vec(), fault)
+                Some((start, end)) => {
+                    let end = end.unwrap_or(len - 1).min(len - 1);
+                    headers.push(format!("Content-Range: bytes {start}-{end}/{len}"));
+                    ("206 Partial Content", headers, s.body[start as usize..=end as usize].to_vec(), fault)
                 }
                 None => ("200 OK", headers, s.body.clone(), fault),
             }

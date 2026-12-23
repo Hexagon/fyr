@@ -56,7 +56,8 @@
       "retry": "Försök igen",
       "keptOf": "{kept} av {total} sparat – återupptagning fortsätter därifrån",
       "kept": "{kept} sparat – återupptagning fortsätter därifrån",
-      "resumedFrom": "Återupptogs från {bytes}"
+      "resumedFrom": "Återupptogs från {bytes}",
+      "map": "Karta: {name}"
     },
     "status": {
       "queued": "i kö",
@@ -153,6 +154,28 @@
       "rasterHint": "Rasterkartor har inga ortnamn att söka bland",
       "unsupported": "Ej sökbar"
     },
-    "placesLowDisk": "Platsindexeringen är pausad eftersom det finns lite ledigt diskutrymme."
+    "placesLowDisk": "Platsindexeringen är pausad eftersom det finns lite ledigt diskutrymme.",
+    "offer": {
+      "check": "Hämta",
+      "checking": "Kollar senaste versionen …",
+      "checkingMap": "Räknar ut kartans storlek …",
+      "summary": "{size} att ladda ned.",
+      "free": "{free} ledigt på enheten.",
+      "tooLarge": "Utrymmet räcker inte: {size} behövs, {free} är ledigt.",
+      "download": "Ladda ned {size}",
+      "unreachable": "Källan gick inte att nå. Fyr behöver internet för att hämta nytt innehåll.",
+      "changed": "Källan erbjuder inte det här längre. Prova en annan post eller uppdatera Fyr."
+    },
+    "failure": {
+      "network": "Anslutningen misslyckades. Kontrollera att enheten är uppkopplad och försök igen.",
+      "http": "Källan svarade med ett fel (HTTP {status}). Försök igen senare.",
+      "gone": "Filen finns inte längre på den här adressen (HTTP {status}).",
+      "webPage": "Adressen går till en webbsida, inte en fil. Öppna sidan och kopiera länken till själva filen.",
+      "unsupportedType": "Fyr kan inte använda den här filtypen. Adressen måste gå till en fil, till exempel .zim, .epub eller .pmtiles.",
+      "checksum": "Den nedladdade filen var skadad eller fel fil och har tagits bort.",
+      "storage": "Filen kunde inte sparas. Kontrollera att det finns ledigt diskutrymme.",
+      "interrupted": "Fyr startades om under nedladdningen.",
+      "details": "Teknisk information"
+    }
   }
 }

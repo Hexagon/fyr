@@ -170,6 +170,8 @@ Catalog file:
 - The frontend content manager reads `/data/curated-content.json`, shows curated entries when a category is empty, and keeps them as supplemental recommendations when local files already exist.
 - Curated entries may include an optional `download_url` field that queues a direct download from the content manager UI.
 - Curated entries with a `download_url` may also carry an optional `sha256` (64 hex chars); the content manager passes it to `POST /api/download` so the finished file is verified.
+- Book entries may have `kiwix: { name, file }` and map entries `region: { name, bbox, max_zoom }` instead of a `download_url` (`services/curatedCatalog.js`). Both sources use dated file names and delete old editions, so a fixed address would go stale. The UI calls `POST /api/catalog/lookup` for the size and then `POST /api/download` (Kiwix) or `POST /api/download/map`.
+- `label_i18n` / `notes_i18n` hold translations by language code; the plain fields are the fallback.
 
 Models with a built-in reasoning mode (Qwen3, DeepSeek-R1, etc.) are supported. Their `<think>…</think>` output is displayed in the UI as a collapsible "Thinking" block above the live response stream.
 
@@ -452,6 +454,8 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 - `PUT /api/settings`
 - `DELETE /api/content/:type/:filename` — permanently delete a content file from disk
 - `POST /api/download`
+- `POST /api/catalog/lookup` — `{ "kind": "kiwix", "name", "file" }` or `{ "kind": "map", "bbox", "max_zoom" }` → `{ size, url?, sha256? }`. Errors carry a `code`: `source_unreachable` (502), `source_changed` (404/502), `invalid_name` / `invalid_region` (400)
+- `POST /api/download/map` — `{ "name", "bbox", "max_zoom" }`, creates a `MapExtract` task (201)
 - `DELETE /api/download/:task_id`
 - `DELETE /api/download/:task_id/dismiss`
 - `POST /api/download/:task_id/retry` — re-queue a failed/cancelled URL task, resuming from its kept partial (200 with the task, 404 unknown, 409 not retriable: local import, still active, completed, or server shutting down)
@@ -579,6 +583,15 @@ Resumable URL downloads (`crates/downloader/src/manager.rs`, `fetch_url_to_parti
 - `retry_task` holds the `cancel_flags` and `tasks` locks together (always in that order) so the "no worker running" check and the re-queue to `queued` are atomic.
 - With a `sha256`, the finished partial is hashed with `ring` on the blocking pool (`verifying`) before it is renamed into the inbox; a mismatch fails the task and removes the file.
 - Restart recovery (`recover_interrupted_tasks`) marks non-terminal URL tasks `failed` with "interrupted by server restart – retry to resume", keeps the partial and sets `bytes_downloaded` to its on-disk size; local-import partials are still removed.
+- Failures carry `error_code` (`DownloadErrorCode`: `network`, `http` with `http_status`, `web_page`, `unsupported_type`, `checksum`, `storage`, `interrupted`), which the UI translates; `error` is the technical message.
+- `resolve_filename` runs on the `200` response before the body is read: `text/html` is rejected as `web_page`; a URL name without a known extension is replaced by the `Content-Disposition` name or the name after redirects (`DownloadTask::filename`), else the task fails as `unsupported_type`. A finished non-text file that starts like HTML is rejected too. `filename` becomes a path component: it is sanitized where it is used and cleared when a backup is restored.
+
+Catalog sources (`crates/downloader/src/catalog.rs`, `map_extract.rs`):
+- `resolve_kiwix` queries the Kiwix OPDS catalog on `opds.library.kiwix.org` (the host for programs; `browse.library.kiwix.org` serves a confirmation page) by exact book name, picks the newest `<file>_YYYY-MM.zim` and reads the SHA-256 from its `.meta4` file. Only `https` links on `kiwix.org` hosts are accepted. A missing checksum does not stop the download.
+- `latest_map_build` picks the newest `YYYYMMDD.pmtiles` from Protomaps' build list. Clients never supply an address to either lookup.
+- `map_extract::plan` does what `pmtiles extract` does: it reads the header and the directories that cover the box (tile id ranges come from a quadtree walk, since all tiles below a node are consecutive on the Hilbert curve), then builds the complete header, directories and metadata of the new archive and the byte ranges to copy. Nearby ranges are merged (at most 5 % extra bytes) and requests are at most 4 MiB, six at a time, written in order.
+- The plan is deterministic, so a retry rebuilds it, checks that the partial file starts with the same bytes and skips the finished requests. Protomaps keeps daily builds for about a week.
+- A server that answers a range request with `200` is refused without reading the body.
 
 Graceful shutdown (`crates/server/src/main.rs`):
 - `axum::serve(...).with_graceful_shutdown` listens for Ctrl+C everywhere and SIGTERM on Unix (`tokio::signal`).

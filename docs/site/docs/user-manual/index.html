@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-12-17",
+      "dateModified": "2026-12-23",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">User Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">User Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Operator and end-user workflows for Fyr — generated from the canonical <code class="text-brand-400">docs/user/USER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-17">2026-12-17</time> · Fyr v1.0.0-beta.5</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-23">2026-12-23</time> · Fyr v1.0.0-beta.5</p>
         </div>
     </header>
 
@@ -159,6 +159,7 @@
                             <li class="pl-4"><a href="#models" class="text-gray-600 hover:text-brand-600">Models</a></li>
                             <li class="pl-4"><a href="#misc" class="text-gray-600 hover:text-brand-600">Misc</a></li>
                             <li class="pl-4"><a href="#downloads" class="text-gray-600 hover:text-brand-600">Downloads</a></li>
+                            <li class="pl-4"><a href="#content-from-the-catalog" class="text-gray-600 hover:text-brand-600">Content from the catalog</a></li>
                             <li class=""><a href="#5-zim-reading" class="text-gray-600 hover:text-brand-600">5. ZIM Reading</a></li>
                             <li class=""><a href="#5a-markdown-reading" class="text-gray-600 hover:text-brand-600">5a. Markdown Reading</a></li>
                             <li class=""><a href="#5b-pdf-reading" class="text-gray-600 hover:text-brand-600">5b. PDF Reading</a></li>
@@ -381,7 +382,7 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 </ul>
 </blockquote>
 <h3 id="where-to-find-compatible-models">Where to find compatible models<a class="heading-anchor" href="#where-to-find-compatible-models" aria-label="Link to this section">#</a></h3>
-<p>Fyr ships a manually editable curated catalog at <code>public/data/curated-content.json</code> (served at <code>/data/curated-content.json</code>). It records tested model tiers together with recommended download sources for books and maps, and can also include optional direct <code>download_url</code> entries for one-click downloads in Content Manager.</p>
+<p>Fyr ships a manually editable curated catalog at <code>public/data/curated-content.json</code> (served at <code>/data/curated-content.json</code>). It records tested model tiers together with books and maps to download in Content Manager; see <a href="#content-from-the-catalog">Content from the catalog</a>.</p>
 <p>Recommended models by system, from that catalog (lightest first). RAM figures are the working memory measured while answering on an x86_64 CPU; leave room for the OS and other services on top:</p>
 <div class="overflow-x-auto"><table>
 <thead>
@@ -703,6 +704,8 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 <li>Tiles a sparse map does not contain (outside its coverage, or missing zoom levels) are simply left empty; they no longer show a renderer error.</li>
 </ul>
 <p><strong>Obtaining PMTiles maps:</strong></p>
+<p><strong>From the catalog (easiest):</strong>
+Open <strong>Content Manager → Maps</strong>, press <strong>Get</strong> next to a country and then <strong>Download</strong>. Fyr cuts that area out of the <a href="https://protomaps.com/" rel="noopener">Protomaps</a> world map, made from OpenStreetMap data, and saves it as a map file. See <a href="#content-from-the-catalog">Content from the catalog</a> for how to add other areas.</p>
 <p><strong>Pre-compiled Shortbread maps (BBBike):</strong>
 Download ready-to-use <code>.pmtiles</code> files from <a href="https://data.bbbike.org/osm/region/" rel="noopener">data.bbbike.org</a>.</p>
 <p><strong>Extract from Protomaps (CLI):</strong>
@@ -756,16 +759,29 @@ pmtiles extract https://build.protomaps.com/&lt;YYYYMMDD&gt;.pmtiles world.pmtil
 <li>Use the <strong>Local Imports</strong> panel in Content Manager (button or drag/drop) to upload local files and enqueue local import tasks.</li>
 <li>Use the <strong>Download</strong> button in each Content Manager file row to download a local copy from the browser. Files are streamed from disk with the original filename, so even multi-gigabyte ZIM archives and models download without loading into server memory, and browsers or download managers can resume an interrupted transfer.</li>
 <li>Downloads are auto-routed by recognized extension to the correct folder.</li>
-<li>If a URL points to an unrecognized extension, the file remains in <code>inbox/</code> until you move it manually.</li>
+<li>The address must lead to a file, not to the web page that describes it. If it leads to a web page or a file type Fyr has no folder for, the download fails with an explanation and nothing is kept. When the address has no file name, Fyr uses the one the server announces.</li>
 <li>The task list persists across restarts.</li>
 <li><strong>Resumable URL downloads</strong> (for flaky off-grid links): when a URL download drops mid-transfer, Fyr keeps the bytes it already has and automatically continues from that point (HTTP <code>Range</code>) instead of starting over. If the link stays down, or Fyr is stopped or restarted mid-download, the task is marked <strong>failed</strong> but keeps its partial file; the task shows how much was kept (e.g. &quot;1.2 GB of 4 GB kept&quot;) and a <strong>Resume</strong> button. Click it to continue where it stopped. Servers that do not support resuming, or whose file changed in the meantime, are downloaded again from the start automatically.</li>
 <li>Stopping Fyr cleanly (Ctrl+C, <code>docker stop</code>, or a service stop) saves the progress of running downloads so they can be resumed after the next start.</li>
 <li>Failed or cancelled URL downloads without kept data show a <strong>Retry</strong> button that starts them again. Dismissing a failed task deletes any kept partial data; cancelling a running download deletes it as well. Local imports that were interrupted must be re-imported.</li>
-<li><strong>Checksum verification</strong>: enter an optional <strong>SHA-256 checksum</strong> next to the URL field. After the download finishes, Fyr verifies the file (status <strong>verifying</strong>) before moving it into place; on a mismatch the task fails with &quot;checksum mismatch&quot; and the file is removed. Curated catalog entries that include a <code>sha256</code> value are verified automatically when you click <strong>Download now</strong>.</li>
+<li><strong>Checksum verification</strong>: enter an optional <strong>SHA-256 checksum</strong> next to the URL field. After the download finishes, Fyr verifies the file (status <strong>verifying</strong>) before moving it into place; on a mismatch the task fails and the file is removed. Curated catalog entries that include a <code>sha256</code> value are verified automatically when you click <strong>Download now</strong>.</li>
 <li>Resume, Retry and other download actions require admin access when Fyr runs with <code>FYR_ADMIN_PASSWORD</code>, and are unavailable in <code>FYR_READONLY</code> mode.</li>
 <li>Content listings and download tasks refresh automatically as task state changes.</li>
 <li>You can cancel queued or in-progress downloads from the download manager.</li>
 <li>Fyr updates <code>DATA_DIR/curated-content.json</code> to the bundled catalog on upgrade only if you have not edited it. If you edit it, your copy is kept across updates.</li>
+</ul>
+<h3 id="content-from-the-catalog">Content from the catalog<a class="heading-anchor" href="#content-from-the-catalog" aria-label="Link to this section">#</a></h3>
+<p>Entries in <strong>Content Manager → Books</strong> and <strong>Maps</strong> with a <strong>Get</strong> button download without leaving Fyr:</p>
+<ol>
+<li>Press <strong>Get</strong>. Fyr looks up the newest edition and shows its exact size and the free space on the device. For a large map this can take a minute.</li>
+<li>Press <strong>Download</strong>. If there is not enough free space the button is disabled.</li>
+</ol>
+<ul>
+<li>Fyr itself needs internet access for this, not only the browser. The server contacts Kiwix (books) or Protomaps (maps) only when you press a button.</li>
+<li>Books are Kiwix archives; the checksum published by Kiwix is verified when available.</li>
+<li>Maps cover a rectangle around the country and show streets and buildings. An interrupted map can be resumed for about a week, as long as the same edition of the world map is available; after that, dismiss the task and start again. Downloading a region again replaces the map with a newer one.</li>
+<li><strong>Your own area:</strong> copy a map entry in <code>DATA_DIR/curated-content.json</code> and change <code>id</code>, <code>label</code> and <code>region</code>: <code>name</code> becomes the file name, <code>bbox</code> is <code>[west, south, east, north]</code> in degrees and <code>max_zoom</code> is 0–15 (14 shows streets and buildings; each step up roughly doubles the size). Areas that cross the 180° meridian are not supported.</li>
+<li><strong>Another book:</strong> copy a book entry and change <code>kiwix.name</code> (the book&#39;s name in the Kiwix catalog, such as <code>wikipedia_de_all</code>) and <code>kiwix.file</code> (the file name without its date, such as <code>wikipedia_de_all_maxi</code>).</li>
 </ul>
 <h2 id="5-zim-reading">5. ZIM Reading<a class="heading-anchor" href="#5-zim-reading" aria-label="Link to this section">#</a></h2>
 <ul>
@@ -933,9 +949,10 @@ After the upgrade, use <strong>Settings → Backup &amp; restore</strong> for fu
 <ul>
 <li>Open Content Manager and inspect the download status/error line.</li>
 <li>Cancel the task and retry the URL.</li>
-<li>A task that shows &quot;interrupted by server restart – retry to resume&quot; (or &quot;…server shutdown…&quot;) was running when Fyr stopped; click <strong>Resume</strong> to continue from the kept bytes.</li>
+<li>A task that shows &quot;Fyr was restarted during the download&quot; was running when Fyr stopped; click <strong>Resume</strong> to continue from the kept bytes.</li>
 <li>A task that failed after several attempts on an unreliable link keeps its data too; click <strong>Resume</strong> once the connection is back.</li>
-<li>&quot;checksum mismatch&quot; means the downloaded file differs from the expected SHA-256: check the checksum value and the source, then retry.</li>
+<li>&quot;The address leads to a web page&quot; means you copied the address of a page. Open it and copy the link of the download itself; it usually ends in <code>.zim</code>, <code>.epub</code> or <code>.pmtiles</code>.</li>
+<li>&quot;The downloaded file was damaged or is not the expected one&quot; means it differs from the expected SHA-256: check the checksum value and the source, then retry.</li>
 <li>For repeated failures, verify the source URL is reachable and supports direct file transfer.</li>
 </ul>
 <h3 id="zim-view-not-loading">ZIM view not loading<a class="heading-anchor" href="#zim-view-not-loading" aria-label="Link to this section">#</a></h3>
@@ -1110,6 +1127,7 @@ After the upgrade, use <strong>Settings → Backup &amp; restore</strong> for fu
                             <li class="pl-4"><a href="#models" class="text-gray-600 hover:text-brand-600">Models</a></li>
                             <li class="pl-4"><a href="#misc" class="text-gray-600 hover:text-brand-600">Misc</a></li>
                             <li class="pl-4"><a href="#downloads" class="text-gray-600 hover:text-brand-600">Downloads</a></li>
+                            <li class="pl-4"><a href="#content-from-the-catalog" class="text-gray-600 hover:text-brand-600">Content from the catalog</a></li>
                             <li class=""><a href="#5-zim-reading" class="text-gray-600 hover:text-brand-600">5. ZIM Reading</a></li>
                             <li class=""><a href="#5a-markdown-reading" class="text-gray-600 hover:text-brand-600">5a. Markdown Reading</a></li>
                             <li class=""><a href="#5b-pdf-reading" class="text-gray-600 hover:text-brand-600">5b. PDF Reading</a></li>

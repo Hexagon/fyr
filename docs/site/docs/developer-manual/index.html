@@ -43,7 +43,7 @@
       "image": "https://fyr.guide/img/og-image.jpg",
       "inLanguage": "en",
       "datePublished": "2026-01-01",
-      "dateModified": "2026-12-17",
+      "dateModified": "2026-12-23",
       "author": {
         "@type": "Organization",
         "name": "Fyr Contributors",
@@ -113,7 +113,7 @@
             <nav aria-label="Breadcrumb" class="text-sm text-gray-400 mb-4"><ol class="flex flex-wrap items-center gap-x-2"><li><a href="/" class="hover:text-brand-200 transition-colors">Home</a></li><li aria-hidden="true">/</li><li><a href="/docs/" class="hover:text-brand-200 transition-colors">Documentation</a></li><li aria-hidden="true">/</li><li aria-current="page" class="text-gray-300">Developer Manual</li></ol></nav>
             <h1 class="text-3xl sm:text-4xl md:text-5xl font-extrabold tracking-tight text-white">Developer Manual</h1>
             <p class="mt-4 text-lg sm:text-xl text-gray-300 max-w-3xl [overflow-wrap:anywhere]">Implementation and architecture notes for contributors — generated from the canonical <code class="text-brand-400">docs/developer/DEVELOPER_MANUAL.md</code>.</p>
-            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-17">2026-12-17</time> · Fyr v1.0.0-beta.5</p>
+            <p class="mt-4 text-sm text-gray-400">Updated <time datetime="2026-12-23">2026-12-23</time> · Fyr v1.0.0-beta.5</p>
         </div>
     </header>
 
@@ -457,6 +457,8 @@ Remove-Item Env:RUSTFLAGS
 <li>The frontend content manager reads <code>/data/curated-content.json</code>, shows curated entries when a category is empty, and keeps them as supplemental recommendations when local files already exist.</li>
 <li>Curated entries may include an optional <code>download_url</code> field that queues a direct download from the content manager UI.</li>
 <li>Curated entries with a <code>download_url</code> may also carry an optional <code>sha256</code> (64 hex chars); the content manager passes it to <code>POST /api/download</code> so the finished file is verified.</li>
+<li>Book entries may have <code>kiwix: { name, file }</code> and map entries <code>region: { name, bbox, max_zoom }</code> instead of a <code>download_url</code> (<code>services/curatedCatalog.js</code>). Both sources use dated file names and delete old editions, so a fixed address would go stale. The UI calls <code>POST /api/catalog/lookup</code> for the size and then <code>POST /api/download</code> (Kiwix) or <code>POST /api/download/map</code>.</li>
+<li><code>label_i18n</code> / <code>notes_i18n</code> hold translations by language code; the plain fields are the fallback.</li>
 </ul>
 <p>Models with a built-in reasoning mode (Qwen3, DeepSeek-R1, etc.) are supported. Their <code>&lt;think&gt;…&lt;/think&gt;</code> output is displayed in the UI as a collapsible &quot;Thinking&quot; block above the live response stream.</p>
 <p>Prompt formatting (<code>crates/server/src/ai/chat_template.rs</code>): the GGUF&#39;s own <code>tokenizer.chat_template</code> is rendered with MiniJinja (<code>trim_blocks</code>/<code>lstrip_blocks</code> as in Hugging Face, <code>pycompat</code> string methods, <code>raise_exception</code>, <code>strftime_now</code>, <code>enable_thinking=false</code>, a fuel limit of 2M and a 64 KiB size cap). When the model loads, a probe conversation (system, user, assistant, user) is rendered and every message&#39;s text must appear in order; templates that drop or reject the system message are retried with the system block in front of the first user message (Gemma, Mistral). A template that fails both is not used (logged as a warning). A leading <code>bos_token</code> is stripped when the tokenizer adds BOS itself. If rendering fails for a request (e.g. strict role alternation), the whole request uses the built-in format. When the rendered prompt ends inside an opened <code>&lt;think&gt;</code> block (Qwen3 Thinking-2507, newer DeepSeek-R1 templates), <code>ThinkFilter</code> starts in the reasoning state.</p>
@@ -783,6 +785,8 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <li><code>PUT /api/settings</code></li>
 <li><code>DELETE /api/content/:type/:filename</code> — permanently delete a content file from disk</li>
 <li><code>POST /api/download</code></li>
+<li><code>POST /api/catalog/lookup</code> — <code>{ &quot;kind&quot;: &quot;kiwix&quot;, &quot;name&quot;, &quot;file&quot; }</code> or <code>{ &quot;kind&quot;: &quot;map&quot;, &quot;bbox&quot;, &quot;max_zoom&quot; }</code> → <code>{ size, url?, sha256? }</code>. Errors carry a <code>code</code>: <code>source_unreachable</code> (502), <code>source_changed</code> (404/502), <code>invalid_name</code> / <code>invalid_region</code> (400)</li>
+<li><code>POST /api/download/map</code> — <code>{ &quot;name&quot;, &quot;bbox&quot;, &quot;max_zoom&quot; }</code>, creates a <code>MapExtract</code> task (201)</li>
 <li><code>DELETE /api/download/:task_id</code></li>
 <li><code>DELETE /api/download/:task_id/dismiss</code></li>
 <li><code>POST /api/download/:task_id/retry</code> — re-queue a failed/cancelled URL task, resuming from its kept partial (200 with the task, 404 unknown, 409 not retriable: local import, still active, completed, or server shutting down)</li>
@@ -921,6 +925,16 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <li><code>retry_task</code> holds the <code>cancel_flags</code> and <code>tasks</code> locks together (always in that order) so the &quot;no worker running&quot; check and the re-queue to <code>queued</code> are atomic.</li>
 <li>With a <code>sha256</code>, the finished partial is hashed with <code>ring</code> on the blocking pool (<code>verifying</code>) before it is renamed into the inbox; a mismatch fails the task and removes the file.</li>
 <li>Restart recovery (<code>recover_interrupted_tasks</code>) marks non-terminal URL tasks <code>failed</code> with &quot;interrupted by server restart – retry to resume&quot;, keeps the partial and sets <code>bytes_downloaded</code> to its on-disk size; local-import partials are still removed.</li>
+<li>Failures carry <code>error_code</code> (<code>DownloadErrorCode</code>: <code>network</code>, <code>http</code> with <code>http_status</code>, <code>web_page</code>, <code>unsupported_type</code>, <code>checksum</code>, <code>storage</code>, <code>interrupted</code>), which the UI translates; <code>error</code> is the technical message.</li>
+<li><code>resolve_filename</code> runs on the <code>200</code> response before the body is read: <code>text/html</code> is rejected as <code>web_page</code>; a URL name without a known extension is replaced by the <code>Content-Disposition</code> name or the name after redirects (<code>DownloadTask::filename</code>), else the task fails as <code>unsupported_type</code>. A finished non-text file that starts like HTML is rejected too. <code>filename</code> becomes a path component: it is sanitized where it is used and cleared when a backup is restored.</li>
+</ul>
+<p>Catalog sources (<code>crates/downloader/src/catalog.rs</code>, <code>map_extract.rs</code>):</p>
+<ul>
+<li><code>resolve_kiwix</code> queries the Kiwix OPDS catalog on <code>opds.library.kiwix.org</code> (the host for programs; <code>browse.library.kiwix.org</code> serves a confirmation page) by exact book name, picks the newest <code>&lt;file&gt;_YYYY-MM.zim</code> and reads the SHA-256 from its <code>.meta4</code> file. Only <code>https</code> links on <code>kiwix.org</code> hosts are accepted. A missing checksum does not stop the download.</li>
+<li><code>latest_map_build</code> picks the newest <code>YYYYMMDD.pmtiles</code> from Protomaps&#39; build list. Clients never supply an address to either lookup.</li>
+<li><code>map_extract::plan</code> does what <code>pmtiles extract</code> does: it reads the header and the directories that cover the box (tile id ranges come from a quadtree walk, since all tiles below a node are consecutive on the Hilbert curve), then builds the complete header, directories and metadata of the new archive and the byte ranges to copy. Nearby ranges are merged (at most 5 % extra bytes) and requests are at most 4 MiB, six at a time, written in order.</li>
+<li>The plan is deterministic, so a retry rebuilds it, checks that the partial file starts with the same bytes and skips the finished requests. Protomaps keeps daily builds for about a week.</li>
+<li>A server that answers a range request with <code>200</code> is refused without reading the body.</li>
 </ul>
 <p>Graceful shutdown (<code>crates/server/src/main.rs</code>):</p>
 <ul>

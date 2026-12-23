@@ -1,9 +1,11 @@
 //! Download task manager
 
+use crate::catalog::{self, CatalogError, ResolvedFile};
+use crate::map_extract::{self, ExtractError};
 use crate::router::ContentRouter;
 use tokio_stream::StreamExt;
 use tokio::io::AsyncWriteExt;
-use types::{ContentType, DownloadSource, DownloadStatus, DownloadTask};
+use types::{ContentType, DownloadErrorCode, DownloadSource, DownloadStatus, DownloadTask};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,6 +62,54 @@ pub fn normalize_sha256(input: &str) -> Option<String> {
     }
 }
 
+fn known_content_type(filename: &str) -> Option<ContentType> {
+    Path::new(filename)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .and_then(ContentType::from_extension)
+}
+
+/// Plain-text formats that may legitimately contain HTML source.
+fn is_text_file(filename: &str) -> bool {
+    Path::new(filename)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "md" | "txt" | "csv" | "log"))
+}
+
+/// Replace everything but ASCII letters, digits, `.`, `_` and `-` with `_`.
+/// `None` for names that are empty or a directory reference.
+fn sanitize_filename(name: &str) -> Option<String> {
+    let sanitized: String = name
+        .chars()
+        .map(|ch| if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-') { ch } else { '_' })
+        .collect();
+    (!matches!(sanitized.as_str(), "" | "." | "..")).then_some(sanitized)
+}
+
+/// File name from a `Content-Disposition` header. `filename*` (RFC 5987) wins
+/// over `filename`; any path in the value is dropped.
+fn content_disposition_filename(value: &str) -> Option<String> {
+    let mut plain = None;
+    for part in value.split(';').skip(1) {
+        let Some((key, raw)) = part.split_once('=') else { continue };
+        let raw = raw.trim().trim_matches('"');
+        match key.trim().to_ascii_lowercase().as_str() {
+            "filename*" => {
+                let encoded = raw.rsplit('\'').next().unwrap_or(raw);
+                return last_path_segment(&DownloadManager::percent_decode_segment(encoded));
+            }
+            "filename" => plain = last_path_segment(raw),
+            _ => {}
+        }
+    }
+    plain
+}
+
+fn last_path_segment(name: &str) -> Option<String> {
+    name.rsplit(['/', '\\']).next().map(str::to_string).filter(|name| !name.is_empty())
+}
+
 /// Process-wide shutdown signal shared with every worker.
 #[derive(Default)]
 struct ShutdownSignal {
@@ -99,7 +149,58 @@ enum FetchOutcome {
     Complete { bytes: u64, total: Option<u64> },
     Cancelled,
     Shutdown,
-    Failed { message: String, keep_partial: bool },
+    Failed { failure: Failure, keep_partial: bool },
+}
+
+/// A failure message for logs plus the code clients translate.
+#[derive(Debug, Clone)]
+struct Failure {
+    code: DownloadErrorCode,
+    message: String,
+    http_status: Option<u16>,
+}
+
+impl Failure {
+    fn new(code: DownloadErrorCode, message: impl Into<String>) -> Self {
+        Self { code, message: message.into(), http_status: None }
+    }
+
+    fn network(message: impl Into<String>) -> Self {
+        Self::new(DownloadErrorCode::Network, message)
+    }
+
+    fn storage(message: impl Into<String>) -> Self {
+        Self::new(DownloadErrorCode::Storage, message)
+    }
+
+    fn interrupted(message: impl Into<String>) -> Self {
+        Self::new(DownloadErrorCode::Interrupted, message)
+    }
+
+    fn http(status: reqwest::StatusCode) -> Self {
+        Self {
+            code: DownloadErrorCode::Http,
+            message: format!("server returned HTTP {status}"),
+            http_status: Some(status.as_u16()),
+        }
+    }
+
+    fn web_page() -> Self {
+        Self::new(DownloadErrorCode::WebPage, "the address leads to a web page, not a file")
+    }
+}
+
+impl From<ExtractError> for Failure {
+    fn from(error: ExtractError) -> Self {
+        let message = error.to_string();
+        match error {
+            ExtractError::Network(_) => Self::network(message),
+            ExtractError::Http(status) => {
+                Self { code: DownloadErrorCode::Http, message, http_status: Some(status) }
+            }
+            ExtractError::Invalid(_) => Self::new(DownloadErrorCode::UnsupportedType, message),
+        }
+    }
 }
 
 /// How one response body stream ended.
@@ -190,6 +291,9 @@ impl DownloadManager {
             last_modified: None,
             resumable: false,
             resumed_from: None,
+            error_code: None,
+            http_status: None,
+            filename: None,
         };
 
         let cancel_flag = Arc::new(AtomicBool::new(false));
@@ -220,6 +324,11 @@ impl DownloadManager {
                     Self::run_local_import(runtime, task_id_for_worker, path).await;
                 });
             }
+            source @ DownloadSource::MapExtract { .. } => {
+                tokio::spawn(async move {
+                    Self::run_map_extract(runtime, task_id_for_worker, source, cancel_flag).await;
+                });
+            }
         }
 
         task_id
@@ -233,7 +342,7 @@ impl DownloadManager {
         }
 
         let cancel_flag = Arc::new(AtomicBool::new(false));
-        let (url, retried, snapshot) = {
+        let (source, retried, snapshot) = {
             // Lock order: cancel_flags, then tasks. Nothing else holds `tasks`
             // while waiting for `cancel_flags`, so this cannot deadlock. Holding
             // both makes the "no worker running" check and the re-queue atomic.
@@ -241,10 +350,10 @@ impl DownloadManager {
             let mut tasks = self.tasks.write().await;
             let task = tasks.get_mut(task_id).ok_or(RetryError::NotFound)?;
 
-            let DownloadSource::Url { url } = &task.source else {
+            let source = task.source.clone();
+            let Some(partial) = Self::partial_path(&self.data_dir, task_id, &source) else {
                 return Err(RetryError::NotRetriable("only URL downloads can be retried"));
             };
-            let url = url.clone();
             if !matches!(task.status, DownloadStatus::Failed | DownloadStatus::Cancelled) {
                 return Err(RetryError::NotRetriable("only failed or cancelled downloads can be retried"));
             }
@@ -252,11 +361,12 @@ impl DownloadManager {
                 return Err(RetryError::NotRetriable("the previous attempt is still shutting down; try again shortly"));
             }
 
-            let partial = Self::url_partial_path(&self.data_dir, &task.id, &url);
             let kept = std::fs::metadata(&partial).map(|meta| meta.len()).unwrap_or(0);
 
             task.status = DownloadStatus::Queued;
             task.error = None;
+            task.error_code = None;
+            task.http_status = None;
             task.resumable = false;
             task.bytes_downloaded = kept;
             task.resumed_from = None;
@@ -266,7 +376,7 @@ impl DownloadManager {
             let retried = task.clone();
 
             flags.insert(task_id.to_string(), Arc::clone(&cancel_flag));
-            (url, retried, tasks.clone())
+            (source, retried, tasks.clone())
         };
 
         if let Err(error) = self.persist_tasks(&snapshot) {
@@ -291,7 +401,12 @@ impl DownloadManager {
         let runtime = self.runtime().await;
         let task_id_for_worker = task_id.to_string();
         tokio::spawn(async move {
-            Self::run_url_download(runtime, task_id_for_worker, url, cancel_flag).await;
+            match source {
+                DownloadSource::Url { url } => {
+                    Self::run_url_download(runtime, task_id_for_worker, url, cancel_flag).await;
+                }
+                source => Self::run_map_extract(runtime, task_id_for_worker, source, cancel_flag).await,
+            }
         });
 
         Ok(retried)
@@ -326,8 +441,7 @@ impl DownloadManager {
                 if Self::is_terminal(task.status) && !task.resumable {
                     continue;
                 }
-                if let DownloadSource::Url { url } = &task.source {
-                    let partial = Self::url_partial_path(&self.data_dir, &task.id, url);
+                if let Some(partial) = Self::partial_path(&self.data_dir, &task.id, &task.source) {
                     if let Ok(meta) = std::fs::metadata(&partial) {
                         task.bytes_downloaded = meta.len();
                         Self::recompute_progress(task);
@@ -452,8 +566,7 @@ impl DownloadManager {
         }
 
         if !worker_running {
-            if let DownloadSource::Url { url } = &removed.source {
-                let partial = Self::url_partial_path(&self.data_dir, &removed.id, url);
+            if let Some(partial) = Self::partial_path(&self.data_dir, &removed.id, &removed.source) {
                 match tokio::fs::remove_file(&partial).await {
                     Ok(()) => info!("Removed partial file of dismissed task {}", removed.id),
                     Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -503,16 +616,42 @@ impl DownloadManager {
         data_dir.join("inbox").join(format!("{}-{}.part", task_id, filename))
     }
 
+    /// Partial file a task can resume from; local imports have none.
+    fn partial_path(data_dir: &Path, task_id: &str, source: &DownloadSource) -> Option<PathBuf> {
+        match source {
+            DownloadSource::Url { url } => Some(Self::url_partial_path(data_dir, task_id, url)),
+            DownloadSource::MapExtract { .. } => {
+                Some(data_dir.join("inbox").join(format!("{task_id}-map.pmtiles.part")))
+            }
+            DownloadSource::LocalFile { .. } => None,
+        }
+    }
+
+    /// Find the current edition of a Kiwix archive.
+    pub async fn resolve_kiwix(&self, name: &str, file: &str) -> Result<ResolvedFile, CatalogError> {
+        let client = self.client.read().await.clone();
+        catalog::resolve_kiwix(&client, name, file).await
+    }
+
+    /// Address of the newest world map to cut regions out of.
+    pub async fn latest_map_build(&self) -> Result<String, CatalogError> {
+        let client = self.client.read().await.clone();
+        catalog::latest_map_build(&client).await
+    }
+
+    /// Exact size in bytes of a region of the world map at `url`.
+    pub async fn map_extract_size(&self, url: &str, bbox: [f64; 4], max_zoom: u8) -> Result<u64, ExtractError> {
+        let client = self.client.read().await.clone();
+        map_extract::plan(&client, url, bbox, max_zoom).await.map(|plan| plan.total)
+    }
+
     /// Partial files that must survive the stale temp-file cleanup because a
     /// known failed URL task can still resume from them.
     fn resumable_partials(tasks: &HashMap<String, DownloadTask>, data_dir: &Path) -> HashSet<PathBuf> {
         tasks
             .values()
             .filter(|task| task.resumable || !Self::is_terminal(task.status))
-            .filter_map(|task| match &task.source {
-                DownloadSource::Url { url } => Some(Self::url_partial_path(data_dir, &task.id, url)),
-                DownloadSource::LocalFile { .. } => None,
-            })
+            .filter_map(|task| Self::partial_path(data_dir, &task.id, &task.source))
             .collect()
     }
 
@@ -525,18 +664,15 @@ impl DownloadManager {
 
         let inbox_path = runtime.data_dir.join("inbox");
         if let Err(error) = tokio::fs::create_dir_all(&inbox_path).await {
-            let message = format!("failed to create inbox directory: {error}");
-            let _ = Self::set_task_failed(&runtime, &task_id, message, None, false).await;
+            let failure = Failure::storage(format!("failed to create inbox directory: {error}"));
+            let _ = Self::set_task_failed(&runtime, &task_id, failure, None, false).await;
             Self::clear_cancel_flag(&runtime, &task_id).await;
             return;
         }
 
-        let filename = Self::filename_from_url(&url, &task_id);
         // Prefix with the task id so two concurrent downloads of the same
         // filename never write into the same partial file.
         let temp_path = Self::url_partial_path(&runtime.data_dir, &task_id, &url);
-        let final_inbox_path = inbox_path.join(&filename);
-
         let (downloaded, total_bytes) =
             match Self::fetch_url_to_partial(&runtime, &task_id, &url, &temp_path, &cancel).await {
                 FetchOutcome::Complete { bytes, total } => (bytes, total),
@@ -549,7 +685,7 @@ impl DownloadManager {
                     let _ = Self::set_task_failed(
                         &runtime,
                         &task_id,
-                        INTERRUPTED_BY_SHUTDOWN_MESSAGE.to_string(),
+                        Failure::interrupted(INTERRUPTED_BY_SHUTDOWN_MESSAGE),
                         Some(kept),
                         kept > 0,
                     )
@@ -557,21 +693,32 @@ impl DownloadManager {
                     Self::clear_cancel_flag(&runtime, &task_id).await;
                     return;
                 }
-                FetchOutcome::Failed { message, keep_partial } => {
+                FetchOutcome::Failed { failure, keep_partial } => {
                     let kept = if keep_partial { Self::partial_len(&temp_path).await } else { 0 };
                     if kept == 0 {
                         let _ = tokio::fs::remove_file(&temp_path).await;
                     }
-                    let _ = Self::set_task_failed(&runtime, &task_id, message, Some(kept), kept > 0).await;
+                    let _ = Self::set_task_failed(&runtime, &task_id, failure, Some(kept), kept > 0).await;
                     Self::clear_cancel_flag(&runtime, &task_id).await;
                     return;
                 }
             };
 
-        let expected_sha256 = {
+        let (expected_sha256, announced_name) = {
             let tasks = runtime.tasks.read().await;
-            tasks.get(&task_id).and_then(|task| task.sha256.clone())
+            tasks
+                .get(&task_id)
+                .map(|task| (task.sha256.clone(), task.filename.clone()))
+                .unwrap_or_default()
         };
+        let filename = announced_name.and_then(|name| sanitize_filename(&name)).unwrap_or_else(|| Self::filename_from_url(&url, &task_id));
+
+        if !is_text_file(&filename) && Self::starts_like_html(&temp_path).await {
+            let _ = tokio::fs::remove_file(&temp_path).await;
+            let _ = Self::set_task_failed(&runtime, &task_id, Failure::web_page(), Some(0), false).await;
+            Self::clear_cancel_flag(&runtime, &task_id).await;
+            return;
+        }
 
         if let Some(expected) = expected_sha256 {
             let _ = Self::set_task_state(
@@ -593,14 +740,15 @@ impl DownloadManager {
                     let message = format!(
                         "checksum mismatch: expected SHA-256 {expected}, got {actual}; the downloaded file was removed"
                     );
-                    let _ = Self::set_task_failed(&runtime, &task_id, message, Some(0), false).await;
+                    let failure = Failure::new(DownloadErrorCode::Checksum, message);
+                    let _ = Self::set_task_failed(&runtime, &task_id, failure, Some(0), false).await;
                     Self::clear_cancel_flag(&runtime, &task_id).await;
                     return;
                 }
                 Err(error) => {
                     // The data may be fine; keep it so a retry re-verifies it.
                     let message = format!("failed to verify downloaded file: {error}");
-                    let _ = Self::set_task_failed(&runtime, &task_id, message, Some(downloaded), true).await;
+                    let _ = Self::set_task_failed(&runtime, &task_id, Failure::storage(message), Some(downloaded), true).await;
                     Self::clear_cancel_flag(&runtime, &task_id).await;
                     return;
                 }
@@ -612,16 +760,29 @@ impl DownloadManager {
             return;
         }
 
-        if let Err(error) = tokio::fs::rename(&temp_path, &final_inbox_path).await {
+        Self::store_download(&runtime, &task_id, &temp_path, &filename, downloaded, total_bytes).await;
+    }
+
+    /// Move a finished partial file to its content folder and complete the task.
+    async fn store_download(
+        runtime: &DownloadRuntime,
+        task_id: &str,
+        temp_path: &Path,
+        filename: &str,
+        downloaded: u64,
+        total_bytes: Option<u64>,
+    ) {
+        let final_inbox_path = runtime.data_dir.join("inbox").join(filename);
+        if let Err(error) = tokio::fs::rename(temp_path, &final_inbox_path).await {
             let message = format!("failed to finalize downloaded file: {error}");
-            let _ = Self::set_task_failed(&runtime, &task_id, message, Some(downloaded), true).await;
-            Self::clear_cancel_flag(&runtime, &task_id).await;
+            let _ = Self::set_task_failed(runtime, task_id, Failure::storage(message), Some(downloaded), true).await;
+            Self::clear_cancel_flag(runtime, task_id).await;
             return;
         }
 
         let _ = Self::set_task_state(
-            &runtime,
-            &task_id,
+            runtime,
+            task_id,
             DownloadStatus::Routing,
             Some(downloaded),
             total_bytes,
@@ -636,32 +797,18 @@ impl DownloadManager {
             if let Some(parent) = destination.parent() {
                 if let Err(error) = tokio::fs::create_dir_all(parent).await {
                     let message = format!("failed to create destination directory: {error}");
-                    let _ = Self::set_task_state(
-                        &runtime,
-                        &task_id,
-                        DownloadStatus::Failed,
-                        Some(downloaded),
-                        total_bytes,
-                        Some(message),
-                    )
-                    .await;
-                    Self::clear_cancel_flag(&runtime, &task_id).await;
+                    let _ =
+                    Self::set_task_failed(runtime, task_id, Failure::storage(message), Some(downloaded), false).await;
+                    Self::clear_cancel_flag(runtime, task_id).await;
                     return;
                 }
             }
 
             if let Err(error) = Self::move_file(&final_inbox_path, &destination).await {
                 let message = format!("failed to route file to destination: {error}");
-                let _ = Self::set_task_state(
-                    &runtime,
-                    &task_id,
-                    DownloadStatus::Failed,
-                    Some(downloaded),
-                    total_bytes,
-                    Some(message),
-                )
-                .await;
-                Self::clear_cancel_flag(&runtime, &task_id).await;
+                let _ =
+                    Self::set_task_failed(runtime, task_id, Failure::storage(message), Some(downloaded), false).await;
+                Self::clear_cancel_flag(runtime, task_id).await;
                 return;
             }
         }
@@ -672,8 +819,8 @@ impl DownloadManager {
             .and_then(ContentType::from_extension);
 
         if let Err(error) = Self::set_task_state(
-            &runtime,
-            &task_id,
+            runtime,
+            task_id,
             DownloadStatus::Completed,
             Some(downloaded),
             total_bytes,
@@ -684,11 +831,161 @@ impl DownloadManager {
             error!("Failed to mark task {} completed: {}", task_id, error);
         }
 
-        if let Err(error) = Self::set_task_content_type(&runtime, &task_id, content_type).await {
+        if let Err(error) = Self::set_task_content_type(runtime, task_id, content_type).await {
             error!("Failed to set task content type for {}: {}", task_id, error);
         }
 
-        Self::clear_cancel_flag(&runtime, &task_id).await;
+        Self::clear_cancel_flag(runtime, task_id).await;
+    }
+
+    /// Cut a region out of the world map (see [`crate::map_extract`]).
+    async fn run_map_extract(
+        runtime: DownloadRuntime,
+        task_id: String,
+        source: DownloadSource,
+        cancel: Arc<AtomicBool>,
+    ) {
+        let Some(temp_path) = Self::partial_path(&runtime.data_dir, &task_id, &source) else { return };
+        match Self::fetch_map_extract(&runtime, &task_id, &source, &temp_path, &cancel).await {
+            FetchOutcome::Complete { bytes, total } => {
+                let name = match &source {
+                    DownloadSource::MapExtract { name, .. } => name.as_str(),
+                    _ => "map",
+                };
+                let filename = format!("{}.pmtiles", sanitize_filename(name).unwrap_or_else(|| "map".to_string()));
+                Self::store_download(&runtime, &task_id, &temp_path, &filename, bytes, total).await;
+            }
+            FetchOutcome::Cancelled => Self::finish_cancelled(&runtime, &task_id, &temp_path).await,
+            FetchOutcome::Shutdown => {
+                let kept = Self::partial_len(&temp_path).await;
+                let failure = Failure::interrupted(INTERRUPTED_BY_SHUTDOWN_MESSAGE);
+                let _ = Self::set_task_failed(&runtime, &task_id, failure, Some(kept), kept > 0).await;
+                Self::clear_cancel_flag(&runtime, &task_id).await;
+            }
+            FetchOutcome::Failed { failure, .. } => {
+                let kept = Self::partial_len(&temp_path).await;
+                let _ = Self::set_task_failed(&runtime, &task_id, failure, Some(kept), kept > 0).await;
+                Self::clear_cancel_flag(&runtime, &task_id).await;
+            }
+        }
+    }
+
+    async fn fetch_map_extract(
+        runtime: &DownloadRuntime,
+        task_id: &str,
+        source: &DownloadSource,
+        temp_path: &Path,
+        cancel: &AtomicBool,
+    ) -> FetchOutcome {
+        let DownloadSource::MapExtract { url, bbox, max_zoom, .. } = source else {
+            return FetchOutcome::Cancelled;
+        };
+        let failed = |failure: Failure| FetchOutcome::Failed { failure, keep_partial: true };
+        let storage = |error: std::io::Error| failed(Failure::storage(format!("failed to write map: {error}")));
+        let _ = Self::set_task_state(runtime, task_id, DownloadStatus::Downloading, None, None, None).await;
+
+        // `None` when the task was cancelled or the server is stopping.
+        let plan = tokio::select! {
+            plan = map_extract::plan(&runtime.client, url, *bbox, *max_zoom) => Some(plan),
+            _ = Self::stop_requested(runtime, cancel) => None,
+        };
+        let plan = match plan {
+            Some(Ok(plan)) => plan,
+            Some(Err(error)) => return failed(error.into()),
+            None => return Self::stop_outcome(cancel),
+        };
+
+        if let Some(parent) = temp_path.parent() {
+            if let Err(error) = tokio::fs::create_dir_all(parent).await {
+                return storage(error);
+            }
+        }
+        let (mut written, skip) = match Self::resume_point(temp_path, &plan).await {
+            Ok(point) => point,
+            Err(error) => return storage(error),
+        };
+        let mut file = match Self::open_partial(temp_path, true).await {
+            Ok(file) => file,
+            Err(error) => return storage(error),
+        };
+        let total = Some(plan.total);
+        let resumed_from = (written > plan.prefix.len() as u64).then_some(written);
+        let _ = Self::set_task_state(runtime, task_id, DownloadStatus::Downloading, Some(written), total, None).await;
+        let _ = Self::update_task(runtime, task_id, move |task| task.resumed_from = resumed_from).await;
+
+        let fetches = plan.fetches[skip..].to_vec();
+        let mut parts = map_extract::download(runtime.client.clone(), url.clone(), fetches);
+        let mut last_sync = written;
+        let outcome = loop {
+            let part = tokio::select! {
+                part = parts.next() => part,
+                _ = Self::stop_requested(runtime, cancel) => break Self::stop_outcome(cancel),
+            };
+            match part {
+                None => break FetchOutcome::Complete { bytes: written, total },
+                Some(Err(error)) => break failed(error.into()),
+                Some(Ok(bytes)) => {
+                    if let Err(error) = file.write_all(&bytes).await {
+                        break storage(error);
+                    }
+                    written += bytes.len() as u64;
+                    if written - last_sync >= PROGRESS_SYNC_BYTES {
+                        last_sync = written;
+                        let _ = Self::set_task_state(
+                            runtime, task_id, DownloadStatus::Downloading, Some(written), total, None,
+                        )
+                        .await;
+                    }
+                }
+            }
+        };
+        if let Err(error) = file.flush().await {
+            return storage(error);
+        }
+        if let Err(error) = file.sync_data().await {
+            return storage(error);
+        }
+        outcome
+    }
+
+    /// Keep what an earlier attempt wrote if it belongs to the same plan.
+    /// Returns the file length and how many of the plan's requests are done.
+    async fn resume_point(temp_path: &Path, plan: &map_extract::Plan) -> std::io::Result<(u64, usize)> {
+        use tokio::io::AsyncReadExt;
+        let kept = Self::partial_len(temp_path).await;
+        if kept >= plan.prefix.len() as u64 {
+            let mut start = vec![0; plan.prefix.len()];
+            tokio::fs::File::open(temp_path).await?.read_exact(&mut start).await?;
+            if start == plan.prefix {
+                let mut length = plan.prefix.len() as u64;
+                let mut done = 0;
+                for fetch in &plan.fetches {
+                    if length + fetch.kept() > kept {
+                        break;
+                    }
+                    length += fetch.kept();
+                    done += 1;
+                }
+                tokio::fs::OpenOptions::new().write(true).open(temp_path).await?.set_len(length).await?;
+                return Ok((length, done));
+            }
+        }
+        tokio::fs::write(temp_path, &plan.prefix).await?;
+        Ok((plan.prefix.len() as u64, 0))
+    }
+
+    async fn stop_requested(runtime: &DownloadRuntime, cancel: &AtomicBool) {
+        while !cancel.load(Ordering::Relaxed) && !runtime.shutdown.is_requested() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    fn stop_outcome(cancel: &AtomicBool) -> FetchOutcome {
+        if cancel.load(Ordering::Relaxed) {
+            FetchOutcome::Cancelled
+        } else {
+            FetchOutcome::Shutdown
+        }
     }
 
     async fn finish_cancelled(runtime: &DownloadRuntime, task_id: &str, temp_path: &Path) {
@@ -757,7 +1054,7 @@ impl DownloadManager {
             }
 
             let attempt_error = match request.send().await {
-                Err(error) => format!("request failed: {error}"),
+                Err(error) => Failure::network(format!("request failed: {error}")),
                 Ok(response) => {
                     let status = response.status();
                     let response_etag = Self::header_string(&response, reqwest::header::ETAG);
@@ -779,12 +1076,12 @@ impl DownloadManager {
                                         .await;
                                         match Self::classify_stream_end(end, known_total, temp_path).await {
                                             Ok(outcome) => return outcome,
-                                            Err(message) => message,
+                                            Err(message) => Failure::network(message),
                                         }
                                     }
                                     Err(error) => {
                                         return FetchOutcome::Failed {
-                                            message: format!("failed to open partial file: {error}"),
+                                            failure: Failure::storage(format!("failed to open partial file: {error}")),
                                             keep_partial: true,
                                         };
                                     }
@@ -798,18 +1095,22 @@ impl DownloadManager {
                                 );
                                 if let Err(error) = Self::open_partial(temp_path, false).await {
                                     return FetchOutcome::Failed {
-                                        message: format!("failed to reset partial file: {error}"),
+                                        failure: Failure::storage(format!("failed to reset partial file: {error}")),
                                         keep_partial: false,
                                     };
                                 }
                                 etag = None;
                                 last_modified = None;
-                                "server returned an unusable partial response".to_string()
+                                Failure::network("server returned an unusable partial response")
                             }
                         }
                     } else if status.is_success() {
                         // Full body (also when the server ignored Range or the
                         // If-Range validator no longer matches): start over.
+                        let announced_name = match Self::resolve_filename(url, task_id, &response) {
+                            Ok(name) => name,
+                            Err(failure) => return FetchOutcome::Failed { failure, keep_partial: false },
+                        };
                         etag = response_etag;
                         last_modified = Self::header_string(&response, reqwest::header::LAST_MODIFIED);
                         known_total = response.content_length();
@@ -824,6 +1125,7 @@ impl DownloadManager {
                             task.etag = validators.0;
                             task.last_modified = validators.1;
                             task.resumed_from = None;
+                            task.filename = announced_name;
                         })
                         .await;
 
@@ -835,12 +1137,12 @@ impl DownloadManager {
                                 .await;
                                 match Self::classify_stream_end(end, known_total, temp_path).await {
                                     Ok(outcome) => return outcome,
-                                    Err(message) => message,
+                                    Err(message) => Failure::network(message),
                                 }
                             }
                             Err(error) => {
                                 return FetchOutcome::Failed {
-                                    message: format!("failed to create temporary file: {error}"),
+                                    failure: Failure::storage(format!("failed to create temporary file: {error}")),
                                     keep_partial: false,
                                 };
                             }
@@ -857,18 +1159,18 @@ impl DownloadManager {
                         );
                         if let Err(error) = Self::open_partial(temp_path, false).await {
                             return FetchOutcome::Failed {
-                                message: format!("failed to reset partial file: {error}"),
+                                failure: Failure::storage(format!("failed to reset partial file: {error}")),
                                 keep_partial: false,
                             };
                         }
                         etag = None;
                         last_modified = None;
-                        "server rejected the resume range".to_string()
+                        Failure::network("server rejected the resume range")
                     } else if Self::is_retriable_http_status(status) {
-                        format!("server returned HTTP {status}")
+                        Failure::http(status)
                     } else {
                         return FetchOutcome::Failed {
-                            message: format!("server returned HTTP {status}"),
+                            failure: Failure::http(status),
                             keep_partial: true,
                         };
                     }
@@ -888,14 +1190,14 @@ impl DownloadManager {
 
             if failures >= MAX_DOWNLOAD_ATTEMPTS {
                 return FetchOutcome::Failed {
-                    message: attempt_error,
+                    failure: attempt_error,
                     keep_partial: true,
                 };
             }
 
             warn!(
                 "Download task {} attempt failed ({}/{}): {}. {} byte(s) kept; retrying",
-                task_id, failures, MAX_DOWNLOAD_ATTEMPTS, attempt_error, now_len
+                task_id, failures, MAX_DOWNLOAD_ATTEMPTS, attempt_error.message, now_len
             );
 
             let backoff = Duration::from_millis(RETRY_BACKOFF_MS * failures as u64);
@@ -928,7 +1230,9 @@ impl DownloadManager {
             StreamEnd::Cancelled => Ok(FetchOutcome::Cancelled),
             StreamEnd::Shutdown => Ok(FetchOutcome::Shutdown),
             StreamEnd::Network(message) => Err(message),
-            StreamEnd::Write(message) => Ok(FetchOutcome::Failed { message, keep_partial: false }),
+            StreamEnd::Write(message) => {
+                Ok(FetchOutcome::Failed { failure: Failure::storage(message), keep_partial: false })
+            }
         }
     }
 
@@ -1092,7 +1396,7 @@ impl DownloadManager {
     async fn set_task_failed(
         runtime: &DownloadRuntime,
         task_id: &str,
-        message: String,
+        failure: Failure,
         bytes_downloaded: Option<u64>,
         resumable: bool,
     ) -> anyhow::Result<()> {
@@ -1103,7 +1407,7 @@ impl DownloadManager {
             if task.status != DownloadStatus::Failed {
                 info!(
                     "Download task {} status transition: {:?} -> Failed ({})",
-                    task.id, task.status, message
+                    task.id, task.status, failure.message
                 );
             }
             task.status = DownloadStatus::Failed;
@@ -1111,7 +1415,9 @@ impl DownloadManager {
                 task.bytes_downloaded = bytes;
             }
             Self::recompute_progress(task);
-            task.error = Some(message);
+            task.error = Some(failure.message);
+            task.error_code = Some(failure.code);
+            task.http_status = failure.http_status;
             task.resumable = resumable;
         })
         .await
@@ -1482,6 +1788,8 @@ impl DownloadManager {
 
             Self::recompute_progress(task);
             task.error = error_message;
+            task.error_code = None;
+            task.http_status = None;
         })
         .await
     }
@@ -1615,6 +1923,13 @@ impl DownloadManager {
                         );
                     }
                 }
+                DownloadSource::MapExtract { .. } => {
+                    let kept = Self::partial_path(data_dir, &task.id, &task.source)
+                        .and_then(|partial| std::fs::metadata(partial).ok())
+                        .map_or(0, |meta| meta.len());
+                    task.bytes_downloaded = kept;
+                    task.resumable = kept > 0;
+                }
                 DownloadSource::LocalFile { path } => {
                     let source_name = path
                         .file_name()
@@ -1643,6 +1958,7 @@ impl DownloadManager {
             } else {
                 "interrupted by server restart; please retry".to_string()
             });
+            task.error_code = Some(DownloadErrorCode::Interrupted);
             task.status = DownloadStatus::Failed;
             Self::recompute_progress(task);
             task.updated_at = now.clone();
@@ -1736,6 +2052,54 @@ impl DownloadManager {
         }
     }
 
+    /// Check that `response` is a file Fyr can store, before its body is
+    /// read. Returns the server's name for it when the URL's own name has no
+    /// known extension (`/ebooks/1342`, `/download?id=7`), `None` when the
+    /// URL's name is fine.
+    fn resolve_filename(url: &str, task_id: &str, response: &reqwest::Response) -> Result<Option<String>, Failure> {
+        let is_html = Self::header_string(response, reqwest::header::CONTENT_TYPE)
+            .map(|value| value.to_ascii_lowercase())
+            .is_some_and(|value| value.starts_with("text/html") || value.starts_with("application/xhtml"));
+        if is_html {
+            return Err(Failure::web_page());
+        }
+
+        let from_url = Self::filename_from_url(url, task_id);
+        if known_content_type(&from_url).is_some() {
+            return Ok(None);
+        }
+
+        let from_header = Self::header_string(response, reqwest::header::CONTENT_DISPOSITION)
+            .and_then(|value| content_disposition_filename(&value))
+            .and_then(|name| sanitize_filename(&name));
+        let from_redirect = Self::filename_from_url(response.url().as_str(), task_id);
+        from_header
+            .into_iter()
+            .chain([from_redirect])
+            .find(|name| known_content_type(name).is_some())
+            .map(Some)
+            .ok_or_else(|| {
+                Failure::new(
+                    DownloadErrorCode::UnsupportedType,
+                    format!("unsupported file type: {from_url}; the address must lead to a file such as .zim, .epub or .pmtiles"),
+                )
+            })
+    }
+
+    /// True when the file begins like an HTML document: an error or login
+    /// page served in place of the real file.
+    async fn starts_like_html(path: &Path) -> bool {
+        use tokio::io::AsyncReadExt;
+        let Ok(file) = tokio::fs::File::open(path).await else { return false };
+        let mut head = Vec::new();
+        if file.take(512).read_to_end(&mut head).await.is_err() {
+            return false;
+        }
+        let head = String::from_utf8_lossy(&head).to_ascii_lowercase();
+        let head = head.trim_start_matches('\u{feff}').trim_start();
+        head.starts_with("<!doctype html") || head.starts_with("<html")
+    }
+
     fn filename_from_url(url: &str, task_id: &str) -> String {
         let default = format!("{task_id}.bin");
 
@@ -1751,22 +2115,7 @@ impl DownloadManager {
         // become "file_name.epub" rather than "file_20name.epub".
         let decoded = Self::percent_decode_segment(&segment);
 
-        let sanitized: String = decoded
-            .chars()
-            .map(|ch| {
-                if ch.is_ascii_alphanumeric() || matches!(ch, '.' | '_' | '-') {
-                    ch
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-
-        if sanitized.is_empty() || sanitized == "." || sanitized == ".." {
-            default
-        } else {
-            sanitized
-        }
+        sanitize_filename(&decoded).unwrap_or(default)
     }
 
     /// Decode a percent-encoded URL path segment into a UTF-8 string (falls back to the original segment if decoding fails).
@@ -1853,6 +2202,9 @@ mod tests {
             last_modified: None,
             resumable: false,
             resumed_from: None,
+            error_code: None,
+            http_status: None,
+            filename: None,
         }
     }
 
@@ -1987,6 +2339,9 @@ mod tests {
                     last_modified: None,
                     resumable: false,
                     resumed_from: None,
+                    error_code: None,
+                    http_status: None,
+                    filename: None,
                 },
             );
             tasks.insert(
@@ -2009,6 +2364,9 @@ mod tests {
                     last_modified: None,
                     resumable: false,
                     resumed_from: None,
+                    error_code: None,
+                    http_status: None,
+                    filename: None,
                 },
             );
         }
@@ -2155,6 +2513,9 @@ mod resume_tests {
                 last_modified: None,
                 resumable: false,
                 resumed_from: None,
+                error_code: None,
+                http_status: None,
+                filename: None,
             },
         );
         std::fs::write(data_dir.join("download_tasks.json"), serde_json::to_vec(&tasks).unwrap()).unwrap();
@@ -2526,6 +2887,98 @@ mod resume_tests {
         drop(manager);
         let _manager = DownloadManager::new(&data_dir);
         assert!(kept.exists());
+        let _ = std::fs::remove_dir_all(data_dir);
+    }
+
+    #[tokio::test]
+    async fn web_pages_and_unknown_types_fail_instead_of_vanishing() {
+        let data_dir = test_data_dir();
+        let manager = manager(&data_dir).await;
+        let page = b"<!DOCTYPE html><html><body>Sweden</body></html>".to_vec();
+        let server = TestServer::start(page, None, true).await;
+
+        // No content type: recognised by its contents.
+        let disguised = url_task(&manager, server.url("/sweden.pmtiles"), None).await;
+        let disguised = wait_terminal(&manager, &disguised).await;
+        assert_eq!((disguised.status, disguised.error_code), (DownloadStatus::Failed, Some(DownloadErrorCode::WebPage)));
+
+        let unknown = url_task(&manager, server.url("/ebooks/1342"), None).await;
+        let unknown = wait_terminal(&manager, &unknown).await;
+        assert_eq!((unknown.status, unknown.error_code), (DownloadStatus::Failed, Some(DownloadErrorCode::UnsupportedType)));
+
+        server.state.lock().unwrap().extra_headers = vec!["Content-Type: text/html; charset=utf-8".into()];
+        for path in ["/", "/region/", "/README.md"] {
+            let task = url_task(&manager, server.url(path), None).await;
+            let task = wait_terminal(&manager, &task).await;
+            assert_eq!(task.error_code, Some(DownloadErrorCode::WebPage), "{path}");
+            assert!(!task.resumable);
+        }
+        assert_eq!(std::fs::read_dir(data_dir.join("inbox")).unwrap().count(), 0);
+        assert!(!data_dir.join("maps/sweden.pmtiles").exists());
+
+        let missing = url_task(&manager, server.url("/missing"), None).await;
+        let missing = wait_terminal(&manager, &missing).await;
+        assert_eq!((missing.error_code, missing.http_status), (Some(DownloadErrorCode::Http), Some(404)));
+        let _ = std::fs::remove_dir_all(data_dir);
+    }
+
+    #[tokio::test]
+    async fn announced_file_name_is_used_when_the_url_has_none() {
+        let data_dir = test_data_dir();
+        let manager = manager(&data_dir).await;
+        let body = payload(5000, 3);
+        let server = TestServer::start(body.clone(), None, true).await;
+        server.state.lock().unwrap().extra_headers =
+            vec!["Content-Disposition: attachment; filename=\"../../pride.epub\"".into()];
+        let task = url_task(&manager, server.url("/ebooks/1342.epub3.images"), None).await;
+        let task = wait_terminal(&manager, &task).await;
+        assert_eq!(task.status, DownloadStatus::Completed, "{:?}", task.error);
+        assert_eq!(std::fs::read(data_dir.join("books/pride.epub")).unwrap(), body);
+        let _ = std::fs::remove_dir_all(data_dir);
+    }
+
+    #[test]
+    fn content_disposition_names() {
+        let name = content_disposition_filename;
+        assert_eq!(name("attachment; filename=a.zim").as_deref(), Some("a.zim"));
+        assert_eq!(name("attachment; filename=\"x\"; filename*=UTF-8''r%C3%A4v.epub").as_deref(), Some("räv.epub"));
+        assert_eq!(name("attachment; filename=\"C:\\dir\\b.pdf\"").as_deref(), Some("b.pdf"));
+        assert_eq!(name("inline"), None);
+    }
+
+    #[tokio::test]
+    async fn map_extract_resumes_after_a_failure_to_an_identical_file() {
+        let world = crate::map_extract::tests::world(7);
+        let server = TestServer::start(world, None, true).await;
+        let source = |name: &str| DownloadSource::MapExtract {
+            url: server.url("/20261222.pmtiles"),
+            name: name.to_string(),
+            bbox: [10.5, 55.2, 24.2, 69.1],
+            max_zoom: 7,
+        };
+        let data_dir = test_data_dir();
+        let manager = manager(&data_dir).await;
+        let whole = manager.create_task(source("sweden")).await;
+        let whole = wait_terminal(&manager, &whole).await;
+        assert_eq!(whole.status, DownloadStatus::Completed, "{:?}", whole.error);
+        let expected = std::fs::read(data_dir.join("maps/sweden.pmtiles")).unwrap();
+        assert_eq!(whole.total_bytes, Some(expected.len() as u64));
+
+        // As left by a crash in the middle of the tile data.
+        let id = "11111111-1111-4111-8111-111111111111";
+        let partial = DownloadManager::partial_path(&data_dir, id, &source("again")).unwrap();
+        std::fs::write(&partial, &expected[..expected.len() - 7]).unwrap();
+        let mut task = whole.clone();
+        task.id = id.to_string();
+        task.source = source("again");
+        task.status = DownloadStatus::Failed;
+        manager.tasks.write().await.insert(id.to_string(), task);
+        manager.retry_task(id).await.unwrap();
+        let again = wait_terminal(&manager, id).await;
+        assert_eq!(again.status, DownloadStatus::Completed, "{:?}", again.error);
+        assert!(again.resumed_from.is_some());
+        assert_eq!(std::fs::read(data_dir.join("maps/again.pmtiles")).unwrap(), expected);
+        assert!(inbox_parts(&data_dir).is_empty());
         let _ = std::fs::remove_dir_all(data_dir);
     }
 
