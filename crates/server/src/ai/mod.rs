@@ -1,6 +1,7 @@
 pub mod chat_template;
 pub mod error;
 pub mod gemma3;
+pub mod language;
 pub mod loader;
 pub mod manager;
 pub mod prompt;

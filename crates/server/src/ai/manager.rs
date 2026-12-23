@@ -1,5 +1,6 @@
 use super::chat_template::ends_in_open_think;
 use super::error::ModelError;
+use super::language::with_answer_language;
 use super::loader::{LoadedModel, ModelLoader, ModelRuntime};
 use super::prompt::{defuse_special_tokens, fit_prompt, input_token_budget};
 use super::retrieval::{Passage, SourceRef};
@@ -409,6 +410,7 @@ impl ModelManager {
             library,
         } = request;
         let input_budget = input_token_budget(num_ctx, max_tokens);
+        let prompt = with_answer_language(&prompt, &history);
 
         // Tokenizing the candidate prompts is CPU work; keep it off the async
         // workers like the inference itself.
