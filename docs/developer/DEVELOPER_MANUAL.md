@@ -673,6 +673,8 @@ git tag v1.0.0                             # on the main commit
 git push origin v1.0.0
 ```
 
+The release notes are the text at the top of the version's section in [CHANGELOG.md](../../CHANGELOG.md), from its heading down to the first change list (`### Added`). While `[Unreleased]` holds them, a pre-release takes only the change lists; the text stays under `[Unreleased]` until the stable release. The GitHub release only gets a generated list of pull requests, so paste the text above that list when the **Release** run is done.
+
 `main` receives `dev` as a squash/merge commit, so tag the commit **on `main`**, not the `dev` commit it came from.
 
 ### Workflows
@@ -758,7 +760,7 @@ Fyr's 1.0 goal: a household, camp or community can run one box (Pi or homelab) a
 1. **Release engineering.** Dev Release (`release-dev.yml`) now runs on push to `dev`; before, the `pull_request: closed` trigger got a read-only cache token and every arm64 build failed, so `hexagon/fyr:dev` was stale. Remaining: one green Dev Release and one release run with all four images, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.
 2. **Real-hardware validation on a Pi 4/5 with real data:** full Wikipedia ZIM (full-text index build time and size, search and retrieval latency), place index for a country/continent extract, memory use with the recommended models, scrypt timing for encrypted channels on low-end phones, and the self-signed HTTPS "accept the warning" flow plus geolocation on real Android and iOS devices. The test suites only use synthetic data.
 3. **UI pass on phones and desktop:** every page at 360 px, tablet and desktop widths, and the reader on real phones/tablets with a full Wikipedia ZIM (including the ZIM frame background below short articles in Wikipedia dark mode).
-4. **Release notes:** write the 1.0.0 release notes from the beta changelogs. (The fyr.guide screenshots were retaken in December 2026 with a Sweden map, the Swedish Wikipedia and LFM2.5, desktop and phone.)
+4. **Release notes:** drafted at the top of `[Unreleased]` in CHANGELOG.md. Before the release, check them against the hardware validation above and any later changes, then publish them as described in § 5.
 
 ### After 1.0
 - Global search and assistant retrieval over PDF text (server-side extraction).

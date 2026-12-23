@@ -4,6 +4,41 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 
 ## [Unreleased]
 
+Fyr 1.0 turns one computer into an offline knowledge server for a household, camp or community: maps, a searchable library, a local AI assistant and messages, in the browser of every device on your network. No accounts and no cloud. Once the content is downloaded, it works without internet.
+
+### Highlights since 0.9
+- **Fill the library from the catalog.** Content Manager downloads Wikipedia, a medical encyclopedia, post-disaster handbooks and maps of 18 European countries, plus a world overview. You see the size and your free disk space first, and an interrupted download can be resumed.
+- **Search that understands questions.** Ask "how do glaciers melt" and get the closest articles, even when none contains every word. Misspelled words get a **Did you mean …?** suggestion.
+- **A better assistant.** It runs the Qwen3, LFM2 and Gemma 3 model families and answers English and Swedish questions in the same language. The catalog lists models by how much memory your computer has, from 4 GB. The last model loads again after a restart.
+- **Full Wikipedia opens.** Very large archives, which 0.9 could not show, now open as quickly as small ones.
+- **Maps that are easier to use.** Maps have names instead of file names, place names follow your language, and more map formats work: MapLibre Tiles, older MBTiles files and FlatGeobuf points of interest.
+- **A new look, made for phones too.** The Overview page shows what is still missing before you go offline. Phones get a bottom menu and a reader that fills the screen.
+
+### Also new if you come from 0.5
+- **Search** across books, Wikipedia articles, maps, places and points of interest from one box.
+- **Messages**: a public board, plus encrypted channels protected by a passphrase.
+- **Answers with sources**: the assistant can look things up in your own library and link to what it used.
+- **Reading**: Fyr remembers where you were in each book, with bookmarks and a built-in PDF reader.
+- **Navigation**: find places by name, go to coordinates, record GPS tracks, and import and export GPX. MBTiles maps work too.
+- **Swedish interface**, built-in **HTTPS** (needed for GPS on phones), and **backup and restore** in Settings.
+
+### Before you upgrade
+Your maps, books, models and settings are used as they are. Take a backup first (**Settings → Backup & restore**; on 0.5, copy the data folder), then run `curl -fsSL https://fyr.guide/install.sh | sh -s -- update`. The [upgrade guide](https://fyr.guide/docs/user-manual/#6b-upgrading-from-05x) has the details.
+
+- **Raspberry Pi 4 and older, and PCs without AVX2, need the legacy image.** Since 0.9 the standard image is built for newer processors and stops with an *illegal instruction* error on older ones. Add `--legacy` to the install command (`-Legacy` on Windows). The Raspberry Pi 5 uses the standard image.
+- **AI models need more memory than in 0.9**, about three times the size of the model file, in exchange for faster answers. The former default, Qwen2.5 3B, now needs about 7 GB instead of 4 GB. With 8 GB of memory, choose Qwen3 1.7B; with 4 GB, LFM2.5 1.2B.
+- **The first start after 0.5 is busier than usual.** Fyr indexes your maps and smaller archives for search in the background.
+- **Messages is on by default.** Without an admin password, anyone on your network can post, also alerts that show on the Overview page. Set `FYR_ADMIN_PASSWORD` to control who can post, or turn it off with `FYR_MESSAGING=false`.
+
+### Good to know
+- To search inside the articles of a very large archive, such as the full Wikipedia, press **Build index** in Content Manager. It takes hours on a small computer and several GB of disk. Titles are searchable right away.
+- Search finds PDFs by title only, and the assistant does not read them. Text inside a PDF is searched once you open it.
+- Reading positions and bookmarks stay in each browser. Move them to another device with **Move reading progress**.
+- Small AI models make mistakes, and the smallest one writes poor Swedish. Check important answers against the sources.
+- Memory figures are measured on ordinary PCs; there are none for Raspberry Pi yet.
+
+The lists below cover the changes since 1.0.0-beta.5. Earlier changes are under each beta.
+
 ### Added
 - Content Manager: Wikipedia (Swedish and English), the WikiMed medical encyclopedia and post-disaster handbooks download straight from the catalog. Fyr finds the newest Kiwix edition, shows its size and the free disk space before anything is downloaded, and verifies the checksum when Kiwix publishes one.
 - Content Manager: maps of Sweden, its neighbours and other European countries, plus a world overview, download straight from the catalog. Fyr cuts the region out of the Protomaps world map (OpenStreetMap data) itself, without extra tools, and can resume an interrupted map. Add your own regions in `curated-content.json`.
@@ -22,6 +57,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - fyr.guide is built with [ombryt](https://ombryt.56k.guru). Addresses, section links and design are the same.
 
 ### Fixed
+- User Manual: the upgrade guide says that a Raspberry Pi 4 or older, and PCs without AVX2, need the `legacy` image.
 - Assistant: questions in English or Swedish are answered in the same language more reliably, also when the library sources or earlier answers are in the other one.
 - Maps: the scale bar and the map credits are no longer hidden behind other controls.
 - URL downloads: an address that leads to a web page, or to a file type Fyr has no folder for, now fails with an explanation. Before, it was reported as completed while the file stayed hidden in `inbox/`, and a web page named `.zim` showed up as a book.
