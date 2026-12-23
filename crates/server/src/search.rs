@@ -23,6 +23,7 @@
 //! parsing, and a limit on concurrently running searches. Ranking, merging
 //! and limits are pure functions (see the `tests` module).
 
+use crate::book_text::Tier;
 use crate::AppState;
 use axum::{
     extract::{Query, State},
@@ -124,11 +125,11 @@ const SCORE_CONTENT: f64 = 250.0;
 const SCORE_ARTICLE_TEXT: f64 = 290.0;
 const SCORE_TEXT_STEP: f64 = 3.0;
 const MAX_LENGTH_PENALTY: f64 = 100.0;
-/// Article-body hits for a loosened query: all words in any form, then any
-/// of the words. Both rank below every hit for the query as typed.
+/// Article-body and book-text hits for a loosened query: all words in any
+/// form, then only some of the words. Both rank below every hit for the query as typed.
 const SCORE_RELAXED_TEXT: [f64; 2] = [240.0, 200.0];
-/// The loosened queries only run when an archive gave fewer hits than this.
-const RELAX_BELOW_HITS: usize = 3;
+/// Loosened queries only count when an archive or book gave fewer hits than this.
+pub(crate) const RELAX_BELOW_HITS: usize = 3;
 /// Share of the score a text keeps when it matches only after the glue words
 /// of the query are dropped.
 const FOCUS_FACTOR: f64 = 0.7;
@@ -632,27 +633,35 @@ impl SearchQuery {
 /// Case-fold for matching: Unicode lowercase, `_` treated as a space (ZIM
 /// paths and filenames), whitespace collapsed.
 pub fn fold(text: &str) -> String {
-    use unicode_normalization::char::is_combining_mark;
-    use unicode_normalization::UnicodeNormalization;
+    use unicode_normalization::char::{decompose_compatible, is_combining_mark};
+
+    fn push(out: &mut String, ch: char) {
+        if ch == '_' || ch.is_whitespace() {
+            if !out.is_empty() && !out.ends_with(' ') {
+                out.push(' ');
+            }
+        } else if ch.is_ascii() {
+            out.push(ch.to_ascii_lowercase());
+        } else {
+            out.extend(ch.to_lowercase());
+        }
+    }
 
     let mut out = String::with_capacity(text.len());
-    let mut prev_space = true;
-    // NFKD splits accented letters into base letter + combining marks (and
-    // compatibility forms such as ligatures into plain letters); dropping
-    // the marks makes "zurich" match "Zürich" and "malmo" match "Malmö".
-    for ch in text.nfkd().filter(|c| !is_combining_mark(*c)) {
-        let ch = if ch == '_' { ' ' } else { ch };
-        if ch.is_whitespace() {
-            if !prev_space {
-                out.push(' ');
-                prev_space = true;
-            }
+    for ch in text.chars() {
+        if ch.is_ascii() {
+            push(&mut out, ch);
             continue;
         }
-        prev_space = false;
-        for lc in ch.to_lowercase() {
-            out.push(lc);
-        }
+        // NFKD splits accented letters into base letter + combining marks (and
+        // compatibility forms such as ligatures into plain letters); dropping
+        // the marks makes "zurich" match "Zürich" and "malmo" match "Malmö".
+        // The order NFKD puts marks in does not matter, as all are dropped.
+        decompose_compatible(ch, |part| {
+            if !is_combining_mark(part) {
+                push(&mut out, part);
+            }
+        });
     }
     if out.ends_with(' ') {
         out.pop();
@@ -739,7 +748,7 @@ fn starts_with_words(text: &str, needle: &str) -> bool {
 }
 
 /// `true` when `needle` occurs in `text` as complete words.
-fn contains_words(text: &str, needle: &str) -> bool {
+pub(crate) fn contains_words(text: &str, needle: &str) -> bool {
     text.match_indices(needle).any(|(idx, _)| {
         let before = text[..idx].chars().next_back();
         !before.is_some_and(char::is_alphanumeric) && starts_with_words(&text[idx..], needle)
@@ -1429,7 +1438,8 @@ pub fn search_book_contents(
     query: &SearchQuery,
     deadline: &Deadline,
 ) -> (Vec<SearchHit>, bool) {
-    let mut hits = Vec::new();
+    let mut hits: Vec<(Tier, SearchHit)> = Vec::new();
+    let mut partial = false;
     let eligible = books.iter().filter(|book| match book.format {
         "md" => book.size <= MAX_MARKDOWN_CONTENT_BYTES,
         "epub" => book.size <= MAX_EPUB_CONTENT_BYTES,
@@ -1438,19 +1448,19 @@ pub fn search_book_contents(
 
     let mut scanned = 0;
     for book in eligible {
-        if scanned >= MAX_CONTENT_BOOKS {
-            return (hits, true);
-        }
-        if deadline.expired() {
-            return (hits, true);
+        if scanned >= MAX_CONTENT_BOOKS || deadline.expired() {
+            partial = true;
+            break;
         }
         scanned += 1;
 
         let found = std::panic::catch_unwind(AssertUnwindSafe(|| {
-            crate::library::search_book(books_dir, &book.filename, &query.display, CONTENT_HITS_PER_BOOK)
+            crate::library::search_book_text(books_dir, &book.filename, query, CONTENT_HITS_PER_BOOK, &|| {
+                deadline.expired()
+            })
         }));
-        let response = match found {
-            Ok(Ok(response)) => response,
+        let found = match found {
+            Ok(Ok(found)) => found,
             Ok(Err(error)) => {
                 debug!("Global search skipped content of {}: {}", book.filename, error);
                 continue;
@@ -1460,29 +1470,44 @@ pub fn search_book_contents(
                 continue;
             }
         };
-        let Some(first) = response.results.first() else {
+        partial |= found.partial;
+        let Some(first) = found.matches.first() else {
             continue;
         };
 
-        let raw_snippet = first.snippet.clone().unwrap_or_else(|| first.title.clone());
-        let snippet = crate::library::snippet_around(&raw_snippet, &query.folded, 70)
-            .unwrap_or_else(|| raw_snippet.chars().take(160).collect());
-        let matches = response.results.len().min(CONTENT_HITS_PER_BOOK) as f64;
-
-        hits.push(SearchHit {
-            snippet: None,
-            place_kind: None,
-            kind: SearchKind::Content,
-            title: book.label(),
-            subtitle: Some(snippet),
-            source: book.filename.clone(),
-            score: SCORE_CONTENT + matches * 10.0 + SearchKind::Content.bonus(),
-            link: content_link(&book.filename, &query.display),
-            lat: None,
-            lng: None,
-        });
+        // Looser matches rank below every book with the query as typed; of
+        // those, a passage with more of the words goes first.
+        let score = match first.tier {
+            Tier::Phrase => {
+                let matches = found.matches.iter().filter(|m| m.tier == Tier::Phrase).count();
+                SCORE_CONTENT + matches as f64 * 10.0
+            }
+            Tier::AllWords => SCORE_RELAXED_TEXT[0] + first.words as f64 * 0.5,
+            Tier::SomeWords => SCORE_RELAXED_TEXT[1] + first.words as f64 * 0.5,
+        };
+        hits.push((
+            first.tier,
+            SearchHit {
+                snippet: None,
+                place_kind: None,
+                kind: SearchKind::Content,
+                title: book.label(),
+                subtitle: Some(first.result.snippet.clone().unwrap_or_else(|| first.result.title.clone())),
+                source: book.filename.clone(),
+                score: score + SearchKind::Content.bonus(),
+                link: content_link(&book.filename, &query.display),
+                lat: None,
+                lng: None,
+            },
+        ));
     }
-    (hits, false)
+
+    // Books with only some of the words are noise once others have them all.
+    let good = hits.iter().filter(|(tier, _)| *tier > Tier::SomeWords).count();
+    if good >= RELAX_BELOW_HITS {
+        hits.retain(|(tier, _)| *tier > Tier::SomeWords);
+    }
+    (hits.into_iter().map(|(_, hit)| hit).collect(), partial)
 }
 
 // ---------------------------------------------------------------------------
@@ -2343,6 +2368,22 @@ mod tests {
     }
 
     #[test]
+    fn folding_a_character_equals_dropping_the_marks_of_its_nfkd_form() {
+        use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
+        for ch in char::MIN..=char::MAX {
+            let text = format!("A{ch}\u{301}\u{323}_ b");
+            let expected: String = text
+                .nfkd()
+                .filter(|c| !is_combining_mark(*c))
+                .map(|c| if c == '_' { ' ' } else { c })
+                .flat_map(char::to_lowercase)
+                .collect();
+            let expected = expected.split_whitespace().collect::<Vec<_>>().join(" ");
+            assert_eq!(fold(&text), expected, "{ch:?}");
+        }
+    }
+
+    #[test]
     fn multi_token_queries_match_words_in_any_order() {
         let query = q("einstein albert");
         let score = match_score("Albert Einstein", &query).unwrap();
@@ -2657,6 +2698,35 @@ mod tests {
         assert!(partial.partial);
 
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn book_text_answers_questions_below_exact_matches() {
+        let books = temp_dir("book-text");
+        std::fs::write(books.join("both.md"), "The glacier is melting.\n").unwrap();
+        std::fs::write(books.join("one.md"), "Melt the butter.\n").unwrap();
+        let search = |text: &str| {
+            let query = q(text);
+            let deadline = Deadline::after(Duration::from_secs(30));
+            let (mut hits, partial) = search_book_contents(&books, &list_books(&books, &deadline), &query, &deadline);
+            assert!(!partial);
+            hits.sort_by(compare_hits);
+            hits
+        };
+        let sources = |hits: &[SearchHit]| hits.iter().map(|h| h.source.clone()).collect::<Vec<_>>();
+
+        let hits = search("How do glaciers melt?");
+        assert_eq!(sources(&hits), ["both.md", "one.md"]);
+        assert_eq!(hits[0].subtitle.as_deref(), Some("The glacier is melting."));
+        assert_eq!(hits[0].link, "/books?file=both.md&q=How%20do%20glaciers%20melt%3F");
+
+        // The question itself ranks first, and books with only some of the
+        // words go once enough others have them all.
+        std::fs::write(books.join("faq.md"), "How do glaciers melt? Slowly.\n").unwrap();
+        assert_eq!(sources(&search("How do glaciers melt?")), ["faq.md", "both.md", "one.md"]);
+        std::fs::write(books.join("more.md"), "Glaciers melted.\n").unwrap();
+        assert_eq!(sources(&search("How do glaciers melt?")), ["faq.md", "both.md", "more.md"]);
+        let _ = std::fs::remove_dir_all(books);
     }
 
     #[test]
