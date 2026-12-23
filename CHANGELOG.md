@@ -4,6 +4,9 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 
 ## [Unreleased]
 
+### Security
+- Updated axios to 1.23.0, which fixes a high-severity advisory (GHSA-6746-99mh-37fc).
+
 ## [1.0.0-beta.5] - 2026-12-17
 
 ### Added
