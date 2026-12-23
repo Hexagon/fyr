@@ -226,7 +226,7 @@ Once downloaded, upload the `.gguf` file through Content Manager → Models.
 
 ### Conversation context and modes
 
-The Assistant keeps track of recent conversation turns and sends the last six messages as context when inferring, so the model can reference what was discussed earlier in the session.
+The Assistant keeps track of recent conversation turns and sends up to the last 40 messages as context when inferring, so the model can reference what was discussed earlier in the session.
 
 Three response modes are available:
 
@@ -579,7 +579,7 @@ Via the API (for scripts): `GET /api/backup` and `POST /api/restore` (multipart 
    docker run --rm -v fyr-data:/data -v "$PWD":/backup alpine tar czf /backup/fyr-data-0.5.tar.gz -C /data .
    ```
    After the upgrade, use **Settings → Backup & restore** for future backups.
-2. **Replace the program or image.** Docker: `docker pull hexagon/fyr:latest`, then remove and re-create the container with the **same** volume (`-v fyr-data:/data -e DATA_DIR=/data`). The image is multi-arch: the same tag works on Intel/AMD (`x86_64`) and ARM64 (`aarch64`, for example Raspberry Pi 4/5 with a 64-bit OS); Docker picks the right one. A Docker volume holds plain files and is not tied to a CPU architecture, so you can also move a volume (or a backup) between x86_64 and aarch64 machines. Binary installs: download the build for your architecture and start it with the same `DATA_DIR`.
+2. **Replace the program or image.** Docker: `docker pull hexagon/fyr:latest`, then remove and re-create the container with the **same** volume (`-v fyr-data:/data -e DATA_DIR=/data`). The image is multi-arch: the same tag works on Intel/AMD (`x86_64`) and ARM64 (`aarch64`, for example Raspberry Pi 5 with a 64-bit OS); Docker picks the right one. **On a Raspberry Pi 4 or older, or a PC without AVX2, use `hexagon/fyr:legacy` instead** (installer: `--legacy`). Since 0.9 `latest` is built for newer processors and stops with an *illegal instruction* error on older ones, also where `latest` worked with 0.5.x. A Docker volume holds plain files and is not tied to a CPU architecture, so you can also move a volume (or a backup) between x86_64 and aarch64 machines. Binary installs: download the build for your architecture and start it with the same `DATA_DIR`.
 3. **Start it.** Existing maps, books, POIs, models and settings are used as they are; no conversion is needed.
 
 **New in the data folder:** `messages.sqlite` (Messages, created on first start, owner-readable only) and, only with `FYR_TLS=self-signed`, `tls/` (the generated certificate and its private key; not included in Settings backups, a new certificate is created if it is missing). `index/` holds the full-text indexes of ZIM archives and the place indexes of vector maps (§3c; rebuilt automatically if deleted, not included in backups). All of them live inside the data folder, so keep mounting the whole folder.
