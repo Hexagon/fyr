@@ -26,6 +26,7 @@
 
 use crate::library;
 use serde::Serialize;
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::panic::AssertUnwindSafe;
@@ -63,7 +64,7 @@ const STOP_WORDS: &[&str] = &[
     "tell", "explain", "describe", "know", "like", "give", "show", "want", "need", "use", "used",
     "using", "many", "way", "ways", "thing", "things", "something", "anything", "everything",
     "is", "am", "be", "do", "of", "to", "in", "on", "at", "by", "it", "an", "as", "or", "if", "me",
-    "my", "we", "us", "he", "so", "no", "up",
+    "my", "we", "us", "he", "so", "no", "up", "a", "i",
     // Swedish
     "och", "att", "det", "som", "för", "med", "den", "har", "inte", "var", "ett", "till", "från",
     "kan", "jag", "han", "hon", "men", "vid", "nu", "när", "där", "här", "vad", "vem", "vilka",
@@ -501,10 +502,20 @@ pub fn html_to_text_blocks(html: &str, min_chars: usize) -> Vec<String> {
     segments
         .into_iter()
         .map(|segment| {
-            let text = decode_entities(&library::strip_html_tags(segment));
-            collapse_whitespace(&strip_reference_markers(&text))
+            // Most segments are plain text already; skip the copies then.
+            let mut text = Cow::Borrowed(segment);
+            if text.contains(['<', '>']) {
+                text = Cow::Owned(library::strip_html_tags(&text));
+            }
+            if text.contains('&') {
+                text = Cow::Owned(decode_entities(&text));
+            }
+            if text.contains('[') {
+                text = Cow::Owned(strip_reference_markers(&text));
+            }
+            collapse_whitespace(&text)
         })
-        .filter(|block| !block.is_empty() && block.chars().count() >= min_chars)
+        .filter(|block| !block.is_empty() && block.chars().take(min_chars).count() >= min_chars)
         .collect()
 }
 

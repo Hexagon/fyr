@@ -44,6 +44,7 @@ The lists below cover the changes since 1.0.0-beta.5. Earlier changes are under 
 - Content Manager: maps of Sweden, its neighbours and other European countries, plus a world overview, download straight from the catalog. Fyr cuts the region out of the Protomaps world map (OpenStreetMap data) itself, without extra tools, and can resume an interrupted map. Add your own regions in `curated-content.json`.
 - Catalog entries for books and maps are shown in Swedish when the UI is.
 - Search: questions in plain language ("how do glaciers melt") find articles even when no article contains every word. Filler words are ignored and other word endings match, ranked below exact matches.
+- Search: questions and other word forms also find text inside Markdown and EPUB books, both in the global search and in the reader's search box.
 - Search: **Did you mean …?** suggests a spelling found in your own library when a word looks misspelled.
 
 ### Changed
@@ -60,6 +61,7 @@ The lists below cover the changes since 1.0.0-beta.5. Earlier changes are under 
 ### Fixed
 - User Manual: the upgrade guide says that a Raspberry Pi 4 or older, and PCs without AVX2, need the `legacy` image.
 - Assistant: questions in English or Swedish are answered in the same language more reliably, also when the library sources or earlier answers are in the other one.
+- Search in EPUB books no longer matches HTML code, and finds phrases that contain bold or italic text. In Markdown, phrases that continue on the next line are found.
 - Maps: the scale bar and the map credits are no longer hidden behind other controls.
 - Maps: ferry routes are drawn as thin dashed lines on the water instead of as roads.
 - Maps: the credit stored in the map file, such as "© OpenStreetMap", is shown on the map. Before, only the map renderer was named.

@@ -4,6 +4,7 @@
 //! traits so that the unified endpoints in `handlers.rs` can delegate to the
 //! correct implementation without format-specific branching.
 
+use crate::book_text::{self, BookMatches};
 use std::path::Path;
 use tracing::warn;
 use types::{BookMetadata, BookSearchResponse, SearchResult, TocEntry};
@@ -76,8 +77,14 @@ pub fn search_book(
 
     let results = match format {
         "zim" => search_zim(&path, needle, limit)?,
-        "epub" => search_epub(&path, needle, limit)?,
-        "md" => search_markdown(&path, needle, limit)?,
+        "epub" | "md" => match crate::search::SearchQuery::new(needle) {
+            Some(query) => search_book_text(books_dir, filename, &query, limit, &|| false)?
+                .matches
+                .into_iter()
+                .map(|found| found.result)
+                .collect(),
+            None => Vec::new(),
+        },
         _ => Vec::new(),
     };
 
@@ -86,6 +93,23 @@ pub fn search_book(
         query: needle.to_string(),
         results,
     })
+}
+
+/// Search the text of a Markdown or EPUB book; other formats have no matches.
+/// Stops early when `expired` returns true.
+pub fn search_book_text(
+    books_dir: &Path,
+    filename: &str,
+    query: &crate::search::SearchQuery,
+    limit: usize,
+    expired: &dyn Fn() -> bool,
+) -> Result<BookMatches, String> {
+    let path = books_dir.join(filename);
+    match detect_format(filename) {
+        Some("epub") => book_text::search_epub(&path, query, limit, expired),
+        Some("md") => book_text::search_markdown(&path, query, limit),
+        _ => Ok(BookMatches::default()),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -393,53 +417,6 @@ fn parse_ncx_nav_points(xml: &str, depth: u32, entries: &mut Vec<TocEntry>) {
     }
 }
 
-fn search_epub(path: &Path, needle: &str, limit: usize) -> Result<Vec<SearchResult>, String> {
-    let file = std::fs::File::open(path).map_err(|e| format!("cannot open EPUB: {}", e))?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("invalid EPUB zip: {}", e))?;
-
-    let container_xml = read_zip_entry(&mut archive, "META-INF/container.xml")?;
-    let opf_path = extract_xml_attr(&container_xml, "full-path")
-        .ok_or_else(|| "cannot find OPF path".to_string())?;
-    let opf_dir = Path::new(&opf_path).parent().unwrap_or(Path::new(""));
-    let opf_content = read_zip_entry(&mut archive, &opf_path)?;
-
-    // Collect spine item hrefs
-    let spine_items = collect_epub_spine_items(&opf_content);
-
-    let needle_lower = needle.to_lowercase();
-    let mut results = Vec::new();
-
-    for item_path in spine_items {
-        if results.len() >= limit {
-            break;
-        }
-
-        let full_path = opf_dir.join(&item_path);
-        let full_str = full_path.to_string_lossy().replace('\\', "/");
-        let content = match read_zip_entry(&mut archive, &full_str) {
-            Ok(c) => c,
-            Err(_) => continue,
-        };
-
-        // Simple text search (strip HTML tags for snippet)
-        let content_lower = content.to_lowercase();
-        if !content_lower.contains(&needle_lower) {
-            continue;
-        }
-
-        let title = extract_xml_text_content(&content, "title").unwrap_or_else(|| item_path.clone());
-        let snippet = extract_snippet(&content, &needle_lower);
-
-        results.push(SearchResult {
-            path: item_path,
-            title,
-            snippet,
-        });
-    }
-
-    Ok(results)
-}
-
 pub(crate) fn collect_epub_spine_items(opf_xml: &str) -> Vec<String> {
     let mut items = Vec::new();
 
@@ -722,37 +699,6 @@ fn extract_markdown_toc(path: &Path) -> Result<Vec<TocEntry>, String> {
     Ok(entries)
 }
 
-fn search_markdown(path: &Path, needle: &str, limit: usize) -> Result<Vec<SearchResult>, String> {
-    let content = std::fs::read_to_string(path).map_err(|e| format!("cannot read markdown: {}", e))?;
-    let needle_lower = needle.to_lowercase();
-    let mut results = Vec::new();
-
-    for (line_no, line) in content.lines().enumerate() {
-        if results.len() >= limit {
-            break;
-        }
-
-        let line_lower = line.to_lowercase();
-        if !line_lower.contains(&needle_lower) {
-            continue;
-        }
-
-        // Use the line as the snippet
-        let snippet = line.trim().to_string();
-        if snippet.is_empty() {
-            continue;
-        }
-
-        results.push(SearchResult {
-            path: format!("#{}", line_no + 1),
-            title: snippet.chars().take(80).collect(),
-            snippet: Some(snippet),
-        });
-    }
-
-    Ok(results)
-}
-
 // ---------------------------------------------------------------------------
 // Shared XML helpers
 // ---------------------------------------------------------------------------
@@ -826,7 +772,7 @@ fn find_matching_tag(xml: &str, tag: &str) -> Option<usize> {
     None
 }
 
-fn read_zip_entry(
+pub(crate) fn read_zip_entry(
     archive: &mut zip::ZipArchive<std::fs::File>,
     path: &str,
 ) -> Result<String, String> {
@@ -840,61 +786,6 @@ fn read_zip_entry(
         .read_to_string(&mut content)
         .map_err(|e| format!("cannot read '{}' content: {}", path, e))?;
     Ok(content)
-}
-
-fn extract_snippet(html: &str, needle_lower: &str) -> Option<String> {
-    // Strip HTML tags for a plain-text snippet
-    let text = strip_html_tags(html);
-    snippet_around(&text, needle_lower, 60)
-}
-
-/// Build a short snippet of `text` centred on the first case-insensitive
-/// occurrence of `needle_lower`, with up to `context` characters either side.
-///
-/// Works on character boundaries: lowercasing can change the byte length of
-/// non-ASCII text, so offsets found in the lowercased copy are mapped back to
-/// the original string instead of being used to slice it directly (which
-/// panics on multi-byte characters).
-pub(crate) fn snippet_around(text: &str, needle_lower: &str, context: usize) -> Option<String> {
-    if needle_lower.is_empty() {
-        return None;
-    }
-
-    // Lowercase char-by-char, remembering which original char each lowercase
-    // byte came from.
-    let chars: Vec<char> = text.chars().collect();
-    let mut lower = String::with_capacity(text.len());
-    let mut lower_byte_to_char: Vec<usize> = Vec::with_capacity(text.len());
-    for (char_idx, ch) in chars.iter().enumerate() {
-        for lc in ch.to_lowercase() {
-            let before = lower.len();
-            lower.push(lc);
-            lower_byte_to_char.extend(std::iter::repeat(char_idx).take(lower.len() - before));
-        }
-    }
-
-    let idx = lower.find(needle_lower)?;
-    let match_start = lower_byte_to_char[idx];
-    let match_end_byte = idx + needle_lower.len();
-    let match_end = if match_end_byte >= lower_byte_to_char.len() {
-        chars.len()
-    } else {
-        lower_byte_to_char[match_end_byte]
-    };
-
-    let start = match_start.saturating_sub(context);
-    let end = (match_end + context).min(chars.len());
-    let body: String = chars[start..end].iter().collect();
-
-    let mut snippet = String::with_capacity(body.len() + 6);
-    if start > 0 {
-        snippet.push('…');
-    }
-    snippet.push_str(&body);
-    if end < chars.len() {
-        snippet.push('…');
-    }
-    Some(snippet)
 }
 
 pub(crate) fn strip_html_tags(html: &str) -> String {
@@ -1053,35 +944,6 @@ mod tests {
         assert_eq!(toc[2].depth, 2);
         assert_eq!(toc[3].title, "Chapter 2");
         assert_eq!(toc[3].depth, 0);
-        let _ = std::fs::remove_file(&path);
-    }
-
-    #[test]
-    fn snippet_around_respects_multibyte_characters() {
-        // Lowercasing "İ" grows it from 2 to 3 bytes; slicing the original
-        // with offsets from the lowercased copy used to panic.
-        let text = format!("{}İstanbul ÅLESUND café{}", "ä".repeat(100), "ö".repeat(100));
-        let snippet = snippet_around(&text, "ålesund", 10).expect("match");
-        assert!(snippet.contains("ÅLESUND"), "{snippet}");
-        assert!(snippet.starts_with('…') && snippet.ends_with('…'));
-        assert_eq!(snippet_around("short", "short", 60).as_deref(), Some("short"));
-        assert!(snippet_around("abc", "", 5).is_none());
-        assert!(snippet_around("abc", "zzz", 5).is_none());
-        assert!(extract_snippet("<p>Ünïcödé — <b>Wörd</b> here</p>", "wörd").is_some());
-    }
-
-    #[test]
-    fn searches_markdown() {
-        let dir = std::env::temp_dir();
-        let path = dir.join("test-search.md");
-        std::fs::write(
-            &path,
-            "# Title\n\nHello world.\n\nThis is a test document.\n\nAnother line.\n",
-        )
-        .unwrap();
-        let results = search_markdown(&path, "test", 10).unwrap();
-        assert_eq!(results.len(), 1);
-        assert!(results[0].snippet.as_deref().unwrap().contains("test"));
         let _ = std::fs::remove_file(&path);
     }
 

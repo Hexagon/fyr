@@ -209,22 +209,47 @@ pub fn light_stem(term: &str) -> (&str, bool) {
     (term, false)
 }
 
+/// A query word for loose matching: a word start when `prefix` is set,
+/// otherwise a whole word.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelaxedTerm {
+    pub text: String,
+    pub prefix: bool,
+}
+
+/// The distinct terms of `words` (a query without its glue words) in any
+/// form: "melting" becomes the prefix "melt". Short words stay whole.
+pub fn relaxed_terms(words: &str) -> Vec<RelaxedTerm> {
+    let mut out: Vec<RelaxedTerm> = Vec::new();
+    for term in query_terms(words) {
+        let (stem, _) = light_stem(&term);
+        let relaxed = if stem.chars().count() > MIN_PREFIX_CHARS {
+            RelaxedTerm { text: stem.to_string(), prefix: true }
+        } else {
+            RelaxedTerm { text: term, prefix: false }
+        };
+        if !out.contains(&relaxed) {
+            out.push(relaxed);
+        }
+    }
+    out
+}
+
 /// Looser expressions for `words` (a query without its glue words), best
 /// first: every word in any form ("melting" also finds "melt"), then any of
 /// the words. The second is left out when it would be the same.
 pub fn relaxed_exprs(words: &str) -> Vec<String> {
-    let mut parts: Vec<String> = Vec::new();
-    for term in query_terms(words) {
-        let (stem, _) = light_stem(&term);
-        let part = if stem.chars().count() > MIN_PREFIX_CHARS {
-            format!("{} *", quote_term(stem))
-        } else {
-            quote_term(&term)
-        };
-        if !parts.contains(&part) {
-            parts.push(part);
-        }
-    }
+    let parts: Vec<String> = relaxed_terms(words)
+        .iter()
+        .map(|term| {
+            let quoted = quote_term(&term.text);
+            if term.prefix {
+                format!("{quoted} *")
+            } else {
+                quoted
+            }
+        })
+        .collect();
     match parts.len() {
         0 => Vec::new(),
         1 => parts,
