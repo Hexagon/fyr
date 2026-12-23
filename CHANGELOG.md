@@ -18,6 +18,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Search: titles that contain your words as whole words rank above titles that only start with the same letters ("sea" lists "Sea ice" before "Seaweed").
 - Content Manager: failed downloads say what went wrong in plain words, in English or Swedish, instead of a raw network error. The technical message is still available for connection and storage errors.
 - URL downloads use the file name announced by the server when the address has none (for example `/ebooks/1342`).
+- Docker images are started and checked on amd64 and arm64 before they are published.
 
 ### Fixed
 - Assistant: questions in English or Swedish are answered in the same language more reliably, also when the library sources or earlier answers are in the other one.

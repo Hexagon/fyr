@@ -265,7 +265,7 @@ Container expectations:
 
 ### Multi-arch builds and CPU features
 
-- `docker/setup-qemu-action` + `buildx` are used in CI to produce `linux/arm64` images on `x86_64` GitHub-hosted runners. This is QEMU-emulated user-mode execution of `rustc`/`cargo`, not true cross-compilation (host and target triple both resolve to `aarch64-unknown-linux-gnu` from Cargo's point of view), so build correctness is unaffected. The main practical costs are much slower CI build times for the `arm64` leg and no reliable build-time signal for optional ARMv8.2+ CPU feature probing under emulation.
+- CI builds and smoke-tests each image on a native runner (`ubuntu-latest` for `linux/amd64`, `ubuntu-24.04-arm` for `linux/arm64`), without QEMU. The runners support AVX2/FMA and `dotprod`, so a pass does not show that a `legacy` image runs on older CPUs. Building for a foreign architecture yourself still needs QEMU: slower, and with no reliable build-time signal for optional CPU features.
 - The Dockerfile accepts an optional `RUST_TARGET_FEATURES` build arg (default empty) that is threaded into `RUSTFLAGS` as `-C target-feature=<value>`. Use it only for self-builds targeting known hardware, e.g.:
 
 ```bash
@@ -647,7 +647,7 @@ docker buildx build \
 ## 5. Release Process (dev/main)
 
 Branch model:
-- `dev` is the integration branch. Every merged PR publishes an untested **dev snapshot**; **pre-releases** (`vX.Y.Z-<pre>`) are tagged here.
+- `dev` is the integration branch. Every merged PR publishes a **dev snapshot** that is only smoke-tested; **pre-releases** (`vX.Y.Z-<pre>`) are tagged here.
 - `main` is the stable branch. **Stable releases** (`vX.Y.Z`) are tagged here only.
 
 Versions are [SemVer](https://semver.org) with a leading `v` in the tag: `v1.0.0-beta.0`, `v1.0.0-beta.1`, `v1.0.0-rc.0`, `v1.0.0`. Build metadata (`+…`) is not allowed (Docker tags cannot contain `+`). The tagged commit must carry the same version (without `v`) in the workspace `Cargo.toml` (`[workspace.package] version`) and `crates/ui/frontend/package.json`; the UI footer reads the latter.
@@ -680,7 +680,7 @@ git push origin v1.0.0
 - `.github/workflows/release.yml` (**Release**)
   - Trigger: push of any `v*` tag, or manual dispatch with an existing `tag` (re-publish).
   - `.github/scripts/release-meta.sh <tag> <sha>` classifies and validates the tag: SemVer syntax, channel (`-<pre>` → pre-release, otherwise stable), the tagged commit is reachable from `origin/dev` (pre-release) or `origin/main` (stable), and both version files match. Any failure stops the release before anything is built. Tests: `sh .github/scripts/release-meta.test.sh` (also run in PR validation).
-  - Runs the full preflight (cargo test/check, frontend tests and build, docs build), then builds the four images (`amd64-avx2`, `arm64-dotprod`, `pc-legacy`, `rpi-legacy`) from the tag, each pushed as `hexagon/fyr:<tag>-<variant>`.
+  - Runs the full preflight (cargo test/check, frontend tests and build, docs build), then builds the four images (`amd64-avx2`, `arm64-dotprod`, `pc-legacy`, `rpi-legacy`) from the tag, starts each one on its own architecture with `.github/scripts/image-smoke-test.sh`, and pushes it as `hexagon/fyr:<tag>-<variant>`. An image that fails the smoke test is not pushed, and no manifest or GitHub release is published.
   - Publishes manifests:
 
     | | Stable `vX.Y.Z` | Pre-release `vX.Y.Z-<pre>` |
@@ -691,8 +691,12 @@ git push origin v1.0.0
 
     Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`. The installers (`docs/site/install.sh`, `install.ps1`) accept `next`, `dev` and exact tags; their legacy mapping (`apply_legacy_tag` / `Resolve-LegacyTag`) turns `next` into `next-legacy`/`next-pc-legacy`/`next-rpi-legacy` and `vX.Y.Z[-pre]` into `<tag>-legacy`/`-pc-legacy`/`-rpi-legacy`, so keep it in step with these tag names.
   - Creates the GitHub release with generated notes. Pre-releases are marked *pre-release* and never *Latest*; `v0.*` stable tags are also marked pre-release (pre-1.0), as before.
+- `.github/workflows/pr-validation.yml` (**PR Validation**)
+  - Trigger: every pull request. Runs the tests and builds, and builds and smoke-tests the same four images without pushing them.
 - `.github/workflows/release-dev.yml` (**Dev Release**)
-  - Trigger: push to `dev` (every merged PR, and release commits) or manual dispatch. Runs the preflight and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check. A newer push to `dev` cancels a Dev Release that is still running, so only the newest commit is built.
+  - Trigger: push to `dev` (every merged PR, and release commits) or manual dispatch. Runs the preflight, smoke-tests the four images like the Release workflow and publishes the snapshot tags `hexagon/fyr:dev`, `dev-<git-sha>`, `dev-legacy`, `dev-<git-sha>-legacy` and the per-variant `dev-<variant>` / `dev-<git-sha>-<variant>` tags. No GitHub release, no version check. A newer push to `dev` cancels a Dev Release that is still running, so only the newest commit is built.
+
+The smoke test runs the image as `docker run` would and passes when the image's own health check reports healthy, `/api/status` reports the version in `Cargo.toml`, the start page and its script load, and the bundled manuals have been copied to `/data`. It does not cover AI inference, maps, ZIM archives or HTTPS mode. Run it locally with `sh .github/scripts/image-smoke-test.sh <local-image> linux/amd64` (or `linux/arm64`).
 
 Required repository secrets:
 - `DOCKERHUB_USERNAME`
@@ -746,7 +750,7 @@ Fyr's 1.0 goal: a household, camp or community can run one box (Pi or homelab) a
 - **Backup and portability:** admin backup/restore of settings, POIs, catalog, download history and messages (§ 3.5); encrypted export/import of channel keys; export/import of reading progress and bookmarks (§ 12); upgrade guide from 0.5.x (User Manual § 6b).
 
 ### Remaining before 1.0 (priority order)
-1. **Release engineering.** Dev Release (`release-dev.yml`) now runs on push to `dev`; before, the `pull_request: closed` trigger got a read-only cache token and every arm64 build failed, so `hexagon/fyr:dev` was stale. Remaining: one green Dev Release and one release run with all four images, `docker run` smoke test of `latest`/`legacy` on amd64 and arm64, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.
+1. **Release engineering.** Dev Release (`release-dev.yml`) now runs on push to `dev`; before, the `pull_request: closed` trigger got a read-only cache token and every arm64 build failed, so `hexagon/fyr:dev` was stale. Remaining: one green Dev Release and one release run with all four images, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.
 2. **Real-hardware validation on a Pi 4/5 with real data:** full Wikipedia ZIM (full-text index build time and size, search and retrieval latency), place index for a country/continent extract, memory use with the recommended models, scrypt timing for encrypted channels on low-end phones, and the self-signed HTTPS "accept the warning" flow plus geolocation on real Android and iOS devices. The test suites only use synthetic data.
 3. **UI pass on phones and desktop:** every page at 360 px, tablet and desktop widths, and the reader on real phones/tablets with a full Wikipedia ZIM (including the ZIM frame background below short articles in Wikipedia dark mode).
 4. **Release notes:** write the 1.0.0 release notes from the beta changelogs. (The fyr.guide screenshots were retaken in December 2026 with a Sweden map, the Swedish Wikipedia and LFM2.5, desktop and phone.)

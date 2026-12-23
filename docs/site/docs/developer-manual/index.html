@@ -558,7 +558,7 @@ Remove-Item Env:RUSTFLAGS
 </ul>
 <h3 id="multi-arch-builds-and-cpu-features">Multi-arch builds and CPU features<a class="heading-anchor" href="#multi-arch-builds-and-cpu-features" aria-label="Link to this section">#</a></h3>
 <ul>
-<li><code>docker/setup-qemu-action</code> + <code>buildx</code> are used in CI to produce <code>linux/arm64</code> images on <code>x86_64</code> GitHub-hosted runners. This is QEMU-emulated user-mode execution of <code>rustc</code>/<code>cargo</code>, not true cross-compilation (host and target triple both resolve to <code>aarch64-unknown-linux-gnu</code> from Cargo&#39;s point of view), so build correctness is unaffected. The main practical costs are much slower CI build times for the <code>arm64</code> leg and no reliable build-time signal for optional ARMv8.2+ CPU feature probing under emulation.</li>
+<li>CI builds and smoke-tests each image on a native runner (<code>ubuntu-latest</code> for <code>linux/amd64</code>, <code>ubuntu-24.04-arm</code> for <code>linux/arm64</code>), without QEMU. The runners support AVX2/FMA and <code>dotprod</code>, so a pass does not show that a <code>legacy</code> image runs on older CPUs. Building for a foreign architecture yourself still needs QEMU: slower, and with no reliable build-time signal for optional CPU features.</li>
 <li>The Dockerfile accepts an optional <code>RUST_TARGET_FEATURES</code> build arg (default empty) that is threaded into <code>RUSTFLAGS</code> as <code>-C target-feature=&lt;value&gt;</code>. Use it only for self-builds targeting known hardware, e.g.:</li>
 </ul>
 <pre><code class="language-bash">docker build --build-arg RUST_TARGET_FEATURES=+dotprod -t fyr:rpi5 .
@@ -1006,7 +1006,7 @@ message     = XChaCha20-Poly1305(key = enc_key, nonce = 24 random bytes,
 <h2 id="5-release-process-devmain">5. Release Process (dev/main)<a class="heading-anchor" href="#5-release-process-devmain" aria-label="Link to this section">#</a></h2>
 <p>Branch model:</p>
 <ul>
-<li><code>dev</code> is the integration branch. Every merged PR publishes an untested <strong>dev snapshot</strong>; <strong>pre-releases</strong> (<code>vX.Y.Z-&lt;pre&gt;</code>) are tagged here.</li>
+<li><code>dev</code> is the integration branch. Every merged PR publishes a <strong>dev snapshot</strong> that is only smoke-tested; <strong>pre-releases</strong> (<code>vX.Y.Z-&lt;pre&gt;</code>) are tagged here.</li>
 <li><code>main</code> is the stable branch. <strong>Stable releases</strong> (<code>vX.Y.Z</code>) are tagged here only.</li>
 </ul>
 <p>Versions are <a href="https://semver.org" rel="noopener">SemVer</a> with a leading <code>v</code> in the tag: <code>v1.0.0-beta.0</code>, <code>v1.0.0-beta.1</code>, <code>v1.0.0-rc.0</code>, <code>v1.0.0</code>. Build metadata (<code>+…</code>) is not allowed (Docker tags cannot contain <code>+</code>). The tagged commit must carry the same version (without <code>v</code>) in the workspace <code>Cargo.toml</code> (<code>[workspace.package] version</code>) and <code>crates/ui/frontend/package.json</code>; the UI footer reads the latter.</p>
@@ -1033,7 +1033,7 @@ git push origin v1.0.0
 </li>
 <li><p><code>.github/scripts/release-meta.sh &lt;tag&gt; &lt;sha&gt;</code> classifies and validates the tag: SemVer syntax, channel (<code>-&lt;pre&gt;</code> → pre-release, otherwise stable), the tagged commit is reachable from <code>origin/dev</code> (pre-release) or <code>origin/main</code> (stable), and both version files match. Any failure stops the release before anything is built. Tests: <code>sh .github/scripts/release-meta.test.sh</code> (also run in PR validation).</p>
 </li>
-<li><p>Runs the full preflight (cargo test/check, frontend tests and build, docs build), then builds the four images (<code>amd64-avx2</code>, <code>arm64-dotprod</code>, <code>pc-legacy</code>, <code>rpi-legacy</code>) from the tag, each pushed as <code>hexagon/fyr:&lt;tag&gt;-&lt;variant&gt;</code>.</p>
+<li><p>Runs the full preflight (cargo test/check, frontend tests and build, docs build), then builds the four images (<code>amd64-avx2</code>, <code>arm64-dotprod</code>, <code>pc-legacy</code>, <code>rpi-legacy</code>) from the tag, starts each one on its own architecture with <code>.github/scripts/image-smoke-test.sh</code>, and pushes it as <code>hexagon/fyr:&lt;tag&gt;-&lt;variant&gt;</code>. An image that fails the smoke test is not pushed, and no manifest or GitHub release is published.</p>
 </li>
 <li><p>Publishes manifests:</p>
 <div class="overflow-x-auto"><table>
@@ -1067,11 +1067,16 @@ git push origin v1.0.0
 </li>
 </ul>
 </li>
+<li><code>.github/workflows/pr-validation.yml</code> (<strong>PR Validation</strong>)<ul>
+<li>Trigger: every pull request. Runs the tests and builds, and builds and smoke-tests the same four images without pushing them.</li>
+</ul>
+</li>
 <li><code>.github/workflows/release-dev.yml</code> (<strong>Dev Release</strong>)<ul>
-<li>Trigger: push to <code>dev</code> (every merged PR, and release commits) or manual dispatch. Runs the preflight and publishes the snapshot tags <code>hexagon/fyr:dev</code>, <code>dev-&lt;git-sha&gt;</code>, <code>dev-legacy</code>, <code>dev-&lt;git-sha&gt;-legacy</code> and the per-variant <code>dev-&lt;variant&gt;</code> / <code>dev-&lt;git-sha&gt;-&lt;variant&gt;</code> tags. No GitHub release, no version check. A newer push to <code>dev</code> cancels a Dev Release that is still running, so only the newest commit is built.</li>
+<li>Trigger: push to <code>dev</code> (every merged PR, and release commits) or manual dispatch. Runs the preflight, smoke-tests the four images like the Release workflow and publishes the snapshot tags <code>hexagon/fyr:dev</code>, <code>dev-&lt;git-sha&gt;</code>, <code>dev-legacy</code>, <code>dev-&lt;git-sha&gt;-legacy</code> and the per-variant <code>dev-&lt;variant&gt;</code> / <code>dev-&lt;git-sha&gt;-&lt;variant&gt;</code> tags. No GitHub release, no version check. A newer push to <code>dev</code> cancels a Dev Release that is still running, so only the newest commit is built.</li>
 </ul>
 </li>
 </ul>
+<p>The smoke test runs the image as <code>docker run</code> would and passes when the image&#39;s own health check reports healthy, <code>/api/status</code> reports the version in <code>Cargo.toml</code>, the start page and its script load, and the bundled manuals have been copied to <code>/data</code>. It does not cover AI inference, maps, ZIM archives or HTTPS mode. Run it locally with <code>sh .github/scripts/image-smoke-test.sh &lt;local-image&gt; linux/amd64</code> (or <code>linux/arm64</code>).</p>
 <p>Required repository secrets:</p>
 <ul>
 <li><code>DOCKERHUB_USERNAME</code></li>
@@ -1129,7 +1134,7 @@ git push origin v1.0.0
 </ul>
 <h3 id="remaining-before-10-priority-order">Remaining before 1.0 (priority order)<a class="heading-anchor" href="#remaining-before-10-priority-order" aria-label="Link to this section">#</a></h3>
 <ol>
-<li><strong>Release engineering.</strong> Dev Release (<code>release-dev.yml</code>) now runs on push to <code>dev</code>; before, the <code>pull_request: closed</code> trigger got a read-only cache token and every arm64 build failed, so <code>hexagon/fyr:dev</code> was stale. Remaining: one green Dev Release and one release run with all four images, <code>docker run</code> smoke test of <code>latest</code>/<code>legacy</code> on amd64 and arm64, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.</li>
+<li><strong>Release engineering.</strong> Dev Release (<code>release-dev.yml</code>) now runs on push to <code>dev</code>; before, the <code>pull_request: closed</code> trigger got a read-only cache token and every arm64 build failed, so <code>hexagon/fyr:dev</code> was stale. Remaining: one green Dev Release and one release run with all four images, version bump to 1.0.0, and extend the upgrade guide (User Manual § 6b) with any new data folders or env vars.</li>
 <li><strong>Real-hardware validation on a Pi 4/5 with real data:</strong> full Wikipedia ZIM (full-text index build time and size, search and retrieval latency), place index for a country/continent extract, memory use with the recommended models, scrypt timing for encrypted channels on low-end phones, and the self-signed HTTPS &quot;accept the warning&quot; flow plus geolocation on real Android and iOS devices. The test suites only use synthetic data.</li>
 <li><strong>UI pass on phones and desktop:</strong> every page at 360 px, tablet and desktop widths, and the reader on real phones/tablets with a full Wikipedia ZIM (including the ZIM frame background below short articles in Wikipedia dark mode).</li>
 <li><strong>Release notes:</strong> write the 1.0.0 release notes from the beta changelogs. (The fyr.guide screenshots were retaken in December 2026 with a Sweden map, the Swedish Wikipedia and LFM2.5, desktop and phone.)</li>
