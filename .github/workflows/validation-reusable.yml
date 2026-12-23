@@ -103,3 +103,48 @@ jobs:
 
       - name: Build Documentation
         run: npm run build
+
+  # Builds the same four images as the release workflows and starts each one on
+  # its own architecture. Nothing is pushed and no registry login is needed.
+  # Keep the matrix in step with release-dev.yml, whose build cache is reused.
+  image-smoke-test:
+    name: Image Smoke Test (${{ matrix.name }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - name: amd64-avx2
+            runner: ubuntu-latest
+            platform: linux/amd64
+            build_args: "RUST_TARGET_FEATURES=+avx2,+fma"
+          - name: arm64-dotprod
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            build_args: "RUST_TARGET_FEATURES=+dotprod"
+          - name: pc-legacy
+            runner: ubuntu-latest
+            platform: linux/amd64
+            build_args: ""
+          - name: rpi-legacy
+            runner: ubuntu-24.04-arm
+            platform: linux/arm64
+            build_args: ""
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build Image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          platforms: ${{ matrix.platform }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=fyr-docker-dev-${{ matrix.name }}
+          tags: fyr-smoke:${{ matrix.name }}
+
+      - name: Smoke Test
+        run: sh .github/scripts/image-smoke-test.sh "fyr-smoke:${{ matrix.name }}" "${{ matrix.platform }}"

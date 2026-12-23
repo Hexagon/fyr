@@ -150,15 +150,31 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Build and Push ${{ matrix.name }} Image
+      - name: Build ${{ matrix.name }} Image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          platforms: ${{ matrix.platform }}
+          build-args: ${{ matrix.build_args }}
+          cache-from: type=gha,scope=${{ matrix.cache_scope }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.cache_scope }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.preflight.outputs.version }}
+          tags: fyr-smoke:${{ matrix.name }}
+
+      # Nothing is pushed unless the image starts and answers.
+      - name: Smoke Test ${{ matrix.name }} Image
+        run: sh .github/scripts/image-smoke-test.sh "fyr-smoke:${{ matrix.name }}" "${{ matrix.platform }}"
+
+      # Same inputs, so this reuses the layers built above.
+      - name: Push ${{ matrix.name }} Image
         uses: docker/build-push-action@v7
         with:
           context: .
           push: true
           platforms: ${{ matrix.platform }}
           build-args: ${{ matrix.build_args }}
-          cache-from: type=gha,scope=${{ matrix.cache_scope }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.cache_scope }}
           labels: |
             org.opencontainers.image.version=${{ needs.preflight.outputs.version }}
           tags: |
