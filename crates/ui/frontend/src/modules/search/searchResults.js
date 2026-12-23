@@ -211,6 +211,22 @@ export function moveSelection(current, delta, count) {
   return (((current + delta) % count) + count) % count
 }
 
+const isWordChar = (text, at) => /[\p{L}\p{N}]/u.test(Array.from(text).at(at) ?? '')
+
+/**
+ * Lowercase words to highlight, without closing punctuation. Next to
+ * longer words, short ones ("is", "the") only count as whole words.
+ */
+function queryTerms(query) {
+  const words = normalizeQuery(query)
+    .toLocaleLowerCase()
+    .split(' ')
+    .map((word) => word.replace(/[?!.,:;]+$/, ''))
+    .filter(Boolean)
+  const hasLongWord = words.some((word) => word.length > 3)
+  return [...new Set(words)].map((text) => ({ text, wholeWord: hasLongWord && text.length <= 3 }))
+}
+
 /**
  * Split `text` into segments marking case-insensitive matches of the query's
  * words, for safe rendering without v-html.
@@ -218,7 +234,7 @@ export function moveSelection(current, delta, count) {
  */
 export function highlightSegments(text, query) {
   const source = String(text ?? '')
-  const terms = [...new Set(normalizeQuery(query).toLocaleLowerCase().split(' ').filter(Boolean))]
+  const terms = queryTerms(query)
   if (!source || !terms.length) {
     return source ? [{ text: source, match: false }] : []
   }
@@ -237,13 +253,14 @@ export function highlightSegments(text, query) {
   const marked = new Array(chars.length).fill(false)
   for (const term of terms) {
     let from = 0
-    while (from <= lower.length - term.length) {
-      const at = lower.indexOf(term, from)
+    while (from <= lower.length - term.text.length) {
+      const at = lower.indexOf(term.text, from)
       if (at === -1) break
+      from = at + term.text.length
+      if (term.wholeWord && (isWordChar(lower.slice(0, at), -1) || isWordChar(lower.slice(from), 0))) continue
       const start = lowerToChar[at]
-      const endExclusive = at + term.length < lowerToChar.length ? lowerToChar[at + term.length] : chars.length
+      const endExclusive = from < lowerToChar.length ? lowerToChar[from] : chars.length
       for (let i = start; i < Math.max(endExclusive, start + 1); i += 1) marked[i] = true
-      from = at + term.length
     }
   }
 
@@ -257,6 +274,12 @@ export function highlightSegments(text, query) {
     }
   })
   return segments
+}
+
+/** The server's corrected spelling of `query`, or '' when there is none. */
+export function suggestedQuery(data, query) {
+  const suggestion = typeof data?.suggestion === 'string' ? normalizeQuery(data.suggestion) : ''
+  return suggestion === normalizeQuery(query) ? '' : suggestion
 }
 
 /** Debounce `fn`; the returned function has `.cancel()` and `.flush()`. */

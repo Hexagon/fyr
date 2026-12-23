@@ -33,6 +33,7 @@ mod mbtiles;
 mod messaging;
 mod places;
 mod search;
+mod spelling;
 mod state;
 mod settings;
 mod tls;
@@ -1472,6 +1473,11 @@ mod tests {
             assert_eq!(first["source"], "sweden.mbtiles");
             let link = first["link"].as_str().unwrap();
             assert!(link.starts_with("/maps?map=sweden.mbtiles&lat=55.6") && link.ends_with("&zoom=11&label=Malm%C3%B6"), "{link}");
+
+            let typo = body_bytes(get(&app, "/api/search?q=Mlamo&kinds=place", None).await).await;
+            let typo: serde_json::Value = serde_json::from_slice(&typo).unwrap();
+            assert_eq!(typo["suggestion"], "Malmo");
+            assert!(body.get("suggestion").is_none());
 
             // Unfiltered search includes places next to other kinds.
             let all: serde_json::Value =

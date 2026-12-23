@@ -44,6 +44,12 @@
       </template>
     </p>
 
+    <i18n-t v-if="suggestion" keypath="search.suggestion" tag="p" class="search-suggestion" scope="global">
+      <template #query>
+        <RouterLink :to="{ name: 'Search', query: routeQueryFor(suggestion) }">{{ suggestion }}</RouterLink>
+      </template>
+    </i18n-t>
+
     <div v-if="error" class="search-message search-error" role="alert">
       <p>{{ error }}</p>
       <button type="button" class="retry-btn" @click="retry">{{ t('common.tryAgain') }}</button>
@@ -152,7 +158,8 @@ import {
   kindLabel,
   moveSelection,
   normalizeQuery,
-  normalizeResults
+  normalizeResults,
+  suggestedQuery
 } from '../modules/search/searchResults.js'
 
 const RESULT_LIMIT = 60
@@ -180,6 +187,7 @@ const activeFilter = computed(() => {
   return KIND_FILTERS.find((f) => f.kinds && f.kinds === kinds)?.id || 'all'
 })
 const resultCount = computed(() => countGroupedItems(groups.value))
+const suggestion = computed(() => (loading.value ? '' : suggestedQuery(response.value, activeQuery.value)))
 const statusText = computed(() => {
   const data = response.value
   if (!data) return ''
@@ -445,6 +453,17 @@ onBeforeUnmount(() => {
   min-height: 1.2em;
   font-size: 0.85rem;
   color: var(--muted);
+}
+
+.search-suggestion {
+  margin: 0;
+  color: var(--text);
+}
+
+.search-suggestion a {
+  color: var(--accent-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .search-message {

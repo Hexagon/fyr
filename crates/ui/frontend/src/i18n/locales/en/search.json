@@ -40,6 +40,7 @@
       "body": "Try fewer or different words, check the spelling, or switch the filter back to {all}.",
       "partial": "The search time limit was reached before every archive was checked."
     },
+    "suggestion": "Did you mean {query}?",
     "resultsLabel": "Search results",
     "partial": "The search time limit was reached; some archives may not have been fully searched. A more specific query is faster.",
     "status": {

@@ -126,6 +126,30 @@ fn query_expressions_quote_every_term() {
 }
 
 #[test]
+fn relaxed_expressions_match_other_word_forms_then_any_word() {
+    assert_eq!(
+        relaxed_exprs("glaciers melting"),
+        vec!["\"glacier\" * \"melt\" *", "\"glacier\" * OR \"melt\" *"]
+    );
+    assert_eq!(relaxed_exprs("Glaciärer"), vec!["\"glaciar\" *"], "one word needs no second stage");
+    assert_eq!(relaxed_exprs("sea \"* OR x").len(), 2, "user input stays quoted");
+    assert!(relaxed_exprs("¡¿").is_empty());
+    for (word, stem) in [
+        ("klimatet", "klimat"),
+        ("glacier", "glacier"),
+        ("changing", "chang"),
+        ("boxes", "box"),
+        ("spring", "spring"),
+        ("water", "water"),
+        ("crisis", "crisis"),
+        ("glass", "glass"),
+        ("sea", "sea"),
+    ] {
+        assert_eq!(light_stem(word).0, stem, "{word}");
+    }
+}
+
+#[test]
 fn index_names_are_unique_and_path_free() {
     let a = index_file_name("wikipedia_en_all.zim");
     assert!(a.starts_with("wikipedia_en_all-") && a.ends_with(".fts.sqlite"), "{a}");
@@ -479,6 +503,17 @@ fn global_search_merges_article_text_hits() {
     let snippet = text[0].snippet.as_ref().unwrap();
     let marked: Vec<&str> = snippet.iter().filter(|s| s.matched).map(|s| s.text.as_str()).collect();
     assert_eq!(marked, vec!["mountain", "range"], "{snippet:?}");
+    // A question finds the article even though no article has every word.
+    let question = run("where were the kings crowned in Norway?");
+    let hit = question.hits.iter().find(|h| h.title == "Coronation").expect("relaxed hit");
+    assert!(hit.score < text[0].score, "ranks below hits for the query as typed");
+    assert_eq!(hit.link, "/books?file=wiki.zim&path=Coronation&q=kings%20crowned%20Norway");
+    // Misspelled words are corrected from the index.
+    let suggest = |q: &str| {
+        search::suggest_spelling(&roots, &SearchQuery::new(q).unwrap(), &all, &Deadline::after(Duration::from_secs(10)))
+    };
+    assert_eq!(suggest("Upsala cathedrla").as_deref(), Some("Uppsala cathedral"));
+    assert_eq!(suggest("Uppsala cathed"), None);
     // Accent-insensitive body match through the global search.
     let cathedral = run("Zürich lies");
     assert!(cathedral.hits.iter().any(|h| h.kind == SearchKind::ArticleText && h.title == "Alps"));

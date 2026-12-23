@@ -14,7 +14,8 @@ import {
   moveSelection,
   normalizeQuery,
   normalizeResults,
-  normalizeSnippet
+  normalizeSnippet,
+  suggestedQuery
 } from './searchResults.js'
 
 const sample = [
@@ -150,6 +151,29 @@ describe('highlightSegments', () => {
       { text: '(', match: true },
       { text: 'lang)', match: false }
     ])
+  })
+})
+
+describe('highlighting questions', () => {
+  it('marks short words only as whole words next to longer ones', () => {
+    expect(highlightSegments('This is the theory of glaciers', 'is the glaciers?')).toEqual([
+      { text: 'This ', match: false },
+      { text: 'is', match: true },
+      { text: ' ', match: false },
+      { text: 'the', match: true },
+      { text: ' theory of ', match: false },
+      { text: 'glaciers', match: true }
+    ])
+    expect(highlightSegments('Seaweed', 'sea')[0]).toEqual({ text: 'Sea', match: true })
+  })
+})
+
+describe('suggestedQuery', () => {
+  it('returns a cleaned suggestion that differs from the query', () => {
+    expect(suggestedQuery({ suggestion: ' climate  change ' }, 'climate chnage')).toBe('climate change')
+    expect(suggestedQuery({ suggestion: 'climate' }, ' climate ')).toBe('')
+    expect(suggestedQuery({ suggestion: 7 }, 'x')).toBe('')
+    expect(suggestedQuery(null, 'x')).toBe('')
   })
 })
 
