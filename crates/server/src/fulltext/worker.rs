@@ -576,7 +576,7 @@ fn worker_loop(shared: Arc<Shared>, settings: IndexerSettings) {
             && lock(&shared).queue.is_empty();
         let job = if in_backoff { None } else { pick_job(&shared, &settings) };
 
-        let Some((filename, forced)) = job else {
+        let Some((filename, control)) = job else {
             let mut state = lock(&shared);
             let wait = backoff_until
                 .map(|until| until.saturating_duration_since(Instant::now()))
@@ -597,17 +597,6 @@ fn worker_loop(shared: Arc<Shared>, settings: IndexerSettings) {
             continue;
         };
 
-        let control = Arc::new(JobControl::new(forced));
-        {
-            let mut state = lock(&shared);
-            if state.shutdown {
-                break;
-            }
-            state.current = Some(ActiveJob {
-                filename: filename.clone(),
-                control: Arc::clone(&control),
-            });
-        }
         info!("Full-text indexing {}", filename);
         let outcome = std::panic::catch_unwind(AssertUnwindSafe(|| run_job(&settings, &filename, &control)))
             .unwrap_or_else(|_| {
@@ -676,20 +665,37 @@ pub fn list_archives(books_dir: &Path) -> Vec<(String, PathBuf)> {
     out
 }
 
+/// Make `filename` the running job. Returns `None` on shutdown, or when an
+/// automatic job's archive was excluded after [`pick_job`] looked: `remove`
+/// found no running job to cancel then, so starting it would bring the
+/// deleted index back.
+fn claim(state: &mut WorkerState, filename: &str, forced: bool) -> Option<Arc<JobControl>> {
+    if state.shutdown || (!forced && state.excluded.contains(filename)) {
+        return None;
+    }
+    let control = Arc::new(JobControl::new(forced));
+    state.current = Some(ActiveJob {
+        filename: filename.to_string(),
+        control: Arc::clone(&control),
+    });
+    Some(control)
+}
+
 /// Next job: admin requests first, then unfinished or new automatic
 /// builds. Also deletes indexes of changed or removed archives.
-fn pick_job(shared: &Shared, settings: &IndexerSettings) -> Option<(String, bool)> {
+fn pick_job(shared: &Shared, settings: &IndexerSettings) -> Option<(String, Arc<JobControl>)> {
     if low_disk(settings) {
         lock(shared).low_disk = true;
         return None;
     }
     lock(shared).low_disk = false;
 
-    loop {
-        let next = lock(shared).queue.pop_front();
-        let Some(filename) = next else { break };
-        if settings.books_dir.join(&filename).is_file() {
-            return Some((filename, true));
+    {
+        let mut state = lock(shared);
+        while let Some(filename) = state.queue.pop_front() {
+            if settings.books_dir.join(&filename).is_file() {
+                return claim(&mut state, &filename, true).map(|control| (filename, control));
+            }
         }
     }
 
@@ -706,7 +712,12 @@ fn pick_job(shared: &Shared, settings: &IndexerSettings) -> Option<(String, bool
         if index.exists() {
             match store::inspect(&index) {
                 Some(meta) if meta.matches(&filename, &stamp) => match meta.state {
-                    IndexState::Building => return Some((filename, false)),
+                    IndexState::Building => {
+                        if let Some(control) = claim(&mut lock(shared), &filename, false) {
+                            return Some((filename, control));
+                        }
+                        continue;
+                    }
                     IndexState::Ready | IndexState::Failed => continue,
                 },
                 // Stale (archive replaced), old schema or unreadable.
@@ -721,7 +732,9 @@ fn pick_job(shared: &Shared, settings: &IndexerSettings) -> Option<(String, bool
         if article_count_cached(shared, &filename, &path, stamp)
             .is_some_and(|count| count <= settings.auto_max_articles)
         {
-            return Some((filename, false));
+            if let Some(control) = claim(&mut lock(shared), &filename, false) {
+                return Some((filename, control));
+            }
         }
     }
     None
@@ -1060,5 +1073,21 @@ fn save_excluded(index_dir: &Path, excluded: &HashSet<String>) {
     let tmp = index_dir.join(format!("{EXCLUDED_FILE}.tmp"));
     if std::fs::write(&tmp, json).is_ok() {
         let _ = std::fs::rename(&tmp, index_dir.join(EXCLUDED_FILE));
+    }
+}
+
+#[cfg(test)]
+mod claim_tests {
+    use super::*;
+
+    #[test]
+    fn an_index_deleted_while_its_job_was_being_picked_stays_deleted() {
+        let mut state = WorkerState::default();
+        state.excluded.insert("small.zim".to_string());
+        assert!(claim(&mut state, "small.zim", false).is_none());
+        assert!(state.current.is_none());
+        // An admin build request still runs, and is visible as running at once.
+        assert!(claim(&mut state, "small.zim", true).is_some_and(|c| c.forced));
+        assert!(state.current.is_some_and(|j| j.filename == "small.zim"));
     }
 }
