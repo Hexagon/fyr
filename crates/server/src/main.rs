@@ -26,6 +26,7 @@ use settings::SettingsManager;
 mod ai;
 mod auth;
 mod backup;
+mod book_text;
 mod fulltext;
 mod handlers;
 mod library;

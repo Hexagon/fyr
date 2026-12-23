@@ -120,4 +120,19 @@ describe('loadMapSource: options', () => {
     const places = map.layers.find((l) => l.id === 'place-name-layer')
     expect(places.layout['text-field']).toEqual(['coalesce', ['get', 'name:sv'], ['get', 'name_sv'], ['get', 'name']])
   })
+
+  it('passes on the credit the archive carries', async () => {
+    const attribution = '<a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>'
+    for (const tileType of [1, 2]) {
+      const map = fakeMap()
+      const diagnostics = async () => ({ header: { tileType }, vectorLayers: ['water'], attribution })
+      await loadMapSource(map, 'se.pmtiles', { origin: 'http://fyr.local', diagnostics })
+      expect(map.sources[MAP_SOURCE_ID].attribution).toBe(attribution)
+    }
+    for (const format of ['pbf', 'png']) {
+      const map = fakeMap()
+      await loadMapSource(map, 'se.mbtiles', { fetchImpl: async () => jsonResponse({ format, attribution }) })
+      expect(map.sources[MAP_SOURCE_ID].attribution).toBe(attribution)
+    }
+  })
 })

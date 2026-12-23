@@ -2397,7 +2397,7 @@ button.poi-list-name:hover {
      to avoid the collapsed toggles (46 px tall) overlapping each other.
      When expanded they grow to full width like the other overlays. */
   .overlay-info {
-    bottom: 2.2rem;
+    bottom: 4rem;
     left: 0.5rem;
     width: auto;
   }
@@ -2407,7 +2407,7 @@ button.poi-list-name:hover {
   }
 
   .overlay-tools {
-    bottom: 2.2rem;
+    bottom: 4rem;
     right: 0.5rem;
     width: auto;
   }
@@ -2416,11 +2416,23 @@ button.poi-list-name:hover {
     left: 0.5rem;
   }
 
+  .overlay-tools .overlay-content {
+    max-height: max(12rem, calc(100vh - 240px - 5.2rem));
+  }
+
   .overlay-content {
     padding: 0.6rem 0.75rem 0.75rem;
   }
 
+  /* The map credits get the bottom row to themselves: next to the coordinate
+     bar there is only room for them on wider screens. */
+  .map-canvas :deep(.maplibregl-ctrl-bottom-left) {
+    bottom: 4.2rem;
+  }
+
   .map-note {
+    left: 0.5rem;
+    bottom: 2.4rem;
     font-size: 0.76rem;
     padding: 0.2rem 0.45rem;
   }

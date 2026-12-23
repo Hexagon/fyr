@@ -17,6 +17,7 @@ export const layerGroups = {
     'road-any-layer',
     'road-track-layer',
     'road-walkway-layer',
+    'ferry-layer',
     'road-name-layer'
   ],
   railway: ['railway-layer'],
@@ -196,6 +197,12 @@ export const buildVectorLayerDefs = (availableLayers, { labelLanguage = 'en' } =
     ['in', 'kind_detail', ...railValues],
     ['in', 'detail', ...railValues],
     ['in', 'subclass', ...railValues]
+  ]
+
+  const ferryFilter = ['any',
+    ['==', 'class', 'ferry'],
+    ['==', 'kind', 'ferry'],
+    ['==', 'type', 'ferry']
   ]
 
   return [
@@ -395,7 +402,8 @@ export const buildVectorLayerDefs = (availableLayers, { labelLanguage = 'en' } =
       type: 'line',
       minzoom: 9,
       filter: ['all',
-        ['==', '$type', 'LineString']
+        ['==', '$type', 'LineString'],
+        ['none', ferryFilter]
       ],
       paint: {
         'line-color': '#ad9a79',
@@ -454,6 +462,22 @@ export const buildVectorLayerDefs = (availableLayers, { labelLanguage = 'en' } =
       layout: {
         'line-cap': 'round',
         'line-join': 'round'
+      }
+    },
+    {
+      id: 'ferry-layer',
+      layer: roadsSource,
+      type: 'line',
+      minzoom: 7,
+      filter: ['all',
+        ['==', '$type', 'LineString'],
+        ferryFilter
+      ],
+      paint: {
+        'line-color': '#5b8fc7',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.6, 12, 1, 16, 1.4],
+        'line-dasharray': [4, 3],
+        'line-opacity': 0.7
       }
     },
     {
