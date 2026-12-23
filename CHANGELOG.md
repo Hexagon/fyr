@@ -20,6 +20,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - URL downloads use the file name announced by the server when the address has none (for example `/ebooks/1342`).
 
 ### Fixed
+- Assistant: questions in English or Swedish are answered in the same language more reliably, also when the library sources or earlier answers are in the other one.
 - Maps: the scale bar and the map credits are no longer hidden behind other controls.
 - URL downloads: an address that leads to a web page, or to a file type Fyr has no folder for, now fails with an explanation. Before, it was reported as completed while the file stayed hidden in `inbox/`, and a web page named `.zim` showed up as a book.
 

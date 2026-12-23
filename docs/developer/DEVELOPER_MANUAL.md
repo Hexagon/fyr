@@ -160,6 +160,8 @@ Retrieval (`crates/server/src/ai/retrieval.rs`, pure helpers unit-tested):
 
 The system block appends the numbered sources (`[n] Title — file` + excerpt) and instructs the model to cite `[n]`, to cite only listed numbers, and to say when the sources do not contain the answer. With no passages it says so instead.
 
+Answer language (`ai/language.rs`): small models drift into the language of the sources or of earlier turns. When the question is clearly English or Swedish (short lists of telling words), `with_answer_language` adds `(Answer in English.)` or `(Svara på svenska.)` after it, the last text the model reads. Short follow-ups without such words use the user's latest clear turn. Nothing is added when the language is unclear, for other languages, when a long prompt mixes both (pasted text), or when any of the user's turns names a language ("answer in Swedish", "translate"). The reminder is not stored in the conversation.
+
 Frontend: `services/citations.js` validates the `sources` payload (internal `/…` links only) and turns `[n]` / `[1, 2]` citations into `<a class="citation">` links (skipping code spans, fenced blocks, markdown links and reference definitions) before `marked` + DOMPurify. `services/api.js` routes SSE frames through `dispatchInferenceEvent()` (`onSources`, `onToken`, `onDone`). `Assistant.vue` persists the **Use library** toggle (`fyr_assistant_use_library`) and preset (`fyr_assistant_preset`) in `localStorage`, renders sources as `router-link` chips and routes citation clicks through the router. Tests: `citations.test.js`, `citations.render.test.js`, `api.test.js`.
 
 Catalog file:

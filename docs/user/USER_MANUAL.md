@@ -245,6 +245,7 @@ Turn on **Use library** next to the mode buttons to have the assistant answer fr
 - Sources appear as chips under the answer; clicking a chip or a `[n]` citation in the text opens that article or book in **Books** (ZIM articles open directly; other books open with the matching words searched).
 - If nothing matches, the answer shows *No matching passages found in your library.*
 - Tips: name the topic explicitly ("Who was Gustav Vasa?" works better than "who was he?"), and prefer article-style titles for ZIM archives. The search is capped at a few seconds, so very large libraries return the best matches found within that time.
+- The assistant answers in the language of your question, in English or Swedish, even when the sources are in the other language. To get another language, say so: "answer in Swedish".
 - Sources take room in the model's context window. On small windows (2048 tokens) Fyr shortens sources and drops older conversation turns first; your question is always kept.
 
 The **Use library** setting and your chosen mode are remembered per browser.
