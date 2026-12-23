@@ -3,7 +3,7 @@
     <div class="maps-container">
       <div id="map" class="map-canvas"></div>
 
-      <div class="overlay overlay-selector" :class="{ collapsed: !showSelector }">
+      <div v-if="mapsError || mapsLoading || maps.length" class="overlay overlay-selector" :class="{ collapsed: !showSelector }">
         <button
           class="overlay-toggle"
           :aria-label="showSelector ? t('maps.panels.hideSelector') : t('maps.panels.showSelector')"
@@ -12,27 +12,25 @@
           @click="showSelector = !showSelector"
           :title="showSelector ? t('maps.panels.hideMaps') : t('maps.panels.showMaps')"
         >
-          {{ showSelector ? '🗺️' : '📂' }}
+          <Icon :name="showSelector ? 'close' : 'map'" :size="18" />
         </button>
         <div id="maps-selector-panel" v-show="showSelector" class="overlay-content">
           <h3>{{ t('maps.available') }}</h3>
           <p v-if="mapsError" class="error-state">{{ mapsError }}</p>
           <div v-else-if="mapsLoading" class="status-state">{{ t('maps.loading') }}</div>
-          <div v-else-if="maps.length" class="maps-list">
+          <div v-else class="maps-list">
             <button
-              v-for="map in maps"
+              v-for="map in sortedMaps"
               :key="map.filename"
               @click="selectMap(map)"
               class="map-item"
               :class="{ active: selectedMap?.filename === map.filename }"
+              :title="map.filename"
             >
-              <span class="map-name">{{ map.filename }}</span>
+              <span class="map-name">{{ mapTitle(map.filename) }}</span>
               <span class="map-size">{{ formatBytes(map.size) }}</span>
             </button>
           </div>
-          <p v-else class="empty-state">
-            {{ t('maps.noMaps') }} <router-link to="/content">{{ t('maps.addMaps') }}</router-link>
-          </p>
         </div>
       </div>
 
@@ -45,7 +43,7 @@
           @click="showLayers = !showLayers"
           :title="showLayers ? t('maps.panels.hideLayers') : t('maps.panels.showLayers')"
         >
-          {{ showLayers ? '🎨' : '🧩' }}
+          <Icon :name="showLayers ? 'close' : 'layers'" :size="18" />
         </button>
         <div id="maps-layers-panel" v-show="showLayers" class="overlay-content">
           <h3>{{ t('maps.layers.title') }}</h3>
@@ -65,7 +63,7 @@
                 v-model="layerVisibility[toggle.group]"
                 @change="toggleLayer(toggle.group)"
               >
-              <span class="layer-name">{{ toggle.icon }} {{ t(toggle.labelKey) }}</span>
+              <span class="layer-name">{{ t(toggle.labelKey) }}</span>
             </label>
           </div>
         </div>
@@ -80,13 +78,13 @@
           @click="showInfo = !showInfo"
           :title="showInfo ? t('maps.panels.hideInfo') : t('maps.panels.showInfo')"
         >
-          {{ showInfo ? 'ℹ️' : '📍' }}
+          <Icon :name="showInfo ? 'close' : 'info'" :size="18" />
         </button>
         <div id="maps-info-panel" v-show="showInfo" class="overlay-content">
-          <h3>{{ selectedMap.filename }}</h3>
-          <p v-if="selectedMap.path && selectedMap.path !== selectedMap.filename" class="overlay-meta">📍 {{ selectedMap.path }}</p>
-          <p class="overlay-meta">📊 {{ formatBytes(selectedMap.size) }}</p>
-          <p class="overlay-meta">⏰ {{ new Date(selectedMap.modified).toLocaleDateString(locale) }}</p>
+          <h3>{{ mapTitle(selectedMap.filename) }}</h3>
+          <p class="overlay-meta">{{ t('maps.info.file', { file: selectedMap.path || selectedMap.filename }) }}</p>
+          <p class="overlay-meta">{{ t('maps.info.size', { size: formatBytes(selectedMap.size) }) }}</p>
+          <p class="overlay-meta">{{ t('maps.info.added', { date: new Date(selectedMap.modified).toLocaleDateString(locale) }) }}</p>
           <p class="overlay-meta">{{ t('maps.info.mode', { mode: renderModeLabel }) }}</p>
           <p v-if="selectedMapBounds" class="overlay-meta">
             {{ t('maps.info.coverage', { bounds: formatBoundsText(selectedMapBounds) }) }}
@@ -95,7 +93,17 @@
       </div>
 
       <div v-if="!selectedMap" class="empty-view">
-        <p>{{ mapsLoading ? t('maps.loading') : `👈 ${t('maps.selectMap')}` }}</p>
+        <p v-if="mapsLoading">{{ t('maps.loading') }}</p>
+        <p v-else-if="maps.length">{{ t('maps.selectMap') }}</p>
+        <div v-else-if="!mapsError" class="no-maps">
+          <Icon name="map" :size="40" />
+          <h3>{{ t('maps.empty.title') }}</h3>
+          <template v-if="canEdit">
+            <p>{{ t('maps.empty.admin') }}</p>
+            <router-link class="no-maps-action" to="/content?category=maps">{{ t('maps.empty.add') }}</router-link>
+          </template>
+          <p v-else-if="authState.loaded">{{ t('maps.empty.guest') }}</p>
+        </div>
       </div>
 
       <div v-if="mapError" class="map-error-banner">{{ mapError }}</div>
@@ -109,7 +117,7 @@
           @click="showTools = !showTools"
           :title="showTools ? t('maps.panels.hideTools') : t('maps.panels.showTools')"
         >
-          {{ showTools ? '🔧' : '⚙️' }}
+          <Icon :name="showTools ? 'close' : 'wrench'" :size="18" />
         </button>
         <div id="maps-tools-panel" v-show="showTools" class="overlay-content">
           <h3>{{ t('nav.tools') }}</h3>
@@ -139,7 +147,7 @@
                 @click="clearPlaceSearch"
                 :title="t('maps.search.clear')"
                 :aria-label="t('maps.search.clear')"
-              >✕</button>
+              ><Icon name="close" :size="14" /></button>
             </form>
             <p v-if="placeState.status === 'loading'" class="tool-hint" role="status">{{ t('maps.search.searching') }}</p>
             <p v-else-if="placeState.status === 'short'" class="tool-hint">{{ t('maps.search.tooShort', { count: MIN_PLACE_QUERY_CHARS }) }}</p>
@@ -154,7 +162,7 @@
                     @click="choosePlace(result)"
                     @mousemove="placeActive = index"
                   >
-                    <span class="place-result-icon" aria-hidden="true">{{ result.icon }}</span>
+                    <Icon :name="result.icon" :size="16" class="place-result-icon" />
                     <span class="place-result-text">
                       <span class="place-result-title">{{ result.title }}</span>
                       <span class="place-result-detail">{{ result.detail }}</span>
@@ -177,7 +185,8 @@
               @click="centerOnUserLocation"
               :title="t('maps.tools.myLocationHint')"
             >
-              📍 {{ locating ? t('maps.tools.locating') : t('maps.tools.myLocation') }}
+              <Icon name="locate" :size="16" />
+              {{ locating ? t('maps.tools.locating') : t('maps.tools.myLocation') }}
             </button>
             <p v-if="locationError" class="tool-error">{{ locationError }}</p>
           </div>
@@ -196,8 +205,8 @@
             </form>
             <p v-if="gotoError" class="tool-error">{{ gotoError }}</p>
             <div v-if="deepLinkTarget" class="marker-row">
-              <span class="tool-hint" :title="markerSummary">📌 {{ markerSummary }}</span>
-              <button class="tool-btn-icon" @click="clearDeepLinkMarker" :title="t('maps.goto.removeMarker')" :aria-label="t('maps.goto.removeMarker')">✕</button>
+              <span class="tool-hint" :title="markerSummary"><Icon name="pushpin" :size="14" /> {{ markerSummary }}</span>
+              <button class="tool-btn-icon" @click="clearDeepLinkMarker" :title="t('maps.goto.removeMarker')" :aria-label="t('maps.goto.removeMarker')"><Icon name="close" :size="14" /></button>
             </div>
           </div>
 
@@ -208,7 +217,8 @@
               @click="toggleTool('measure')"
               :title="t('maps.measure.hint')"
             >
-              📏 {{ activeTool === 'measure' ? t('maps.measure.stop') : t('maps.measure.start') }}
+              <Icon name="ruler" :size="16" />
+              {{ activeTool === 'measure' ? t('maps.measure.stop') : t('maps.measure.start') }}
             </button>
             <div v-if="activeTool === 'measure'" class="tool-sub-panel">
               <p class="tool-hint">{{ t('maps.measure.clickHint') }}</p>
@@ -232,7 +242,8 @@
               @click="toggleRecording"
               :title="trackState.recording ? t('maps.track.stopHint') : t('maps.track.recordHint')"
             >
-              {{ trackState.recording ? `⏹ ${t('maps.track.stop')}` : `⏺ ${t('maps.track.record')}` }}
+              <Icon :name="trackState.recording ? 'stop' : 'record'" :size="16" />
+              {{ trackState.recording ? t('maps.track.stop') : t('maps.track.record') }}
             </button>
             <div v-if="trackState.recording || finishedTrack" class="tool-sub-panel">
               <div class="measure-info">
@@ -264,7 +275,7 @@
                 </template>
                 <p v-else class="tool-hint">{{ t('maps.track.readOnly') }}</p>
                 <div class="tool-row">
-                  <button class="tool-btn-secondary" @click="downloadTrackGpx">⬇ GPX</button>
+                  <button class="tool-btn-secondary" @click="downloadTrackGpx"><Icon name="download" :size="14" /> GPX</button>
                   <button class="tool-btn-secondary" @click="discardTrack">{{ t('maps.track.discard') }}</button>
                 </div>
               </template>
@@ -281,7 +292,8 @@
               @click="toggleTool('poi')"
               :title="canEdit ? t('maps.poi.editHint') : t('maps.poi.viewHint')"
             >
-              🏷️ {{ activeTool === 'poi' ? t('maps.poi.close') : (canEdit ? t('maps.poi.edit') : t('maps.poi.view')) }}
+              <Icon name="tag" :size="16" />
+              {{ activeTool === 'poi' ? t('maps.poi.close') : (canEdit ? t('maps.poi.edit') : t('maps.poi.view')) }}
             </button>
             <div v-if="activeTool === 'poi'" class="tool-sub-panel">
               <div class="poi-file-row">
@@ -312,19 +324,19 @@
                 <button class="tool-btn-secondary" :disabled="!newPoiFileName.trim()" @click="createPoiFile">{{ t('maps.poi.create') }}</button>
               </div>
               <div class="tool-row">
-                <button class="tool-btn-secondary" @click="openGpxPicker" :title="t('maps.gpx.importHint')">⬆ {{ t('maps.gpx.import') }}</button>
+                <button class="tool-btn-secondary" @click="openGpxPicker" :title="t('maps.gpx.importHint')"><Icon name="upload" :size="14" /> {{ t('maps.gpx.import') }}</button>
                 <button
                   class="tool-btn-secondary"
                   :disabled="!poiData || poiData.features.length === 0"
                   @click="exportPoiGpx"
                   :title="t('maps.gpx.downloadAs', { format: 'GPX' })"
-                >⬇ GPX</button>
+                ><Icon name="download" :size="14" /> GPX</button>
                 <button
                   class="tool-btn-secondary"
                   :disabled="!poiData || poiData.features.length === 0"
                   @click="exportPoiGeoJson"
                   :title="t('maps.gpx.downloadAs', { format: 'GeoJSON' })"
-                >⬇ GeoJSON</button>
+                ><Icon name="download" :size="14" /> GeoJSON</button>
                 <input
                   ref="gpxInput"
                   type="file"
@@ -350,15 +362,15 @@
                     @keydown.escape="cancelPoi"
                   />
                   <button class="tool-btn-secondary" :disabled="!pendingPoiName.trim()" @click="confirmPoi">{{ t('maps.poi.add') }}</button>
-                  <button class="tool-btn-icon" @click="cancelPoi" :title="t('common.cancel')" :aria-label="t('common.cancel')">✕</button>
+                  <button class="tool-btn-icon" @click="cancelPoi" :title="t('common.cancel')" :aria-label="t('common.cancel')"><Icon name="close" :size="14" /></button>
                 </div>
                 <p v-if="!selectedPoiEditable" class="tool-hint">{{ t('maps.poi.readOnlyFormat') }}</p>
                 <div v-if="poiData.features.length > 0" class="poi-list">
                   <div v-for="(feat, idx) in poiData.features.slice(0, POI_LIST_LIMIT)" :key="idx" class="poi-list-item">
                     <button class="poi-list-name" @click="zoomToFeature(feat)" :title="t('maps.poi.show', { name: featureLabel(feat) })">
-                      {{ featureIcon(feat) }} {{ featureLabel(feat) }}
+                      <Icon :name="featureIcon(feat)" :size="14" /> {{ featureLabel(feat) }}
                     </button>
-                    <button v-if="canEditPoi" class="poi-remove-btn" @click="removePoi(idx)" :title="t('common.remove')" :aria-label="t('common.remove')">✕</button>
+                    <button v-if="canEditPoi" class="poi-remove-btn" @click="removePoi(idx)" :title="t('common.remove')" :aria-label="t('common.remove')"><Icon name="close" :size="14" /></button>
                   </div>
                   <p v-if="poiData.features.length > POI_LIST_LIMIT" class="tool-hint">
                     {{ t('maps.poi.moreFeatures', { count: poiData.features.length - POI_LIST_LIMIT }) }}
@@ -389,7 +401,7 @@
           @click="copyDisplayedCoordinate"
           :title="t('maps.coord.copyHint', { source: displayCoord.source === 'cursor' ? t('maps.coord.cursor') : t('maps.coord.center') })"
         >
-          <span class="coord-source">{{ displayCoord.source === 'cursor' ? '🖱' : '⊕' }}</span>
+          <Icon :name="displayCoord.source === 'cursor' ? 'pointer' : 'crosshair'" :size="12" class="coord-source" />
           {{ displayCoordText }}
           <span v-if="coordCopied" class="coord-copied">{{ t('common.copied') }}</span>
         </button>
@@ -398,13 +410,6 @@
           @click="toggleCoordMode"
           :title="coordMode === 'dms' ? t('maps.coord.showDecimal') : t('maps.coord.showDms')"
         >{{ coordMode === 'dms' ? 'DMS' : 'DEC' }}</button>
-        <span class="map-note-mode">
-          {{ renderMode === 'vector'
-            ? t('maps.note.vector')
-            : renderMode === 'raster'
-              ? t('maps.note.raster')
-              : t('maps.note.detecting') }}
-        </span>
       </div>
     </div>
   </div>
@@ -417,7 +422,8 @@ import { useI18n } from 'vue-i18n'
 import { errorText, formatBytes } from '../i18n/index.js'
 import { apiService } from '../services/api'
 import { useLocationState } from '../services/location'
-import { isAdminLocked } from '../services/auth'
+import { isAdminLocked, useAuthState } from '../services/auth'
+import Icon from '../components/Icon.vue'
 import * as maplibregl from 'maplibre-gl'
 // MapLibre 6 runs its renderer worker from a separate module file. Ship it
 // as a local asset (Fyr is offline) and point MapLibre at it explicitly.
@@ -431,6 +437,7 @@ import {
   boundsContain
 } from '../modules/maps/geo'
 import { buildMapDataUrl as buildMapDataUrlFor, mbtilesMetadataUrl } from '../modules/maps/mapFiles'
+import { buildMapTitles } from '../modules/maps/mapTitles'
 import { loadMapSource } from '../modules/maps/mapSources'
 import {
   emptyGeoJSON,
@@ -491,22 +498,32 @@ watch(selectedMap, (map) => {
 })
 const showInfo = ref(false)
 const showTools = ref(false)
+// Layers and tools share the right-hand side: opening one closes the other.
+watch(showTools, (open) => { if (open) showLayers.value = false })
+watch(showLayers, (open) => { if (open) showTools.value = false })
+
+const catalogMaps = ref([])
+const mapTitles = computed(() => buildMapTitles(maps.value.map((m) => m.filename), catalogMaps.value, locale.value))
+const mapTitle = (filename) => mapTitles.value.get(filename) || filename
+const sortedMaps = computed(() => [...maps.value].sort((a, b) =>
+  mapTitle(a.filename).localeCompare(mapTitle(b.filename), locale.value)))
 const renderMode = ref('unknown')
 const layerVisibility = ref(defaultLayerVisibility())
 
 const layerToggles = [
-  { group: 'water', icon: '💧', labelKey: 'maps.layers.water' },
-  { group: 'landuse', icon: '🌳', labelKey: 'maps.layers.landuse' },
-  { group: 'park', icon: '🌲', labelKey: 'maps.layers.park' },
-  { group: 'building', icon: '🏢', labelKey: 'maps.layers.building' },
-  { group: 'road', icon: '🛣️', labelKey: 'maps.layers.road' },
-  { group: 'railway', icon: '🚂', labelKey: 'maps.layers.railway' },
-  { group: 'boundary', icon: '🗺️', labelKey: 'maps.layers.boundary' },
-  { group: 'labels', icon: '🔤', labelKey: 'maps.layers.labels' }
+  { group: 'water', labelKey: 'maps.layers.water' },
+  { group: 'landuse', labelKey: 'maps.layers.landuse' },
+  { group: 'park', labelKey: 'maps.layers.park' },
+  { group: 'building', labelKey: 'maps.layers.building' },
+  { group: 'road', labelKey: 'maps.layers.road' },
+  { group: 'railway', labelKey: 'maps.layers.railway' },
+  { group: 'boundary', labelKey: 'maps.layers.boundary' },
+  { group: 'labels', labelKey: 'maps.layers.labels' }
 ]
 
 // Saving POI files is admin-gated server-side (PUT /api/poi is protected);
 // hide the save/create/edit affordances for guests. Reactive on auth state.
+const authState = useAuthState()
 const canEdit = computed(() => !isAdminLocked())
 // FlatGeobuf (.fgb) files are shown but cannot be saved back; only GeoJSON can.
 const selectedPoiEditable = computed(() => !selectedPoiFile.value || isEditablePoiFile(selectedPoiFile.value))
@@ -588,6 +605,7 @@ const placeActive = ref(-1)
 let flyToNextTarget = false
 const placeSearch = createPlaceSearch({
   request: (q, { signal }) => apiService.search(q, { limit: PLACE_SEARCH_LIMIT, kinds: PLACE_SEARCH_KINDS, signal }),
+  mapTitle,
   onState: (state) => {
     placeState.value = state
     placeActive.value = state.results.length ? 0 : -1
@@ -616,6 +634,7 @@ let copiedTimer = null
 let userMovedMap = false
 // True once the current map instance fired 'load'; overlay sources can only be added after that.
 let mapReady = false
+let unmounted = false
 
 const locationState = useLocationState()
 
@@ -869,9 +888,9 @@ const featureLabel = (feature) => {
 
 const featureIcon = (feature) => {
   const type = feature?.geometry?.type || ''
-  if (type.includes('LineString')) return '〰️'
-  if (type.includes('Polygon')) return '⬠'
-  return '📍'
+  if (type.includes('LineString')) return 'route'
+  if (type.includes('Polygon')) return 'area'
+  return 'pin'
 }
 
 const buildPopupContent = (lngLat, feature) => {
@@ -1467,7 +1486,7 @@ const initializeMap = async () => {
     mapInstance = map
 
     map.addControl(new maplibregl.NavigationControl(), 'top-right')
-    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right')
+    map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left')
 
     map.on('click', onMapClick)
     map.on('mousemove', onPointerMove)
@@ -1599,11 +1618,18 @@ onMounted(async () => {
   recorder.setListeners({ onChange: setTrackData, onFix: onTrackFix })
   if (!trackState.recording && !finishedTrack.value) recorder.recover()
 
+  // Only used for nicer map names, so a missing catalog is not an error.
+  apiService.getCuratedContent()
+    .then(({ data }) => { catalogMaps.value = data?.items?.maps || [] })
+    .catch(() => {})
   await loadMaps()
   await applyRouteQuery(route.query)
+  // The user may have left the page while the list loaded.
+  if (!unmounted && !selectedMap.value && !mapError.value && maps.value.length === 1) selectMap(maps.value[0])
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   placeSearch.cancel()
   recorder.setListeners({})
   if (copiedTimer) clearTimeout(copiedTimer)
@@ -1670,11 +1696,14 @@ onBeforeUnmount(() => {
   cursor: pointer;
   font-size: 1rem;
   z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 
 .overlay-content {
-  padding: 0.85rem;
-  padding-top: 2.8rem;
+  padding: 0.6rem 0.85rem 0.85rem;
   max-height: calc(100vh - 220px);
   overflow: auto;
 }
@@ -1695,13 +1724,20 @@ onBeforeUnmount(() => {
   right: auto;
 }
 
+/* The panel title shares its row with the close button. */
 .overlay-content h3 {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
   margin: 0 0 0.6rem 0;
+  padding-right: 2.6rem;
+  overflow-wrap: anywhere;
   color: var(--text);
   font-size: 0.95rem;
 }
 
 .overlay-meta {
+  overflow-wrap: anywhere;
   margin: 0.35rem 0;
   font-size: 0.82rem;
   color: var(--text-muted);
@@ -1764,7 +1800,9 @@ onBeforeUnmount(() => {
 }
 
 .tool-btn {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   width: 100%;
   padding: 0.45rem 0.7rem;
   background: var(--surface);
@@ -2055,18 +2093,6 @@ onBeforeUnmount(() => {
   font-size: 0.9rem;
 }
 
-.empty-state {
-  color: var(--text-faint);
-  font-style: italic;
-  text-align: center;
-  padding: 0.8rem;
-}
-
-.empty-state a {
-  color: var(--accent-text);
-  text-decoration: none;
-}
-
 .status-state,
 .error-state {
   padding: 0.7rem;
@@ -2098,10 +2124,45 @@ onBeforeUnmount(() => {
   z-index: 6;
 }
 
+.no-maps {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 24rem;
+  padding: 1.5rem;
+  text-align: center;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.no-maps h3,
+.no-maps p {
+  margin: 0;
+}
+
+.no-maps h3 {
+  color: var(--text);
+}
+
+.no-maps-action {
+  padding: 0.55rem 1.1rem;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Keep the scale bar clear of the info button and the coordinate bar. */
+.map-canvas :deep(.maplibregl-ctrl-bottom-left) {
+  left: 4rem;
+  bottom: 2.6rem;
+}
+
 .map-note {
   position: absolute;
   left: 0.8rem;
-  right: 0.8rem;
   bottom: 0.6rem;
   margin: 0;
   z-index: 7;
@@ -2163,11 +2224,6 @@ onBeforeUnmount(() => {
   color: var(--success);
   margin-left: 0.35rem;
   font-family: inherit;
-}
-
-.map-note-mode {
-  flex: 1;
-  min-width: 0;
 }
 
 .goto-row,
@@ -2361,18 +2417,12 @@ button.poi-list-name:hover {
   }
 
   .overlay-content {
-    padding: 0.75rem;
-    padding-top: 2.7rem;
+    padding: 0.6rem 0.75rem 0.75rem;
   }
 
   .map-note {
     font-size: 0.76rem;
     padding: 0.2rem 0.45rem;
-  }
-
-  /* Keep the status bar to one line so it never grows under the overlays. */
-  .map-note-mode {
-    display: none;
   }
 }
 </style>
