@@ -18,6 +18,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 
 ### Fixed
 - URL downloads: an address that leads to a web page, or to a file type Fyr has no folder for, now fails with an explanation. Before, it was reported as completed while the file stayed hidden in `inbox/`, and a web page named `.zim` showed up as a book.
+- Search indexes: deleting a book's or map's index at the moment the background indexer picked that file could bring the index back. It now stays deleted until a build is requested.
 
 ### Security
 - Updated axios to 1.23.0, which fixes a high-severity advisory (GHSA-6746-99mh-37fc).
