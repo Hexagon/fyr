@@ -59,6 +59,8 @@ The lists below cover the changes since 1.0.0-beta.5. Earlier changes are under 
 - fyr.guide: new screenshots of the Maps page with the current buttons and panels.
 
 ### Fixed
+- Assistant: answers no longer show citations such as `[2]` for sources that do not exist. The model is told exactly which sources there are, does not see citations from earlier answers, and numbers it still makes up are removed from the answer.
+- Assistant: **Use library** no longer lists articles that only share a single word with a longer question. If nothing matches well enough, it says that no passages were found.
 - User Manual: the upgrade guide says that a Raspberry Pi 4 or older, and PCs without AVX2, need the `legacy` image.
 - Assistant: questions in English or Swedish are answered in the same language more reliably, also when the library sources or earlier answers are in the other one.
 - Search in EPUB books no longer matches HTML code, and finds phrases that contain bold or italic text. In Markdown, phrases that continue on the next line are found.

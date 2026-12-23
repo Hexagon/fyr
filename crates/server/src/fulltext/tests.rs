@@ -566,9 +566,10 @@ fn retrieval_prefers_full_text_hits_over_title_matches() {
     };
     let prompt = "Where were the kings crowned? Uppsala cathedral?";
 
-    // Without an index: the title prefix "Kings" wins, which does not answer.
+    // Without an index only the title prefix "Kings" matches. One word of
+    // the question is not enough to be a source.
     let by_title = retrieve_with_index(&fx.settings.books_dir, None, prompt, 4, &limits);
-    assert_eq!(by_title[0].zim_path.as_deref(), Some("Kings_of_Sweden"));
+    assert!(by_title.is_empty(), "{by_title:#?}");
 
     fx.run("wiki.zim");
     let index_dir = fx.settings.index_dir.clone();
@@ -578,11 +579,16 @@ fn retrieval_prefers_full_text_hits_over_title_matches() {
     assert!(by_text[0].text.contains("crowned in Uppsala Cathedral"));
     assert_eq!(by_text[0].link(), "/books?file=wiki.zim&path=Coronation");
 
-    // With more slots, title fallbacks still fill in after the FTS hits.
+    // With more slots, other articles still need more than one word in common.
     let roomy = RetrievalLimits { max_zim_articles_per_archive: 6, ..limits.clone() };
-    let both = retrieve_with_index(&fx.settings.books_dir, Some(&index_dir), prompt, 4, &roomy);
-    let found: HashSet<_> = both.iter().filter_map(|p| p.zim_path.as_deref()).collect();
-    assert!(found.contains("Coronation") && found.contains("Kings_of_Sweden"), "{found:?}");
+    let paths = |prompt: &str| -> HashSet<String> {
+        retrieve_with_index(&fx.settings.books_dir, Some(&index_dir), prompt, 4, &roomy)
+            .into_iter()
+            .filter_map(|p| p.zim_path)
+            .collect()
+    };
+    assert_eq!(paths(prompt), HashSet::from(["Coronation".to_string()]));
+    assert!(paths("kings of Sweden").contains("Kings_of_Sweden"));
 
     // An exhausted time budget yields nothing rather than blocking.
     let none = RetrievalLimits { time_budget: Duration::ZERO, ..limits };

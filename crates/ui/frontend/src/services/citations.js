@@ -3,7 +3,7 @@
 // The server emits a `sources` SSE event with `[{ n, title, source, link }]`
 // before the answer tokens. The model is told to cite sources inline as
 // `[n]`; `linkCitations` turns those markers into in-app links to the Books
-// reader while leaving code spans and unknown numbers untouched.
+// reader, leaves code spans untouched and removes numbers without a source.
 
 import { t } from '../i18n/index.js'
 
@@ -53,34 +53,21 @@ export const parseSourcesEvent = (data) => {
 // `[1]`, `[1, 2]`, `[1;3]` — but not markdown links `[1](...)` or reference
 // definitions `[1]: ...`.
 const CITATION_PATTERN = /\[(\d{1,2}(?:\s*[,;]\s*\d{1,2})*)\](?![(:])/g
+// The same with the space before it, optionally alone in parentheses, so that
+// removing it leaves no gap or `()`.
+const REMOVABLE_PATTERN = /[ \t]*(?:\(\s*\[(\d{1,2}(?:\s*[,;]\s*\d{1,2})*)\]\s*\)|\[(\d{1,2}(?:\s*[,;]\s*\d{1,2})*)\](?![(:]))/g
+// The server never sends more sources than this (`MAX_SOURCES_LIMIT`).
+const MAX_SERVER_SOURCES = 8
 
-const renderCitationGroup = (numbers, byNumber) => numbers
-  .map((n) => {
-    const source = byNumber.get(n)
-    if (!source) return `[${n}]`
-    const label = `&#91;${n}&#93;`
-    const title = escapeHtml(source.source ? `${source.title} — ${source.source}` : source.title)
-    if (!source.link) {
-      return `<span class="citation" data-citation="${n}" title="${title}">${label}</span>`
-    }
-    return `<a class="citation" href="${escapeHtml(source.link)}" data-citation="${n}" title="${title}">${label}</a>`
-  })
-  .join('')
+const parseGroup = (group) => group.split(/[,;]/).map((part) => Number(part.trim()))
 
-const linkCitationsInText = (text, byNumber) => text.replace(CITATION_PATTERN, (match, group) => {
-  const numbers = group.split(/[,;]/).map((part) => Number(part.trim()))
-  if (!numbers.some((n) => byNumber.has(n))) return match
-  return renderCitationGroup(numbers, byNumber)
-})
+// `[0, 1]` and `[10, 20]` are intervals, not citations.
+const looksLikeCitation = (numbers) => numbers.every((n) => n > 0)
+  && (numbers.length === 1 || numbers.every((n) => n <= MAX_SERVER_SOURCES))
 
-// Replace `[n]` citations in markdown with links to their sources. Fenced code
-// blocks and inline code spans are left alone.
-export const linkCitations = (markdown, sources) => {
-  const text = String(markdown ?? '')
-  const list = normalizeSources(sources)
-  if (!list.length || !text.includes('[')) return text
-  const byNumber = new Map(list.map((source) => [source.n, source]))
-
+// Apply `transform` to the prose of a markdown text, leaving fenced code
+// blocks and inline code spans alone.
+const mapProse = (text, transform) => {
   let inFence = false
   let fenceMarker = ''
   return text
@@ -100,10 +87,60 @@ export const linkCitations = (markdown, sources) => {
       // Alternate between prose and inline code spans.
       return line
         .split(/(`+[^`]*`+)/)
-        .map((part, index) => (index % 2 === 1 ? part : linkCitationsInText(part, byNumber)))
+        .map((part, index) => (index % 2 === 1 ? part : transform(part)))
         .join('')
     })
     .join('\n')
+}
+
+const removeCitations = (markdown, isKnown) => {
+  const text = String(markdown ?? '')
+  if (!text.includes('[')) return text
+  return mapProse(text, (part) => part.replace(REMOVABLE_PATTERN, (match, inParens, plain) => {
+    const group = inParens ?? plain
+    const numbers = parseGroup(group)
+    const known = numbers.filter(isKnown)
+    if (known.length === numbers.length) return match
+    if (known.length) return match.replace(`[${group}]`, `[${known.join(', ')}]`)
+    return looksLikeCitation(numbers) ? '' : match
+  }))
+}
+
+// Remove citations of sources that do not exist. Small models invent numbers.
+// Only answers given with the library on have a source list (possibly empty);
+// anything else is returned unchanged.
+export const dropUnknownCitations = (markdown, sources) => {
+  if (!Array.isArray(sources)) return String(markdown ?? '')
+  const known = new Set(normalizeSources(sources).map((source) => source.n))
+  return removeCitations(markdown, (n) => known.has(n))
+}
+
+// An earlier answer as conversation history: its numbers refer to that
+// answer's sources, so the model must not see them next to a new list.
+export const withoutCitations = (markdown, sources) => (
+  Array.isArray(sources) ? removeCitations(markdown, () => false) : String(markdown ?? '')
+)
+
+const renderCitation = (source) => {
+  const { n } = source
+  const label = `&#91;${n}&#93;`
+  const title = escapeHtml(source.source ? `${source.title} — ${source.source}` : source.title)
+  if (!source.link) {
+    return `<span class="citation" data-citation="${n}" title="${title}">${label}</span>`
+  }
+  return `<a class="citation" href="${escapeHtml(source.link)}" data-citation="${n}" title="${title}">${label}</a>`
+}
+
+// Replace `[n]` citations in markdown with links to their sources and remove
+// citations of sources that do not exist.
+export const linkCitations = (markdown, sources) => {
+  const text = dropUnknownCitations(markdown, sources)
+  const byNumber = new Map(normalizeSources(sources).map((source) => [source.n, source]))
+  if (!byNumber.size || !text.includes('[')) return text
+  return mapProse(text, (part) => part.replace(CITATION_PATTERN, (match, group) => {
+    const numbers = parseGroup(group)
+    return numbers.every((n) => byNumber.has(n)) ? numbers.map((n) => renderCitation(byNumber.get(n))).join('') : match
+  }))
 }
 
 // Numbers cited in an answer (ignoring code), e.g. to highlight used sources.

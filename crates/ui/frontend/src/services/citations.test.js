@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { citedNumbers, linkCitations, normalizeSources, parseSourcesEvent } from './citations.js'
+import { citedNumbers, dropUnknownCitations, linkCitations, normalizeSources, parseSourcesEvent, withoutCitations } from './citations.js'
 
 const sources = [
   { n: 1, title: 'Gustav Vasa', source: 'wikipedia_sv.zim', link: '/books?file=wikipedia_sv.zim&path=Gustav_Vasa' },
@@ -59,12 +59,12 @@ describe('linkCitations', () => {
     expect(out).not.toContain('[1]')
   })
 
-  it('splits grouped citations and leaves unknown numbers as text', () => {
+  it('splits grouped citations and removes unknown numbers', () => {
     const out = linkCitations('See [1, 2] and [1;7] but not [9].', sources)
     expect((out.match(/data-citation="1"/g) || []).length).toBe(2)
     expect(out).toContain('data-citation="2"')
-    expect(out).toContain('[7]')
-    expect(out).toContain('[9]')
+    expect(out).not.toContain('7')
+    expect(out.endsWith(' but not.')).toBe(true)
   })
 
   it('ignores markdown links, reference definitions and code', () => {
@@ -87,8 +87,8 @@ describe('linkCitations', () => {
     expect(lines[6]).toContain('data-citation="1"')
   })
 
-  it('returns text unchanged without sources', () => {
-    expect(linkCitations('Answer [1].', [])).toBe('Answer [1].')
+  it('returns text unchanged when the library was not used', () => {
+    expect(linkCitations('Answer [1].', null)).toBe('Answer [1].')
     expect(linkCitations(null, sources)).toBe('')
   })
 
@@ -100,6 +100,35 @@ describe('linkCitations', () => {
 
   it('handles partial streamed citations', () => {
     expect(linkCitations('Streaming [1', sources)).toBe('Streaming [1')
+  })
+})
+
+describe('dropUnknownCitations', () => {
+  const one = [sources[0]]
+
+  it('removes invented citations without leaving gaps', () => {
+    expect(dropUnknownCitations('Ice melts [2]. Water flows [1][2], then ([3]) stops [2, 3].', one))
+      .toBe('Ice melts. Water flows [1], then stops.')
+    expect(dropUnknownCitations('Both [1, 2] agree.', one)).toBe('Both [1] agree.')
+    expect(dropUnknownCitations('No sources at all [1].', [])).toBe('No sources at all.')
+  })
+
+  it('keeps code, links and intervals', () => {
+    for (const text of ['`arr[2]`', '```\nx[2]\n```', '[2](http://example.com)', 'x in [0, 2]', 'from [10, 20]']) {
+      expect(dropUnknownCitations(text, one)).toBe(text)
+    }
+  })
+
+  it('leaves answers given without the library alone', () => {
+    expect(dropUnknownCitations('Item [2]', null)).toBe('Item [2]')
+    expect(dropUnknownCitations(undefined, null)).toBe('')
+  })
+})
+
+describe('withoutCitations', () => {
+  it('removes every citation from answers that had sources', () => {
+    expect(withoutCitations('Vasa was king [1]. See `a[1]` [2].', sources)).toBe('Vasa was king. See `a[1]`.')
+    expect(withoutCitations('Item [1]', null)).toBe('Item [1]')
   })
 })
 
