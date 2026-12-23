@@ -34,10 +34,14 @@ Your maps, books, models and settings are used as they are. Take a backup first 
 - To search inside the articles of a very large archive, such as the full Wikipedia, press **Build index** in Content Manager. It takes hours on a small computer and several GB of disk. Titles are searchable right away.
 - Search finds PDFs by title only, and the assistant does not read them. Text inside a PDF is searched once you open it.
 - Reading positions and bookmarks stay in each browser. Move them to another device with **Move reading progress**.
+- A search stops after about 1.5 seconds, so in a large library it can miss matches. The page tells you when that happens. Search times have not been measured on a Raspberry Pi yet; expect it more often there.
+- The assistant cites its sources less often than in the betas, and rarely in follow-up questions. The library passages it was given are still listed under the answer.
 - Small AI models make mistakes, and the smallest one writes poor Swedish. Check important answers against the sources.
 - Memory figures are measured on ordinary PCs; there are none for Raspberry Pi yet.
 
-The lists below cover the changes since 1.0.0-beta.5. Earlier changes are under each beta.
+The changes are listed under each release candidate and beta below.
+
+## [1.0.0-rc.0] - 2026-12-23
 
 ### Added
 - Content Manager: Wikipedia (Swedish and English), the WikiMed medical encyclopedia and post-disaster handbooks download straight from the catalog. Fyr finds the newest Kiwix edition, shows its size and the free disk space before anything is downloaded, and verifies the checksum when Kiwix publishes one.
