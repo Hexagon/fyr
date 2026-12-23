@@ -634,6 +634,7 @@ let copiedTimer = null
 let userMovedMap = false
 // True once the current map instance fired 'load'; overlay sources can only be added after that.
 let mapReady = false
+let unmounted = false
 
 const locationState = useLocationState()
 
@@ -1623,10 +1624,12 @@ onMounted(async () => {
     .catch(() => {})
   await loadMaps()
   await applyRouteQuery(route.query)
-  if (!selectedMap.value && !mapError.value && maps.value.length === 1) selectMap(maps.value[0])
+  // The user may have left the page while the list loaded.
+  if (!unmounted && !selectedMap.value && !mapError.value && maps.value.length === 1) selectMap(maps.value[0])
 })
 
 onBeforeUnmount(() => {
+  unmounted = true
   placeSearch.cancel()
   recorder.setListeners({})
   if (copiedTimer) clearTimeout(copiedTimer)
