@@ -76,6 +76,15 @@ describe('style builders', () => {
     expect(Array.isArray(major.filter)).toBe(true)
   })
 
+  it('draws ferry routes as their own dashed line, not as roads', () => {
+    const { layers } = buildVectorLayers(['roads'])
+    const byId = Object.fromEntries(layers.map((l) => [l.id, l]))
+    const ferry = byId['ferry-layer']
+    expect(ferry.paint['line-dasharray']).toBeDefined()
+    expect(byId['road-any-layer'].filter).toContainEqual(['none', ferry.filter[2]])
+    expect(layerGroups.road).toContain('ferry-layer')
+  })
+
   it('builds overlay layers bound to their sources', () => {
     expect(buildMeasureLayers().map((l) => l.source)).toEqual(['measure-source', 'measure-source'])
     expect(buildPoiLayers('x').every((l) => l.source === 'x')).toBe(true)

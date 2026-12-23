@@ -55,19 +55,25 @@ export const getPmtilesDiagnostics = async (url, PMTilesImpl = PMTiles) => {
     maxZoom: header.maxZoom,
     vectorLayers
   })
-  return { header, vectorLayers }
+  return { header, vectorLayers, attribution: metadata?.attribution }
 }
+
+// The credit an archive carries (OpenStreetMap maps must show one). MapLibre
+// sanitizes the HTML before it is shown.
+const attributionOption = (attribution) =>
+  (typeof attribution === 'string' && attribution.trim() ? { attribution } : {})
 
 // PMTiles tile type 6 is MapLibre Tile (MLT); MapLibre must be told to decode it.
 const PMTILES_MLT = 6
 
-const tryVector = (map, pmtilesUrl, header, availableLayers, labelLanguage) => {
+const tryVector = (map, pmtilesUrl, header, availableLayers, labelLanguage, attribution) => {
   try {
     const source = {
       type: 'vector',
       url: pmtilesUrl,
       minzoom: header?.minZoom ?? 0,
-      maxzoom: header?.maxZoom ?? 28
+      maxzoom: header?.maxZoom ?? 28,
+      ...attributionOption(attribution)
     }
     if (header?.tileType === PMTILES_MLT) source.encoding = 'mlt'
     map.addSource(MAP_SOURCE_ID, source)
@@ -79,14 +85,15 @@ const tryVector = (map, pmtilesUrl, header, availableLayers, labelLanguage) => {
   }
 }
 
-const tryRaster = (map, pmtilesUrl, header) => {
+const tryRaster = (map, pmtilesUrl, header, attribution) => {
   try {
     map.addSource(MAP_SOURCE_ID, {
       type: 'raster',
       url: pmtilesUrl,
       tileSize: 256,
       minzoom: header?.minZoom ?? 0,
-      maxzoom: header?.maxZoom ?? 22
+      maxzoom: header?.maxZoom ?? 22,
+      ...attributionOption(attribution)
     })
     addRasterLayer(map)
     return 'raster'
@@ -125,11 +132,11 @@ const loadMbtiles = async (map, filename, fetchImpl, labelLanguage) => {
     const tileUrl = mbtilesTileUrl(filename)
 
     if (isVectorTileFormat(tileFormat)) {
-      map.addSource(MAP_SOURCE_ID, { type: 'vector', tiles: [tileUrl], ...mbtilesZoomRange(meta, true) })
+      map.addSource(MAP_SOURCE_ID, { type: 'vector', tiles: [tileUrl], ...mbtilesZoomRange(meta, true), ...attributionOption(meta?.attribution) })
       addVectorLayers(map, parseMbtilesVectorLayers(meta), labelLanguage)
       return 'vector'
     }
-    map.addSource(MAP_SOURCE_ID, { type: 'raster', tiles: [tileUrl], tileSize: 256, ...mbtilesZoomRange(meta, false) })
+    map.addSource(MAP_SOURCE_ID, { type: 'raster', tiles: [tileUrl], tileSize: 256, ...mbtilesZoomRange(meta, false), ...attributionOption(meta?.attribution) })
     addRasterLayer(map)
     return 'raster'
   } catch (error) {
@@ -158,20 +165,22 @@ export const loadMapSource = async (map, filename, {
   let header = null
   let vectorLayers = []
   let tileType = null
+  let attribution
   try {
     const d = await diagnostics(rawUrl)
     header = d.header
     vectorLayers = d.vectorLayers
     tileType = d.header?.tileType
+    attribution = d.attribution
   } catch (diagError) {
     console.warn(`PMTiles diagnostics failed, using fallback loading: ${diagError.message}`)
   }
 
   if (tileType === 1 || tileType === 6) {
-    return tryVector(map, pmtilesUrl, header, vectorLayers, labelLanguage) || tryRaster(map, pmtilesUrl, header)
+    return tryVector(map, pmtilesUrl, header, vectorLayers, labelLanguage, attribution) || tryRaster(map, pmtilesUrl, header, attribution)
   }
   if (tileType >= 2 && tileType <= 5) {
-    return tryRaster(map, pmtilesUrl, header) || tryVector(map, pmtilesUrl, header, vectorLayers, labelLanguage)
+    return tryRaster(map, pmtilesUrl, header, attribution) || tryVector(map, pmtilesUrl, header, vectorLayers, labelLanguage, attribution)
   }
-  return tryVector(map, pmtilesUrl, header, vectorLayers, labelLanguage) || tryRaster(map, pmtilesUrl, header)
+  return tryVector(map, pmtilesUrl, header, vectorLayers, labelLanguage, attribution) || tryRaster(map, pmtilesUrl, header, attribution)
 }

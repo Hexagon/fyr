@@ -55,11 +55,14 @@ The lists below cover the changes since 1.0.0-beta.5. Earlier changes are under 
 - URL downloads use the file name announced by the server when the address has none (for example `/ebooks/1342`).
 - Docker images are started and checked on amd64 and arm64 before they are published.
 - fyr.guide is built with [ombryt](https://ombryt.56k.guru). Addresses, section links and design are the same.
+- fyr.guide: new screenshots of the Maps page with the current buttons and panels.
 
 ### Fixed
 - User Manual: the upgrade guide says that a Raspberry Pi 4 or older, and PCs without AVX2, need the `legacy` image.
 - Assistant: questions in English or Swedish are answered in the same language more reliably, also when the library sources or earlier answers are in the other one.
 - Maps: the scale bar and the map credits are no longer hidden behind other controls.
+- Maps: ferry routes are drawn as thin dashed lines on the water instead of as roads.
+- Maps: the credit stored in the map file, such as "© OpenStreetMap", is shown on the map. Before, only the map renderer was named.
 - URL downloads: an address that leads to a web page, or to a file type Fyr has no folder for, now fails with an explanation. Before, it was reported as completed while the file stayed hidden in `inbox/`, and a web page named `.zim` showed up as a book.
 - Search indexes: deleting a book's or map's index at the moment the background indexer picked that file could bring the index back. It now stays deleted until a build is requested.
 
