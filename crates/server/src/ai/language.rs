@@ -81,10 +81,7 @@ fn detect(text: &str) -> Option<Language> {
 /// `prompt` followed by a reminder of the language to answer in, or `prompt`
 /// itself when the language is unclear or the user asked for one. A question
 /// without telling words ("Gustav Vasa?") follows the user's latest clear one.
-///
-/// `cite` adds a request to cite the library sources. Small models forget the
-/// one in the system block, and earlier answers no longer show how it is done.
-pub fn with_answer_language(prompt: &str, history: &[(String, String)], cite: bool) -> String {
+pub fn with_answer_language(prompt: &str, history: &[(String, String)]) -> String {
     let mut turns = std::iter::once(prompt).chain(
         history.iter().rev().filter(|(role, _)| role != "assistant").map(|(_, text)| text.as_str()),
     );
@@ -93,14 +90,11 @@ pub fn with_answer_language(prompt: &str, history: &[(String, String)], cite: bo
     }
     // A long question of unclear language must not inherit one.
     let language = if words(prompt).len() > LONG_PROMPT_WORDS { detect(prompt) } else { turns.find_map(detect) };
-    let reminder = match (language, cite) {
-        (Some(Language::English), false) => "(Answer in English.)",
-        (Some(Language::English), true) => "(Answer in English. Cite the sources you use like this: [1].)",
-        (Some(Language::Swedish), false) => "(Svara på svenska.)",
-        (Some(Language::Swedish), true) => "(Svara på svenska. Ange källorna du använder så här: [1].)",
-        (None, _) => return prompt.to_string(),
-    };
-    format!("{}\n\n{reminder}", prompt.trim_end())
+    match language {
+        Some(Language::English) => format!("{}\n\n(Answer in English.)", prompt.trim_end()),
+        Some(Language::Swedish) => format!("{}\n\n(Svara på svenska.)", prompt.trim_end()),
+        None => prompt.to_string(),
+    }
 }
 
 #[cfg(test)]
@@ -136,21 +130,14 @@ mod tests {
         assert_eq!(detect(&swedish), Some(Language::Swedish));
         let history = [("user".to_string(), "Hur mår du?".to_string())];
         let prompt = format!("Summarize: {swedish}");
-        assert_eq!(with_answer_language(&prompt, &history, false), prompt);
+        assert_eq!(with_answer_language(&prompt, &history), prompt);
     }
 
     #[test]
     fn the_reminder_follows_the_question() {
-        assert_eq!(with_answer_language("How do glaciers melt?\n", &[], false), "How do glaciers melt?\n\n(Answer in English.)");
-        assert_eq!(with_answer_language("Hur smälter is?", &[], false), "Hur smälter is?\n\n(Svara på svenska.)");
-        assert_eq!(with_answer_language("Wie schmilzt Eis?", &[], false), "Wie schmilzt Eis?");
-    }
-
-    #[test]
-    fn answers_with_sources_are_asked_to_cite() {
-        assert!(with_answer_language("How do glaciers melt?", &[], true).ends_with("(Answer in English. Cite the sources you use like this: [1].)"));
-        assert!(with_answer_language("Hur smälter is?", &[], true).ends_with("(Svara på svenska. Ange källorna du använder så här: [1].)"));
-        assert_eq!(with_answer_language("Wie schmilzt Eis?", &[], true), "Wie schmilzt Eis?");
+        assert_eq!(with_answer_language("How do glaciers melt?\n", &[]), "How do glaciers melt?\n\n(Answer in English.)");
+        assert_eq!(with_answer_language("Hur smälter is?", &[]), "Hur smälter is?\n\n(Svara på svenska.)");
+        assert_eq!(with_answer_language("Wie schmilzt Eis?", &[]), "Wie schmilzt Eis?");
     }
 
     #[test]
@@ -162,13 +149,13 @@ mod tests {
             turn("user", "How do glaciers melt?"),
             turn("assistant", "De smälter när det är varmt."),
         ];
-        assert!(with_answer_language("Greenland?", &history, false).ends_with("(Answer in English.)"));
-        assert!(with_answer_language("Och på Grönland?", &history, false).ends_with("(Svara på svenska.)"));
+        assert!(with_answer_language("Greenland?", &history).ends_with("(Answer in English.)"));
+        assert!(with_answer_language("Och på Grönland?", &history).ends_with("(Svara på svenska.)"));
 
         for prompt in ["Can you answer in Swedish?", "Translate this: hej", "Vad heter glaciär på engelska?"] {
-            assert_eq!(with_answer_language(prompt, &history, false), prompt);
+            assert_eq!(with_answer_language(prompt, &history), prompt);
         }
         let asked = [turn("user", "Please answer in Swedish from now on"), turn("assistant", "Visst!")];
-        assert_eq!(with_answer_language("How do glaciers melt?", &asked, false), "How do glaciers melt?");
+        assert_eq!(with_answer_language("How do glaciers melt?", &asked), "How do glaciers melt?");
     }
 }

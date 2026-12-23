@@ -410,8 +410,7 @@ impl ModelManager {
             library,
         } = request;
         let input_budget = input_token_budget(num_ctx, max_tokens);
-        let has_sources = library.as_ref().is_some_and(|passages| !passages.is_empty());
-        let prompt = with_answer_language(&prompt, &history, has_sources);
+        let prompt = with_answer_language(&prompt, &history);
 
         // Tokenizing the candidate prompts is CPU work; keep it off the async
         // workers like the inference itself.
