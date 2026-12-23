@@ -22,6 +22,8 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - fyr.guide is built with [ombryt](https://ombryt.56k.guru). Addresses, section links and design are the same.
 
 ### Fixed
+- Assistant: answers no longer show citations such as `[2]` for sources that do not exist. The model is told exactly which sources there are, does not see citations from earlier answers, and numbers it still makes up are removed from the answer.
+- Assistant: **Use library** no longer lists articles that only share a single word with a longer question. If nothing matches well enough, it says that no passages were found.
 - Assistant: questions in English or Swedish are answered in the same language more reliably, also when the library sources or earlier answers are in the other one.
 - Maps: the scale bar and the map credits are no longer hidden behind other controls.
 - URL downloads: an address that leads to a web page, or to a file type Fyr has no folder for, now fails with an explanation. Before, it was reported as completed while the file stayed hidden in `inbox/`, and a web page named `.zim` showed up as a book.

@@ -168,7 +168,7 @@ import { useI18n } from 'vue-i18n'
 import { formatBytes } from '../i18n/index.js'
 import { apiService } from '../services/api'
 import { useAuthState, isAdminLocked } from '../services/auth'
-import { linkCitations, normalizeSources } from '../services/citations'
+import { dropUnknownCitations, linkCitations, normalizeSources, withoutCitations } from '../services/citations'
 import { copyText } from '../services/clipboard.js'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
@@ -225,7 +225,7 @@ let copiedTimer = null
 
 // Copy the answer as Markdown (without the thinking block).
 const copyAnswer = async (message) => {
-  if (!(await copyText(message.text))) return
+  if (!(await copyText(dropUnknownCitations(message.text, message.sources)))) return
   copiedMessageId.value = message.id
   clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => { copiedMessageId.value = null }, 1500)
@@ -431,7 +431,7 @@ const buildHistory = () => {
     m => !m.streaming && (m.role === 'user' || (m.role === 'assistant' && m.text?.trim()))
   )
   const recent = completedMessages.slice(-MAX_HISTORY_MESSAGES)
-  return recent.map(m => ({ role: m.role, text: m.text }))
+  return recent.map(m => ({ role: m.role, text: withoutCitations(m.text, m.sources) }))
 }
 
 const sendPrompt = () => {
@@ -593,8 +593,7 @@ const renderMarkdown = (text) => {
 
 // Assistant answers: link [n] citations to their library sources, then render.
 const renderAssistantMarkdown = (message) => {
-  const sources = Array.isArray(message.sources) ? message.sources : []
-  return renderMarkdown(linkCitations(message.text, sources))
+  return renderMarkdown(linkCitations(message.text, message.sources))
 }
 
 // Citation links live in v-html, so route them through the SPA router

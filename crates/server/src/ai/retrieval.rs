@@ -77,6 +77,18 @@ const STOP_WORDS: &[&str] = &[
     "dig", "oss", "er", "ni", "vi", "du", "ja", "nej",
 ];
 
+/// Words that shape a question rather than name its topic ("how does X work",
+/// "vad betyder X"). Ignored as long as the question has another keyword.
+const QUESTION_WORDS: &[&str] = &[
+    // English
+    "work", "works", "working", "mean", "means", "meaning", "happen", "happens", "happened", "take", "takes",
+    "long", "best", "better", "good", "called", "difference", "kind", "type", "important", "possible", "help",
+    // Swedish
+    "fungerar", "funkar", "betyder", "innebär", "händer", "hände", "tar", "lång", "långt", "långa", "bäst", "bästa",
+    "bra", "bättre", "kallas", "heter", "skillnad", "skillnaden", "viktig", "viktigt", "viktigaste", "hjälp",
+    "hjälper",
+];
+
 /// Hard limits for one retrieval run.
 #[derive(Debug, Clone)]
 pub struct RetrievalLimits {
@@ -233,7 +245,8 @@ fn word_tokens(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Lowercase keyword terms from a prompt, in first-occurrence order, without
-/// duplicates, stop words or tokens shorter than three characters.
+/// duplicates, stop words or tokens shorter than three characters. Question
+/// words only count when there is nothing else to look for.
 pub fn extract_keywords(prompt: &str) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -241,12 +254,17 @@ pub fn extract_keywords(prompt: &str) -> Vec<String> {
         let lower = token.to_lowercase();
         if is_keyword(&lower) && seen.insert(lower.clone()) {
             out.push(lower);
-            if out.len() >= MAX_KEYWORDS {
-                break;
-            }
         }
     }
+    if out.iter().any(|word| !is_question_word(word)) {
+        out.retain(|word| !is_question_word(word));
+    }
+    out.truncate(MAX_KEYWORDS);
     out
+}
+
+fn is_question_word(lower: &str) -> bool {
+    QUESTION_WORDS.contains(&lower)
 }
 
 /// Runs of adjacent keyword tokens (original case), e.g. "Who was Gustav
@@ -288,6 +306,7 @@ fn capitalize_first_only(word: &str) -> String {
 /// Sentence_case variants.
 pub fn title_candidates(prompt: &str) -> Vec<String> {
     let runs = keyword_runs(prompt);
+    let keywords = extract_keywords(prompt);
     let mut phrases: Vec<Vec<String>> = Vec::new();
     for size in (1..=3).rev() {
         for run in &runs {
@@ -295,6 +314,10 @@ pub fn title_candidates(prompt: &str) -> Vec<String> {
                 continue;
             }
             for window in run.windows(size) {
+                // "Long Island" is worth a lookup, "Long" on its own is not.
+                if size == 1 && !keywords.contains(&window[0].to_lowercase()) {
+                    continue;
+                }
                 phrases.push(window.to_vec());
             }
         }
@@ -708,8 +731,53 @@ fn pick_link_query(text: &str, keywords: &[String], bigrams: &[String]) -> Strin
         .unwrap_or_default()
 }
 
+/// `keywords` as distinct word stems, for counting how much of a question a
+/// text covers ("glaciers" and "glacier" are the same word).
+fn keyword_stems(keywords: &[String]) -> Vec<String> {
+    let mut stems: Vec<String> = Vec::new();
+    for keyword in keywords {
+        let folded = crate::search::fold(keyword);
+        let stem = crate::fulltext::light_stem(&folded).0.to_string();
+        if !stem.is_empty() && !stems.contains(&stem) {
+            stems.push(stem);
+        }
+    }
+    stems
+}
+
+/// How many of `stems` occur in `texts`, in any word form. Stems of at least
+/// four characters also match longer words ("vatten" in "vattenrening").
+fn covered_stems<'a>(stems: &[String], texts: impl Iterator<Item = &'a str>) -> usize {
+    let mut found = vec![false; stems.len()];
+    for text in texts {
+        let folded = crate::search::fold(text);
+        for token in word_tokens(&folded) {
+            let token_stem = crate::fulltext::light_stem(token).0;
+            for (stem, found) in stems.iter().zip(&mut found) {
+                *found = *found
+                    || token_stem == stem
+                    || (stem.chars().count() >= 4 && token.starts_with(stem.as_str()));
+            }
+        }
+    }
+    found.into_iter().filter(|f| *f).count()
+}
+
+/// Question words a source must cover, given how many there are (`total`)
+/// and how many the best source covers. One word is only enough for short
+/// questions nothing in the library matches better; otherwise "how do
+/// glaciers melt" would also cite the band Melt.
+fn required_coverage(total: usize, best: usize) -> usize {
+    if total <= 1 || (total == 2 && best <= 1) {
+        1
+    } else {
+        best.div_ceil(2).max(2)
+    }
+}
+
 /// Rank candidates, group them per document and build the top `limit`
-/// sources. Each source combines up to `max_paragraphs_per_source` of the
+/// sources. Documents that share too few words with the question are dropped
+/// (see [`required_coverage`]). Each source combines up to `max_paragraphs_per_source` of the
 /// document's best chunks (in document order), trimmed to `max_passage_chars`.
 pub fn select_passages(
     candidates: Vec<Candidate>,
@@ -731,7 +799,8 @@ pub fn select_passages(
         by_doc.entry(candidate.doc_key.clone()).or_default().push((score, candidate));
     }
 
-    let mut docs: Vec<(f64, usize, Vec<(f64, Candidate)>)> = doc_order
+    let stems = keyword_stems(keywords);
+    let mut docs: Vec<(f64, usize, usize, Vec<(f64, Candidate)>)> = doc_order
         .into_iter()
         .enumerate()
         .filter_map(|(index, key)| by_doc.remove(&key).map(|chunks| (index, chunks)))
@@ -741,9 +810,14 @@ pub fn select_passages(
             // Best chunk dominates; a second strong chunk adds a little.
             let doc_score = chunks.first().map(|c| c.0).unwrap_or(0.0)
                 + chunks.iter().skip(1).map(|c| c.0 * 0.25).sum::<f64>();
-            (doc_score, index, chunks)
+            let title = chunks.first().map(|c| c.1.title.as_str());
+            let covered = covered_stems(&stems, title.into_iter().chain(chunks.iter().map(|c| c.1.text.as_str())));
+            (doc_score, index, covered, chunks)
         })
         .collect();
+    let best = docs.iter().map(|doc| doc.2).max().unwrap_or(0);
+    let required = required_coverage(stems.len(), best);
+    docs.retain(|doc| doc.2 >= required);
     // Highest score first; ties keep discovery order for determinism.
     docs.sort_by(|a, b| {
         b.0.partial_cmp(&a.0)
@@ -753,7 +827,7 @@ pub fn select_passages(
 
     docs.into_iter()
         .take(limit)
-        .map(|(score, _, mut chunks)| {
+        .map(|(score, _, _, mut chunks)| {
             chunks.sort_by_key(|(_, c)| c.order);
             let first = chunks[0].1.clone();
             let joined = chunks
@@ -1463,6 +1537,41 @@ mod tests {
             &limits,
         );
         assert_eq!(one.len(), 1);
+    }
+
+    #[test]
+    fn question_words_only_count_when_nothing_else_does() {
+        assert_eq!(extract_keywords("How does photosynthesis work?"), vec!["photosynthesis"]);
+        assert_eq!(extract_keywords("Vad betyder fotosyntes?"), vec!["fotosyntes"]);
+        assert_eq!(extract_keywords("What is work?"), vec!["work"]);
+        let candidates = title_candidates("What is the best beach on Long Island?");
+        assert!(candidates.contains(&"Long_Island".to_string()));
+        assert!(!candidates.contains(&"Long".to_string()) && !candidates.contains(&"Best".to_string()));
+    }
+
+    #[test]
+    fn documents_matching_one_word_of_the_question_are_dropped() {
+        let titles = |prompt: &str, docs: &[(&str, &str)]| {
+            let candidates = docs.iter().map(|(title, text)| candidate(title, title, 1, text)).collect();
+            let mut titles: Vec<String> =
+                select_passages(candidates, &extract_keywords(prompt), &[], 4, &RetrievalLimits::default())
+                    .into_iter()
+                    .map(|p| p.title)
+                    .collect();
+            titles.sort();
+            titles
+        };
+        let band = ("Melt", "Melt is an album. Melt was released with the single Melt in 1993.");
+        let glacier = ("Glacier", "A glacier melts when the air above the ice is warm. Glaciers move.");
+        assert_eq!(titles("How do glaciers melt?", &[band, glacier]), ["Glacier"]);
+        // Nothing better: a short question keeps what there is, a longer one
+        // with a single matching word has no source.
+        assert_eq!(titles("How do glaciers melt?", &[band]), ["Melt"]);
+        assert!(titles("How do glaciers in Norway melt?", &[band]).is_empty());
+        // Word forms, compounds and accents count as the same word.
+        let swedish = ("Vattenrening", "Vattnet kokas. Vattenrening i hemmet tar bort bakterier.");
+        assert_eq!(titles("Hur renar man vatten från bakterier?", &[swedish]), ["Vattenrening"]);
+        assert_eq!(titles("Vasa?", &[("Gustav Vasa", "Gustav Vasa var kung.")]), ["Gustav Vasa"]);
     }
 
     #[test]
