@@ -35,6 +35,8 @@ cargo check -p server
 (cd docs/build && npm ci && npm run build)
 ```
 
+The docs build needs [ombryt](https://ombryt.56k.guru) 0.2.2 on the `PATH`: download a [release](https://github.com/Hexagon/ombryt/releases/tag/v0.2.2).
+
 ## 4. Documentation Update Rules
 
 When behavior changes, update docs in the same PR:
@@ -42,7 +44,7 @@ When behavior changes, update docs in the same PR:
 - Technical behavior: [docs/developer/DEVELOPER_MANUAL.md](docs/developer/DEVELOPER_MANUAL.md)
 - Onboarding/quickstart changes: [README.md](README.md)
 - Governance/policy updates: [AGENTS.md](AGENTS.md)
-- Website install flow updates: [docs/site/index.html](docs/site/index.html)
+- Website install flow updates: [docs/site/index.jinja](docs/site/index.jinja)
 
 ## 5. Scope and Licensing Notes
 

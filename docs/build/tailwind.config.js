@@ -1,15 +1,10 @@
-// Tailwind config for the fyr.guide static site (docs/site).
-// This mirrors the inline `tailwind.config` the landing page used with the
-// Tailwind Play CDN, so the prebuilt stylesheet renders identically.
+// Tailwind config for fyr.guide (docs/site); build-assets.js runs it.
 const path = require('path');
 
-const SITE = path.resolve(__dirname, '..', '..', 'site');
+const SITE = path.resolve(__dirname, '..', 'site').replace(/\\/g, '/');
 
 module.exports = {
-  content: [
-    path.join(SITE, '**', '*.html').replace(/\\/g, '/'),
-    path.join(__dirname, '**', '*.{js,html}').replace(/\\/g, '/'),
-  ],
+  content: [`${SITE}/**/*.{html,jinja,md}`],
   theme: {
     extend: {
       colors: {

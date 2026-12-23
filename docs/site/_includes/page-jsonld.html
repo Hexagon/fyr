@@ -1,0 +1,70 @@
+{#- JSON-LD for every page but the front page: the article or collection, the breadcrumb, and the steps of a guide
+    (its "## Step N: …" headings, each with the paragraph after it). -#}
+{%- set root = site.url -%}
+{%- set address = url | url(true) -%}
+{%- set crumbs = [{"name": "Home", "url": "/"}] -%}
+{%- if section and section.url != url %}{% set crumbs = crumbs + [{"name": section.title, "url": section.url}] %}{% endif -%}
+{%- set crumbs = crumbs + [{"name": crumb | default(h1), "url": url}] -%}
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {%- if published %}
+    {
+      "@type": {{ schemaType | default("TechArticle") | tojson }},
+      "headline": {{ headline | default(h1) | tojson }},
+      "description": {{ description | tojson }},
+      "url": {{ address | tojson }},
+      "mainEntityOfPage": {{ address | tojson }},
+      "image": {{ (root ~ "/img/og-image.jpg") | tojson }},
+      "inLanguage": "en",
+      "datePublished": {{ published | date | tojson }},
+      "dateModified": {{ updated | date | tojson }},
+      "author": { "@type": "Organization", "name": "Fyr Contributors", "url": {{ site.extra.repo | tojson }} },
+      "publisher": { "@id": "https://github.com/Hexagon#organization" },
+      "about": { "@id": {{ (root ~ "/#software") | tojson }} }
+    },
+    {%- else %}
+    {
+      "@type": "CollectionPage",
+      "name": {{ headline | tojson }},
+      {%- if collection %}
+      "hasPart": [
+        {%- for p in search.pages(collection, "order") %}
+        { "@type": "TechArticle", "headline": {{ p.h1 | tojson }}, "url": {{ p.url | url(true) | tojson }} }{{ "," if not loop.last }}
+        {%- endfor %}
+      ],
+      {%- endif %}
+      "url": {{ address | tojson }}
+    },
+    {%- endif %}
+    {%- if totalTime %}
+    {
+      "@type": "HowTo",
+      "name": {{ h1 | tojson }},
+      "description": {{ description | tojson }},
+      "totalTime": {{ totalTime | tojson }},
+      "step": [
+        {%- for step in toc if step.text is startingwith("Step ") %}
+        {%- set text = (content | split('<h2 id="' ~ step.id ~ '"') | last | split("<p>"))[1] | split("</p>") | first %}
+        {
+          "@type": "HowToStep",
+          "name": {{ step.text | tojson }},
+          "text": {{ text | plaintext | one_line | tojson }},
+          "url": {{ (address ~ "#" ~ step.id) | tojson }}
+        }{{ "," if not loop.last }}
+        {%- endfor %}
+      ]
+    },
+    {%- endif %}
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {%- for c in crumbs %}
+        { "@type": "ListItem", "position": {{ loop.index }}, "name": {{ c.name | tojson }}, "item": {{ c.url | url(true) | tojson }} }{{ "," if not loop.last }}
+        {%- endfor %}
+      ]
+    }
+  ]
+}
+    </script>

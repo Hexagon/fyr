@@ -102,9 +102,9 @@ jobs:
         working-directory: docs/build
         run: npm ci
 
-      - name: Build Docs
+      - name: Build Manuals
         working-directory: docs/build
-        run: npm run build
+        run: npm run build:manuals
 
   build-image:
     name: Build ${{ matrix.name }} Image

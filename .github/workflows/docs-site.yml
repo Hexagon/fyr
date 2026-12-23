@@ -5,6 +5,7 @@ on:
     branches:
       - main
     paths:
+      - "docs/ombryt.toml"
       - "docs/site/**"
       - "docs/build/**"
       - "docs/user/USER_MANUAL.md"
@@ -29,6 +30,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the manuals' dates come from git
 
       - name: Setup Pages
         id: pages
@@ -45,22 +48,20 @@ jobs:
         working-directory: docs/build
         run: npm ci
 
-      # Regenerate CSS, guide/manual pages, JSON-LD and sitemap so the deployed
-      # site always matches main (PR validation already enforces that the
-      # committed copy is fresh), then validate links/meta/JSON-LD.
-      - name: Build Site
-        working-directory: docs/build
-        run: npm run build:site
+      - name: Install ombryt
+        uses: Hexagon/ombryt@v0
+        with:
+          version: 0.2.2
 
-      - name: Check Site
+      # Builds docs/_site, then validates links, meta tags and JSON-LD.
+      - name: Build and Check Site
         working-directory: docs/build
-        run: node check-site.js
+        run: npm run check
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          # Points directly to your static files directory
-          path: docs/site
+          path: docs/_site
 
   deploy:
     name: Deploy to GitHub Pages

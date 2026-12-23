@@ -3,13 +3,14 @@
   "private": true,
   "scripts": {
     "build:manuals": "node build-manuals.js",
-    "build:site": "node build-site.js",
-    "build": "node build-manuals.js && node build-site.js",
-    "check": "node build-site.js --check && node check-site.js"
+    "build:assets": "node build-assets.js",
+    "build:site": "node build-assets.js && ombryt -C .. build --strict",
+    "build": "npm run build:manuals && npm run build:site",
+    "check": "npm run build:site && node check-site.js",
+    "serve": "node build-assets.js && ombryt -C .. serve"
   },
   "devDependencies": {
     "@tailwindcss/typography": "0.5.16",
-    "marked": "15.0.12",
     "tailwindcss": "3.4.17"
   }
 }

@@ -95,14 +95,17 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      # docs/site is deployed verbatim, so generated pages, CSS and sitemap are
-      # committed. This fails if they are stale (run `npm run build` in docs/build)
-      # and validates links, headings, meta tags and JSON-LD across docs/site.
-      - name: Check Generated Site Is Up To Date
+      - name: Install ombryt
+        uses: Hexagon/ombryt@v0
+        with:
+          version: 0.2.2
+
+      # Builds fyr.guide and validates links, headings, meta tags and JSON-LD.
+      - name: Build and Check Site
         run: npm run check
 
-      - name: Build Documentation
-        run: npm run build
+      - name: Build Manuals
+        run: npm run build:manuals
 
   # Builds the same four images as the release workflows and starts each one on
   # its own architecture. Nothing is pushed and no registry login is needed.

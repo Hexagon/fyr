@@ -1,19 +1,19 @@
 #!/usr/bin/env node
-// Static checks for the fyr.guide site in docs/site (run in CI via `npm run check`):
+// Static checks for the built fyr.guide site in docs/_site (run in CI via `npm run check`):
 //   - every page: <html lang>, exactly one <h1>, no skipped heading levels,
 //     unique <title> and meta description, canonical URL, Open Graph/Twitter tags
 //   - JSON-LD blocks parse and every node has an @type
 //   - internal links/assets (href, src, srcset) resolve to files, and #fragments exist
 //   - images have alt attributes
-//   - code blocks marked data-sync="index" are identical to a block on the landing
-//     page, so install snippets in guides cannot drift from the canonical ones
+//   - installer and hotspot commands in guides are identical to a block on the landing
+//     page, so they cannot drift from the canonical ones
 //   - sitemap.xml lists exactly the indexable pages; CNAME/robots/installers present
 //   - no runtime CDN / third-party font dependencies
 
 const fs = require('fs');
 const path = require('path');
 
-const SITE = path.resolve(__dirname, '..', 'site');
+const SITE = path.resolve(__dirname, '..', '_site');
 const SITE_URL = 'https://fyr.guide';
 const errors = [];
 const err = (file, msg) => errors.push(`${file}: ${msg}`);
@@ -165,10 +165,12 @@ for (const [f, { html, ids }] of pages) {
     }
   }
 
-  // install snippets must match the canonical landing page
-  for (const m of body.matchAll(/<pre\b[^>]*data-sync="index"[^>]*>([\s\S]*?)<\/pre>/g)) {
-    const code = decode(m[1].replace(/<[^>]+>/g, '')).trim();
-    if (!indexCodeBlocks.has(code)) err(rel, `data-sync="index" code block differs from index.html: ${code.slice(0, 60)}`);
+  // installer and hotspot commands must match the canonical landing page
+  if (rel.startsWith('guides' + path.sep)) {
+    for (const m of body.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/g)) {
+      const code = decode(m[1].replace(/<[^>]+>/g, '')).trim();
+      if (/fyr\.guide\/install|\bnmcli\b/.test(code) && !indexCodeBlocks.has(code)) err(rel, `code block differs from the landing page: ${code.slice(0, 60)}`);
+    }
   }
 }
 

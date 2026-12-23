@@ -7,7 +7,7 @@ Fyr is a Rust workspace with a Vue frontend.
 
 Documentation map:
 - Product overview and quick navigation: [README.md](../../README.md)
-- Installation/deployment site: [docs/site/index.html](../../docs/site/index.html)
+- Installation/deployment site: [docs/site/index.jinja](../../docs/site/index.jinja)
 - End-user behavior reference: [User Manual](../user/USER_MANUAL.md)
 - Contributor workflow and validation requirements: [CONTRIBUTING.md](../../CONTRIBUTING.md)
 - Governance and ownership boundaries: [AGENTS.md](../../AGENTS.md)
@@ -249,7 +249,7 @@ Reference image name in all docs/examples:
 
 - `hexagon/fyr:latest`
 
-For complete Docker installation and configuration (including persistence, bind mounts, and platform-specific notes), see the canonical installation guide at [docs/site/index.html](../site/index.html) or [fyr.guide/#installation](https://fyr.guide/#installation).
+For complete Docker installation and configuration (including persistence, bind mounts, and platform-specific notes), see the canonical installation guide at [docs/site/index.jinja](../site/index.jinja) or [fyr.guide/#installation](https://fyr.guide/#installation).
 
 Container expectations:
 
@@ -708,7 +708,7 @@ After a release, confirm the **Release** run's summary lists the expected Docker
 1. Keep implementation details in developer docs, not user docs.
 2. Keep transient delivery/status reports out of permanent docs.
 3. Update docs in the same change set as endpoint or behavior changes.
-4. Canonical docs are restricted to `README.md`, `docs/site/index.html`, `AGENTS.md`, `docs/user/USER_MANUAL.md`, `docs/developer/DEVELOPER_MANUAL.md`, `CONTRIBUTING.md` and `CHANGELOG.md`.
+4. Canonical docs are restricted to `README.md`, `docs/site/index.jinja`, `AGENTS.md`, `docs/user/USER_MANUAL.md`, `docs/developer/DEVELOPER_MANUAL.md`, `CONTRIBUTING.md` and `CHANGELOG.md`.
 
 ## 7. Building Documentation Artifacts
 - Source script: `docs/build/build-manuals.js`
@@ -720,19 +720,24 @@ Runtime note:
 - These two files are treated as system-managed docs and are synchronized into `DATA_DIR/books/` at server startup.
 - The outputs are not committed. The Dockerfile copies the two manuals into `public/data/books/` itself, so images built from a clean checkout (as the release workflows do) still contain them; without them startup logs `Skipping managed manual sync: source books directory not found`.
 
-Run:
-1. `cd docs/build`
-2. `npm run build`
+Run `npm run build:manuals` in `docs/build`. (`npm run build` also builds the website.)
 
 ### Website (fyr.guide)
-GitHub Pages deploys `docs/site/` verbatim, so generated site files are committed. `npm run build` also runs `docs/build/build-site.js`, which generates:
-- `docs/site/css/site.css` — minified Tailwind CSS (pinned `tailwindcss` 3.4 + typography; config in `docs/build/site/tailwind.config.js`, source `docs/build/site/input.css`). There is no runtime CDN; fonts are self-hosted in `docs/site/fonts/`.
-- `docs/site/guides/**`, `docs/site/compare/` — from HTML fragments with a `<!--meta {...} -->` header in `docs/build/site/content/`, wrapped in the shared layout (`docs/build/site/layout.js`).
-- `docs/site/docs/user-manual/` and `docs/site/docs/developer-manual/` — rendered from the two canonical manuals (GitHub-compatible heading anchors).
-- `docs/site/guides/index.html`, `docs/site/docs/index.html`, `docs/site/404.html`, `docs/site/sitemap.xml` (lastmod tracked by content hash in `docs/build/site/lastmod.json`).
-- In `docs/site/index.html`, only the `<!-- build:… -->` regions (JSON-LD with `softwareVersion` from the workspace `Cargo.toml` and the FAQ, CTA band, footer, GitHub script) and the CSS cache-buster. Everything else on the landing page is hand-edited.
+The site is built with [ombryt](https://ombryt.56k.guru) 0.2.2 from `docs/ombryt.toml` and `docs/site/` into `docs/_site/`. The built site is not committed. ombryt is a single binary that must be on the `PATH` ([release archives](https://github.com/Hexagon/ombryt/releases/tag/v0.2.2)); the workflows install it with the `Hexagon/ombryt` action. The version is set in `docs-site.yml` and `validation-reusable.yml`: change both, and this section, together.
 
-`npm run check` fails if any generated file is stale and runs `check-site.js` (one `<h1>`, heading order, unique title/description, canonical/OG tags, JSON-LD parsing, internal links and anchors, image alt/size, sitemap coverage, and `data-sync="index"` snippets matching the landing page). PR validation runs it, so edits to the manuals, `Cargo.toml` version, `index.html` FAQ or site sources need `npm run build` and a commit of the regenerated files. The deploy workflow (`.github/workflows/docs-site.yml`) rebuilds and checks before uploading.
+In `docs/build`, after `npm ci`:
+- `npm run serve` serves the site on `http://localhost:8000` and rebuilds when a file in `docs/site/` changes. Restart it for new Tailwind classes or changes in the manuals.
+- `npm run build:site` builds the site and fails on broken internal links and `#fragments`.
+- `npm run check` builds it and runs `check-site.js` (one `<h1>`, heading order, unique title/description, canonical/OG tags, JSON-LD parsing, links, image alt/size, sitemap coverage, and installer and hotspot commands in the guides matching the landing page). PR validation runs it.
+
+What is where in `docs/site/`:
+- `index.jinja`: the landing page and installation guide. The FAQ is in its front matter, which the page and its JSON-LD share.
+- `guides/*.md`, `compare.md`: one Markdown file per page. A guide's `## Step N: …` headings also become its HowTo JSON-LD. Set `updated` when the content changes; it is the date on the page and in the sitemap.
+- `_includes/`: the shared layout (`page.html`), head, menu, footer and JSON-LD.
+- `install.sh`, `install.ps1`, `CNAME`, `img/`, `fonts/` and other files are published as they are, at the same path.
+- `docs/user-manual.md`, `docs/developer-manual.md`, `css/site.css` and `_data.json` are generated by `docs/build/build-assets.js` and not committed: the two canonical manuals with links that work on the site, minified Tailwind CSS (config and source in `docs/build/`), and the version from the workspace `Cargo.toml`. Heading anchors are the same as on GitHub.
+
+The deploy workflow (`.github/workflows/docs-site.yml`) checks and publishes the site to GitHub Pages on pushes to `main`, or when started by hand on another branch.
 
 Images: landing-page AVIF/WebP variants and `img/og-image.jpg` are generated from the source PNGs with `node optimize-images.js` after `npm install --no-save sharp@0.34.5` (not part of the regular build). The Interface section shows `screenshot-N.png` (desktop, 1280×720 CSS px at 2×) in a browser frame and `screenshot-N-mobile.png` (phone, 390×844 at 3×) in a phone frame; tab N is Maps, Library, Assistant, Search. Capture both sizes from a running Fyr with real content in English, then run the script on the full-size captures: it also shrinks the PNG fallbacks to 1600 / 780 px.
 
