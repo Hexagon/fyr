@@ -1,0 +1,19 @@
+---
+title: "Fyr Guides: Offline Wikipedia, Maps, Local AI and Off-Grid Servers"
+description: "Step-by-step guides for running Fyr: offline Wikipedia on a Raspberry Pi, a self-hosted offline maps server, a CPU-only local AI assistant, and an off-grid emergency knowledge hotspot."
+h1: Guides
+headline: Fyr Guides
+lead: "Practical, step-by-step setups for the most common things people build with Fyr."
+guide: false
+collection: "guide=true active=guides"
+updated: 2026-12-17
+---
+<div class="not-prose grid grid-cols-1 md:grid-cols-2 gap-6">
+{%- for g in search.pages("guide=true", "order") %}
+<a href="{{ g.url | safe }}" class="not-prose block p-6 bg-gray-100 rounded-2xl border border-gray-300 hover:border-brand-500 hover:shadow-md transition-all group">
+    <h2 class="text-xl font-semibold text-gray-900 group-hover:text-brand-600 transition-colors">{{ g.h1 }}</h2>
+    <p class="mt-2 text-gray-600">{{ g.description }}</p>
+    <span class="mt-3 inline-block text-brand-600 font-medium">Read the guide →</span>
+</a>
+{%- endfor %}
+</div>

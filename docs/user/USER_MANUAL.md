@@ -48,7 +48,7 @@ All arguments are documented inline via `--help` (Linux/macOS) or `-Help` (Windo
 To serve HTTPS (needed for GPS on phones, see §2a), add `--https` (`-Https` on Windows) for a self-signed certificate, or `--tls-cert <file> --tls-key <file>` (`-TlsCert`/`-TlsKey`) for your own. The choice is remembered for `update`; `--no-https` (`-NoHttps`) turns it off again.
 
 ## 2. Start Fyr
-For complete installation instructions—including building from source, running via Docker, or setting up a Raspberry Pi—use [fyr.guide/#installation](https://fyr.guide/#installation). (If viewing this file locally, open `docs/site/index.html` in a browser for the same installation guide.)
+For complete installation instructions—including building from source, running via Docker, or setting up a Raspberry Pi—use [fyr.guide/#installation](https://fyr.guide/#installation).
 
 Once Fyr is running, open `http://localhost:8080` on the same machine, or `http://<host-or-device-ip>:8080` if Fyr runs in Docker or on another device. With HTTPS enabled (§2a) use `https://` instead.
 

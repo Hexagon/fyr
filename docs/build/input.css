@@ -1,4 +1,4 @@
-/* Source stylesheet for docs/site/css/site.css (built by build-site.js). */
+/* Source stylesheet for docs/site/css/site.css (built by build-assets.js). */
 
 /* Self-hosted Inter + Fira Code (SIL OFL 1.1, see /fonts/LICENSE-OFL.txt).
    Same files and unicode ranges Google Fonts served before, minus the
@@ -41,8 +41,8 @@
 @tailwind utilities;
 
 /* Heading anchors on generated guide/manual pages */
-.heading-anchor { margin-left: 0.35em; opacity: 0; text-decoration: none; font-weight: 400; }
-:is(h2, h3, h4):hover > .heading-anchor, .heading-anchor:focus { opacity: 0.6; }
+.anchor { margin-left: 0.35em; opacity: 0; text-decoration: none; font-weight: 400; }
+:is(h2, h3, h4):hover > .anchor, .anchor:focus { opacity: 0.6; }
 .doc-content [id] { scroll-margin-top: 5rem; }
 
 /* Long inline code tokens in the rendered manuals must not widen the page on phones */

@@ -19,6 +19,7 @@ Notable changes to Fyr. Versions follow the tags (`vX.Y.Z`, pre-releases `vX.Y.Z
 - Content Manager: failed downloads say what went wrong in plain words, in English or Swedish, instead of a raw network error. The technical message is still available for connection and storage errors.
 - URL downloads use the file name announced by the server when the address has none (for example `/ebooks/1342`).
 - Docker images are started and checked on amd64 and arm64 before they are published.
+- fyr.guide is built with [ombryt](https://ombryt.56k.guru). Addresses, section links and design are the same.
 
 ### Fixed
 - Assistant: questions in English or Swedish are answered in the same language more reliably, also when the library sources or earlier answers are in the other one.

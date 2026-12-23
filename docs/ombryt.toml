@@ -1,0 +1,25 @@
+# fyr.guide, built with ombryt (https://ombryt.56k.guru). Build it with `npm run build:site` in docs/build, which first
+# makes what ombryt needs from the rest of the repository; see DEVELOPER_MANUAL.md § 7.
+
+[site]
+url = "https://fyr.guide"
+title = "Fyr"
+description = "Fyr is a self-hosted offline knowledge server for maps, books, and local AI."
+language = "en"
+
+[site.extra]
+repo = "https://github.com/Hexagon/fyr"
+
+[build]
+src = "site"
+out = "_site"
+infer = true          # heading ids as on GitHub, so links to #sections of the manuals work in both places
+strict_links = true
+words_per_minute = 220
+
+[markdown]
+heading_anchors = true
+
+[highlight]
+enabled = false
+css = ""

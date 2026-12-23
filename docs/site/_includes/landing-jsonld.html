@@ -1,0 +1,74 @@
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://fyr.guide/#software",
+      "name": "Fyr",
+      "url": "https://fyr.guide/",
+      "description": "Fyr is a self-hosted offline knowledge server for maps, books, and local AI. Runs on a Raspberry Pi, homelab, or any Linux box — no internet required once content is loaded.",
+      "applicationCategory": "UtilitiesApplication",
+      "applicationSubCategory": "Offline knowledge server",
+      "operatingSystem": "Linux, macOS, Windows (Docker); Raspberry Pi OS 64-bit",
+      "softwareVersion": {{ version | tojson }},
+      "releaseNotes": "https://github.com/Hexagon/fyr/releases",
+      "downloadUrl": "https://hub.docker.com/r/hexagon/fyr",
+      "installUrl": "https://fyr.guide/#installation",
+      "screenshot": [
+        "https://fyr.guide/img/screenshot-1.png",
+        "https://fyr.guide/img/screenshot-2.png",
+        "https://fyr.guide/img/screenshot-3.png",
+        "https://fyr.guide/img/screenshot-4.png"
+      ],
+      "image": "https://fyr.guide/img/og-image.jpg",
+      "featureList": [
+        "Offline vector and raster maps from PMTiles and MBTiles",
+        "Reader for EPUB, PDF, Markdown and Kiwix ZIM archives (e.g. offline Wikipedia)",
+        "Local CPU-only AI assistant for GGUF models (Qwen3, LFM2, Gemma 3, Qwen2.5, Llama, Phi-3.5)",
+        "Download queue and content manager",
+        "Password-protected admin mode and strict read-only kiosk mode",
+        "Offline unit converters and encryption tools"
+      ],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "isAccessibleForFree": true,
+      "license": "https://github.com/Hexagon/fyr/blob/main/LICENSE",
+      "codeRepository": "https://github.com/Hexagon/fyr",
+      "publisher": {
+        "@id": "https://github.com/Hexagon#organization"
+      }
+    },
+    {
+      "@type": "Organization",
+      "@id": "https://github.com/Hexagon#organization",
+      "name": "Hexagon",
+      "url": "https://github.com/Hexagon",
+      "sameAs": [
+        "https://github.com/Hexagon/fyr"
+      ]
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://fyr.guide/#website",
+      "name": "Fyr Guide",
+      "url": "https://fyr.guide/",
+      "publisher": {
+        "@id": "https://github.com/Hexagon#organization"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://fyr.guide/#faq",
+      "mainEntity": [
+        {%- for item in faq %}
+        { "@type": "Question", "name": {{ item.question | tojson }}, "acceptedAnswer": { "@type": "Answer", "text": {{ item.answer | plaintext | one_line | tojson }} } }{{ "," if not loop.last }}
+        {%- endfor %}
+      ]
+    }
+  ]
+}
+    </script>

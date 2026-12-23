@@ -1,0 +1,22 @@
+---
+title: "Fyr Documentation: User Manual, Developer Manual and Guides"
+description: "Fyr documentation hub: the User Manual for operators, the Developer Manual for contributors, step-by-step guides, and the installation guide."
+h1: Documentation
+headline: Fyr Documentation
+lead: "Fyr is in preview, so check the docs with each upgrade. The manuals below are rendered from the canonical Markdown in the repository."
+updated: 2026-12-17
+---
+{%- macro card(href, title, text) %}
+<a href="{{ href | safe }}" class="block p-8 bg-gray-100 border border-gray-300 rounded-2xl hover:border-brand-500 hover:shadow-md transition-all group">
+    <h2 class="text-xl font-bold text-gray-900 group-hover:text-brand-600 transition-colors">{{ title }}</h2>
+    <p class="mt-2 text-gray-600 text-sm">{{ text }}</p>
+</a>
+{%- endmacro -%}
+<div class="not-prose grid grid-cols-1 md:grid-cols-2 gap-6">
+{{- card("/docs/user-manual/", "User Manual", "Access control, AI assistant setup and model tiers, adding content, data directories, and troubleshooting.") }}
+{{- card("/docs/developer-manual/", "Developer Manual", "Architecture, API endpoints, Candle inference runtime, Docker builds, and the release process.") }}
+{{- card("/#installation", "Installation", "Hosted installer scripts, manual Docker run, Raspberry Pi hotspot setup, and building from source.") }}
+{{- card("/guides/", "Guides", "Offline Wikipedia, offline maps, local AI, and off-grid emergency knowledge server walkthroughs.") }}
+{{- card(site.extra.repo ~ "/blob/main/README.md", "README (GitHub)", "Project overview, quick start, and a navigation hub for all canonical docs.") }}
+{{- card(site.extra.repo ~ "/blob/main/CONTRIBUTING.md", "Contributing (GitHub)", "Branching strategy, validation checklist, and documentation update requirements.") }}
+</div>

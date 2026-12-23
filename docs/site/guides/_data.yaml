@@ -1,0 +1,5 @@
+# Data for every guide. `guide: true` lists a page on /guides/ and under "Related guides", in `order`.
+layout: page.html
+active: guides
+section: { title: Guides, url: /guides/ }
+guide: true
