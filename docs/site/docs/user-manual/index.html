@@ -547,7 +547,9 @@ Click <strong>Log out</strong> in the navbar. Your session is cleared immediatel
 </tbody></table>
 </div>
 <ul>
-<li>Results are grouped by kind with the most relevant group first; exact and &quot;starts with&quot; matches rank above matches in the middle of a word. Matching ignores upper/lower case and accents (<code>zurich</code> finds <code>Zürich</code>, <code>malmo</code> finds <code>Malmö</code>).</li>
+<li>Results are grouped by kind with the most relevant group first; exact matches rank first, then titles with your words as whole words (&quot;sea&quot; finds &quot;Sea ice&quot; before &quot;Seaweed&quot;), then other matches. Matching ignores upper/lower case and accents (<code>zurich</code> finds <code>Zürich</code>, <code>malmo</code> finds <code>Malmö</code>).</li>
+<li>You can type a question, such as &quot;how do glaciers melt&quot;. When no article contains every word, Fyr ignores filler words, accepts other endings (&quot;glacier&quot;, &quot;melting&quot;) and shows the closest articles below any exact matches. This needs a full-text index for article text; the text of Markdown and EPUB books is still searched for exactly what you type.</li>
+<li>If a word looks misspelled, <strong>Did you mean …?</strong> offers a spelling that your library contains. Click it to search for that instead. It covers one mistake per word, and book, article and place names as well as indexed article text.</li>
 <li>Use the filter chips (All, Books, Articles, Article text, Book text, Maps, Map places, POIs) to narrow the search.</li>
 <li>Keyboard: <kbd>↓</kbd>/<kbd>↑</kbd> select a result, <kbd>Enter</kbd> opens it, <kbd>Esc</kbd> clears the selection, then the query.</li>
 <li>Search is read-only and available in every access mode, including <code>FYR_READONLY</code>.</li>

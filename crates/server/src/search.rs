@@ -107,7 +107,12 @@ const MAX_CONCURRENT_SEARCHES: usize = 2;
 
 // Score tiers. Tiers are 200 apart and the length penalty is capped at 100,
 // so a better tier always outranks a worse one.
-const SCORE_EXACT: f64 = 1000.0;
+const SCORE_EXACT: f64 = 1400.0;
+/// The query as whole words at the start of the text ("sea" in "Sea ice").
+const SCORE_LEADING_WORDS: f64 = 1200.0;
+/// The query as whole words anywhere ("sea" in "Dead Sea").
+const SCORE_WHOLE_WORDS: f64 = 1000.0;
+/// The text starts with the query, mid-word ("sea" in "Seaweed").
 const SCORE_PREFIX: f64 = 800.0;
 const SCORE_WORD_PREFIX: f64 = 600.0;
 const SCORE_ALL_TOKENS: f64 = 450.0;
@@ -119,6 +124,19 @@ const SCORE_CONTENT: f64 = 250.0;
 const SCORE_ARTICLE_TEXT: f64 = 290.0;
 const SCORE_TEXT_STEP: f64 = 3.0;
 const MAX_LENGTH_PENALTY: f64 = 100.0;
+/// Article-body hits for a loosened query: all words in any form, then any
+/// of the words. Both rank below every hit for the query as typed.
+const SCORE_RELAXED_TEXT: [f64; 2] = [240.0, 200.0];
+/// The loosened queries only run when an archive gave fewer hits than this.
+const RELAX_BELOW_HITS: usize = 3;
+/// Share of the score a text keeps when it matches only after the glue words
+/// of the query are dropped.
+const FOCUS_FACTOR: f64 = 0.7;
+/// Every meaningful word of the query matches in some form ("climate
+/// changing" → "Climate change").
+const SCORE_WORD_FORMS: f64 = 360.0;
+/// Time allowed for a spelling suggestion, on top of the search budget.
+const SUGGEST_BUDGET: Duration = Duration::from_millis(250);
 
 // ---------------------------------------------------------------------------
 // Public types
@@ -220,6 +238,9 @@ pub struct GlobalSearchResponse {
     /// `true` when the time budget ran out before every source was searched,
     /// so more matches may exist.
     pub partial: bool,
+    /// The query with likely misspellings corrected ("did you mean").
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suggestion: Option<String>,
     pub elapsed_ms: u64,
 }
 
@@ -270,10 +291,13 @@ pub async fn global_search(
     let display = query.display.clone();
 
     let outcome = crate::handlers::run_blocking(move || {
-        let deadline = Deadline::new(SEARCH_BUDGET, cancelled);
-        Ok(run_search(&roots, &query, &kinds, &deadline))
+        let deadline = Deadline::new(SEARCH_BUDGET, Arc::clone(&cancelled));
+        let outcome = run_search(&roots, &query, &kinds, &deadline);
+        let suggestion = suggest_spelling(&roots, &query, &kinds, &Deadline::new(SUGGEST_BUDGET, cancelled));
+        Ok((outcome, suggestion))
     })
     .await?;
+    let (outcome, suggestion) = outcome;
 
     let (results, total, truncated) = merge_results(outcome.hits, limit, MIN_PER_KIND);
 
@@ -283,6 +307,7 @@ pub async fn global_search(
         total,
         truncated,
         partial: outcome.partial,
+        suggestion,
         elapsed_ms: started.elapsed().as_millis() as u64,
     }))
 }
@@ -294,6 +319,7 @@ fn empty_response(query: String, started: Instant) -> GlobalSearchResponse {
         total: 0,
         truncated: false,
         partial: false,
+        suggestion: None,
         elapsed_ms: started.elapsed().as_millis() as u64,
     }
 }
@@ -486,6 +512,54 @@ pub fn run_search(
     outcome
 }
 
+/// Correct likely misspellings with the words the searched sources contain:
+/// full-text indexes, cached article titles, book titles and map places.
+pub fn suggest_spelling(
+    roots: &SearchRoots,
+    query: &SearchQuery,
+    kinds: &HashSet<SearchKind>,
+    deadline: &Deadline,
+) -> Option<String> {
+    let run = || {
+        let mut vocabularies: Vec<Box<dyn crate::spelling::Vocabulary>> = Vec::new();
+        let library = [SearchKind::Book, SearchKind::Article, SearchKind::ArticleText, SearchKind::Content];
+        if library.iter().any(|kind| kinds.contains(kind)) {
+            let books = list_books(&roots.books, deadline);
+            for archive in books.iter().filter(|b| b.format == "zim") {
+                let reader = roots
+                    .index
+                    .as_ref()
+                    .and_then(|dir| crate::fulltext::open_reader(dir, &archive.filename, &archive.path));
+                if let Some(reader) = reader {
+                    vocabularies.push(Box::new(reader));
+                } else if let Some(stamp) = FileStamp::of(&archive.path) {
+                    if let Some(index) = lock(zim_index_cache()).get(&archive.path, &stamp) {
+                        vocabularies.push(Box::new(TitleIndexWords(index)));
+                    }
+                }
+            }
+            let labels: Vec<String> = books.iter().map(|b| fold(&b.label())).collect();
+            vocabularies.push(Box::new(crate::spelling::TitleWords(labels)));
+        }
+        if kinds.contains(&SearchKind::Place) {
+            if let Some(index_dir) = &roots.places {
+                for (name, path) in list_files(&roots.maps) {
+                    if crate::places::is_valid_map_name(&name) {
+                        if let Some(reader) = crate::places::open_reader(index_dir, &name, &path) {
+                            vocabularies.push(Box::new(reader));
+                        }
+                    }
+                }
+            }
+        }
+        crate::spelling::suggest(&query.display, &vocabularies, &deadline.interrupt())
+    };
+    std::panic::catch_unwind(AssertUnwindSafe(run)).unwrap_or_else(|_| {
+        warn!("Global search: spelling suggestion panicked");
+        None
+    })
+}
+
 // ---------------------------------------------------------------------------
 // Query normalisation and scoring (pure)
 // ---------------------------------------------------------------------------
@@ -499,6 +573,11 @@ pub struct SearchQuery {
     /// Folded whitespace-separated tokens.
     pub tokens: Vec<String>,
     pub char_len: usize,
+    /// The query without glue words and punctuation ("why is the sky
+    /// blue?" → "sky blue"), when that differs from the query itself.
+    pub focus: Option<Box<SearchQuery>>,
+    /// Folded [`tokens`](Self::tokens) without common endings.
+    stems: Vec<String>,
 }
 
 impl SearchQuery {
@@ -516,17 +595,36 @@ impl SearchQuery {
         if display.is_empty() {
             return None;
         }
+        let mut query = Self::from_display(display)?;
+        let focus = query
+            .display
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty() && !crate::ai::retrieval::is_stop_word(&w.to_lowercase()))
+            .collect::<Vec<_>>()
+            .join(" ");
+        if focus.chars().count() >= MIN_CONTENT_QUERY_CHARS {
+            query.focus = Self::from_display(focus)
+                .filter(|focus| focus.folded != query.folded || focus.stems != query.tokens)
+                .map(Box::new);
+        }
+        Some(query)
+    }
+
+    fn from_display(display: String) -> Option<Self> {
         let folded = fold(&display);
         if folded.is_empty() {
             return None;
         }
-        let tokens = folded.split(' ').filter(|t| !t.is_empty()).map(str::to_string).collect();
+        let tokens: Vec<String> = folded.split(' ').filter(|t| !t.is_empty()).map(str::to_string).collect();
+        let stems = tokens.iter().map(|t| crate::fulltext::light_stem(t).0.to_string()).collect();
         let char_len = folded.chars().count();
         Some(Self {
             display,
             folded,
             tokens,
             char_len,
+            focus: None,
+            stems,
         })
     }
 }
@@ -587,10 +685,36 @@ pub fn score_folded(text: &str, query: &SearchQuery) -> Option<f64> {
     if text.is_empty() {
         return None;
     }
+    score_literal(text, query).or_else(|| {
+        let focus = query.focus.as_deref()?;
+        let literal = score_literal(text, focus).map(|score| score * FOCUS_FACTOR);
+        let forms = focus
+            .stems
+            .iter()
+            .all(|stem| contains_at_word_start(text, stem))
+            .then(|| SCORE_WORD_FORMS - length_penalty(text, focus));
+        match (literal, forms) {
+            (Some(a), Some(b)) => Some(a.max(b)),
+            (a, b) => a.or(b),
+        }
+    })
+}
+
+fn length_penalty(text: &str, query: &SearchQuery) -> f64 {
+    let extra = text.chars().count().saturating_sub(query.char_len) as f64;
+    (extra * 0.5).min(MAX_LENGTH_PENALTY)
+}
+
+/// Score `text` against the query exactly as typed.
+fn score_literal(text: &str, query: &SearchQuery) -> Option<f64> {
     let q = query.folded.as_str();
 
     let tier = if text == q {
         SCORE_EXACT
+    } else if starts_with_words(text, q) {
+        SCORE_LEADING_WORDS
+    } else if contains_words(text, q) {
+        SCORE_WHOLE_WORDS
     } else if text.starts_with(q) {
         SCORE_PREFIX
     } else if contains_at_word_start(text, q) {
@@ -605,8 +729,21 @@ pub fn score_folded(text: &str, query: &SearchQuery) -> Option<f64> {
         return None;
     };
 
-    let extra = text.chars().count().saturating_sub(query.char_len) as f64;
-    Some(tier - (extra * 0.5).min(MAX_LENGTH_PENALTY))
+    Some(tier - length_penalty(text, query))
+}
+
+/// `true` when `text` starts with `needle` and the last word is complete.
+fn starts_with_words(text: &str, needle: &str) -> bool {
+    text.strip_prefix(needle)
+        .is_some_and(|rest| rest.chars().next().map_or(true, |next| !next.is_alphanumeric()))
+}
+
+/// `true` when `needle` occurs in `text` as complete words.
+fn contains_words(text: &str, needle: &str) -> bool {
+    text.match_indices(needle).any(|(idx, _)| {
+        let before = text[..idx].chars().next_back();
+        !before.is_some_and(char::is_alphanumeric) && starts_with_words(&text[idx..], needle)
+    })
 }
 
 /// `true` when `needle` occurs in `haystack` at the start of a word.
@@ -1578,6 +1715,25 @@ struct ZimTitleIndex {
     entries: Vec<(Box<str>, u32)>,
 }
 
+/// A cached title index as a vocabulary for spelling suggestions.
+struct TitleIndexWords(Arc<ZimTitleIndex>);
+
+impl crate::spelling::Vocabulary for TitleIndexWords {
+    fn add_counts(&self, words: &[String], counts: &mut [u32], interrupt: &crate::fulltext::Interrupt) -> Option<()> {
+        crate::spelling::add_title_counts(self.titles(), words, counts, interrupt)
+    }
+
+    fn has_prefix(&self, prefix: &str, interrupt: &crate::fulltext::Interrupt) -> Option<bool> {
+        crate::spelling::title_has_prefix(self.titles(), prefix, interrupt)
+    }
+}
+
+impl TitleIndexWords {
+    fn titles(&self) -> impl Iterator<Item = &str> {
+        self.0.entries.iter().map(|(title, _)| &**title)
+    }
+}
+
 #[derive(Debug, Default)]
 struct ArchiveOutcome {
     hits: Vec<SearchHit>,
@@ -1757,25 +1913,46 @@ fn search_archive_text(
         let Some(reader) = crate::fulltext::open_reader(index_dir, &archive.filename, &archive.path) else {
             return ArchiveOutcome::default();
         };
-        let Some(expr) = crate::fulltext::all_terms_expr(&query.display) else {
-            return ArchiveOutcome::default();
-        };
-        let found = match reader.search(&expr, limit, &deadline.interrupt()) {
-            Ok(found) => found,
-            Err(crate::fulltext::store::QueryError::Interrupted) => {
-                return ArchiveOutcome { hits: Vec::new(), partial: true };
+        // The query as typed first; when that finds (almost) nothing, the
+        // same words in other forms and then any of them, ranked lower.
+        let focus = query.focus.as_deref().unwrap_or(query);
+        let mut stages: Vec<(String, f64, &str)> = Vec::new();
+        if let Some(expr) = crate::fulltext::all_terms_expr(&query.display) {
+            stages.push((expr, SCORE_ARTICLE_TEXT, &query.display));
+        }
+        for (expr, score) in crate::fulltext::relaxed_exprs(&focus.display).into_iter().zip(SCORE_RELAXED_TEXT) {
+            stages.push((expr, score, &focus.display));
+        }
+        let mut partial = false;
+        let mut seen = HashSet::new();
+        let mut found: Vec<(f64, &str, crate::fulltext::store::TextHit)> = Vec::new();
+        for (expr, base, reader_query) in stages {
+            if found.len() >= RELAX_BELOW_HITS {
+                break;
             }
-            Err(error) => {
-                debug!("Global search: full-text query failed for {}: {}", archive.filename, error);
-                return ArchiveOutcome::default();
+            match reader.search(&expr, limit, &deadline.interrupt()) {
+                Ok(hits) => {
+                    for (rank, hit) in hits.into_iter().enumerate() {
+                        if found.len() < limit && seen.insert(hit.path.clone()) {
+                            found.push((base - rank as f64 * SCORE_TEXT_STEP, reader_query, hit));
+                        }
+                    }
+                }
+                Err(crate::fulltext::store::QueryError::Interrupted) => {
+                    partial = true;
+                    break;
+                }
+                Err(error) => {
+                    debug!("Global search: full-text query failed for {}: {}", archive.filename, error);
+                    break;
+                }
             }
-        };
+        }
         let label = archive.label();
         let hits = found
             .into_iter()
-            .enumerate()
-            .filter(|(_, hit)| !title_links.contains(&article_link(&archive.filename, &hit.path)))
-            .map(|(rank, hit)| {
+            .filter(|(_, _, hit)| !title_links.contains(&article_link(&archive.filename, &hit.path)))
+            .map(|(score, reader_query, hit)| {
                 let segments = crate::fulltext::snippet_segments(&hit.snippet);
                 SearchHit {
                     kind: SearchKind::ArticleText,
@@ -1784,18 +1961,18 @@ fn search_archive_text(
                     snippet: (!segments.is_empty()).then_some(segments),
                     place_kind: None,
                     source: archive.filename.clone(),
-                    score: SCORE_ARTICLE_TEXT - rank as f64 * SCORE_TEXT_STEP + SearchKind::ArticleText.bonus(),
+                    score: score + SearchKind::ArticleText.bonus(),
                     link: format!(
                         "{}&q={}",
                         article_link(&archive.filename, &hit.path),
-                        encode_component(&query.display)
+                        encode_component(reader_query)
                     ),
                     lat: None,
                     lng: None,
                 }
             })
             .collect();
-        ArchiveOutcome { hits, partial: false }
+        ArchiveOutcome { hits, partial }
     };
     match std::panic::catch_unwind(AssertUnwindSafe(run)) {
         Ok(outcome) => outcome,
@@ -1944,7 +2121,16 @@ fn prefix_candidates(
 
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    'variants: for variant in case_variants(&query.display) {
+    // "what is photosynthesis" should also find "Photosynthesis".
+    let mut variants = case_variants(&query.display);
+    if let Some(focus) = &query.focus {
+        for variant in case_variants(&focus.display) {
+            if !variants.contains(&variant) {
+                variants.push(variant);
+            }
+        }
+    }
+    'variants: for variant in variants {
         // Old archives keep articles in `A`, new ones in `C`.
         for ns in [b'A', b'C'] {
             if deadline.expired() {
@@ -2127,13 +2313,21 @@ mod tests {
     }
 
     #[test]
-    fn scoring_prefers_exact_then_prefix_then_word_then_substring() {
+    fn scoring_prefers_whole_words_then_word_starts_then_substrings() {
         let query = q("berg");
         let exact = match_score("Berg", &query).unwrap();
-        let prefix = match_score("Bergen", &query).unwrap();
-        let word = match_score("Big Berg Lake", &query).unwrap();
-        let substring = match_score("Heidelberg", &query).unwrap();
-        assert!(exact > prefix && prefix > word && word > substring, "{exact} {prefix} {word} {substring}");
+        let ranked = [
+            exact,
+            match_score("Berg am Irchel", &query).unwrap(),
+            match_score("Big Berg Lake", &query).unwrap(),
+            match_score("Bergen", &query).unwrap(),
+            match_score("New Bergen", &query).unwrap(),
+            match_score("Heidelberg", &query).unwrap(),
+        ];
+        assert!(ranked.windows(2).all(|pair| pair[0] > pair[1]), "{ranked:?}");
+        // The length penalty never moves a text into another tier.
+        let long = format!("Berg {}", "x".repeat(500));
+        assert!(match_score(&long, &query).unwrap() > match_score("Big Berg", &query).unwrap());
         assert!(match_score("Oslo", &query).is_none());
         // Shorter titles win within a tier.
         assert!(match_score("Bergen", &query).unwrap() > match_score("Bergenfield Township", &query).unwrap());
@@ -2154,6 +2348,25 @@ mod tests {
         let score = match_score("Albert Einstein", &query).unwrap();
         assert!((SCORE_ALL_TOKENS - MAX_LENGTH_PENALTY..=SCORE_ALL_TOKENS).contains(&score));
         assert!(match_score("Albert Camus", &query).is_none());
+    }
+
+    #[test]
+    fn questions_match_titles_without_their_glue_words() {
+        let query = q("Why is the climate changing?");
+        assert_eq!(query.focus.as_ref().unwrap().display, "climate changing");
+        let forms = match_score("Climate change", &query).unwrap();
+        assert!(forms > SCORE_ARTICLE_TEXT, "{forms}");
+        assert!(match_score("Climate model", &query).is_none(), "every meaningful word must match");
+
+        let query = q("vad är fotosyntes?");
+        let topic = match_score("Fotosyntes", &query).unwrap();
+        assert!(topic > match_score("Fotosyntes i alger", &query).unwrap());
+        assert!(match_score("Vad är fotosyntes? En bok", &query).unwrap() > topic, "as typed ranks first");
+
+        assert!(match_score("Melting glacier", &q("glaciers melt")).is_some());
+        assert!(q("The Who").focus.is_none(), "only glue words: keep the query as it is");
+        assert!(q("c++").focus.is_none(), "too short without punctuation");
+        assert!(q("glacier").focus.is_none());
     }
 
     #[test]

@@ -217,7 +217,7 @@ pub struct SourceRef {
 // Keywords
 // ---------------------------------------------------------------------------
 
-fn is_stop_word(word: &str) -> bool {
+pub(crate) fn is_stop_word(word: &str) -> bool {
     STOP_WORDS.contains(&word)
 }
 

@@ -40,6 +40,7 @@
       "body": "Prova färre eller andra ord, kontrollera stavningen eller byt tillbaka filtret till {all}.",
       "partial": "Tidsgränsen för sökningen nåddes innan alla arkiv hade genomsökts."
     },
+    "suggestion": "Menade du {query}?",
     "resultsLabel": "Sökresultat",
     "partial": "Tidsgränsen för sökningen nåddes; vissa arkiv kanske inte genomsöktes helt. En mer specifik sökning går snabbare.",
     "status": {

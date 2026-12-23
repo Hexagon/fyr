@@ -195,6 +195,16 @@ impl PlaceReader {
     }
 }
 
+impl crate::spelling::Vocabulary for PlaceReader {
+    fn add_counts(&self, words: &[String], counts: &mut [u32], interrupt: &Interrupt) -> Option<()> {
+        crate::fulltext::store::count_words(&self.conn, "places_fts", words, counts, interrupt).ok()
+    }
+
+    fn has_prefix(&self, prefix: &str, interrupt: &Interrupt) -> Option<bool> {
+        crate::fulltext::store::has_word_prefix(&self.conn, "places_fts", prefix, interrupt).ok()
+    }
+}
+
 /// Write handle used by the background indexer.
 pub struct PlaceWriter {
     conn: Connection,

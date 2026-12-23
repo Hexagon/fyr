@@ -245,6 +245,65 @@ impl From<rusqlite::Error> for QueryError {
     }
 }
 
+/// Counts words in the FTS5 table `table` for spelling suggestions.
+pub(crate) fn count_words(
+    conn: &Connection,
+    table: &str,
+    words: &[String],
+    counts: &mut [u32],
+    interrupt: &Interrupt,
+) -> Result<(), QueryError> {
+    if interrupt.fired() {
+        return Err(QueryError::Interrupted);
+    }
+    let check = interrupt.clone();
+    conn.progress_handler(PROGRESS_STEPS, Some(move || check.fired()))?;
+    let result = (|| {
+        let mut stmt = conn.prepare(&format!(
+            "SELECT count(*) FROM (SELECT rowid FROM {table} WHERE {table} MATCH ?1 LIMIT ?2)"
+        ))?;
+        for (word, count) in words.iter().zip(counts) {
+            // Single lookups may be too short to reach the progress handler.
+            if interrupt.fired() {
+                return Err(QueryError::Interrupted);
+            }
+            let Some(expr) = super::exact_terms_expr(word) else { continue };
+            let found: u32 = stmt.query_row(params![expr, crate::spelling::COUNT_CAP], |row| row.get(0))?;
+            *count = count.saturating_add(found);
+        }
+        Ok(())
+    })();
+    let _ = conn.progress_handler(0, None::<fn() -> bool>);
+    result
+}
+
+/// Whether the FTS5 table `table` has a word starting with `prefix`.
+pub(crate) fn has_word_prefix(
+    conn: &Connection,
+    table: &str,
+    prefix: &str,
+    interrupt: &Interrupt,
+) -> Result<bool, QueryError> {
+    if interrupt.fired() {
+        return Err(QueryError::Interrupted);
+    }
+    let Some(expr) = super::exact_terms_expr(prefix) else { return Ok(false) };
+    let found = conn
+        .prepare(&format!("SELECT rowid FROM {table} WHERE {table} MATCH ?1 LIMIT 1"))?
+        .exists(params![format!("{expr} *")])?;
+    Ok(found)
+}
+
+impl crate::spelling::Vocabulary for IndexReader {
+    fn add_counts(&self, words: &[String], counts: &mut [u32], interrupt: &Interrupt) -> Option<()> {
+        count_words(&self.conn, "articles", words, counts, interrupt).ok()
+    }
+
+    fn has_prefix(&self, prefix: &str, interrupt: &Interrupt) -> Option<bool> {
+        has_word_prefix(&self.conn, "articles", prefix, interrupt).ok()
+    }
+}
+
 /// A global-search hit: article path, title and an FTS5 snippet of the body
 /// delimited with [`super::HIGHLIGHT_START`] / [`super::HIGHLIGHT_END`].
 #[derive(Debug, Clone, PartialEq)]

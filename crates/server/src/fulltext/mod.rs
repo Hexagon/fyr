@@ -171,6 +171,67 @@ pub fn exact_terms_expr(text: &str) -> Option<String> {
     Some(terms.iter().map(|t| quote_term(t)).collect::<Vec<_>>().join(" "))
 }
 
+/// `term` (folded) without a common English or Swedish ending, and whether
+/// one was removed: "glaciers" → "glacier", "klimatet" → "klimat". Only meant
+/// to be used as a prefix, so it may cut inside the dictionary form.
+pub fn light_stem(term: &str) -> (&str, bool) {
+    // (ending, characters that must remain)
+    const ENDINGS: &[(&str, usize)] = &[
+        ("arna", 4),
+        ("erna", 4),
+        ("orna", 4),
+        ("ing", 4),
+        ("ies", 4),
+        ("ed", 4),
+        ("en", 6),
+        ("et", 6),
+        ("er", 6),
+        ("ar", 6),
+        ("or", 6),
+    ];
+    for (ending, keep) in ENDINGS {
+        if let Some(stem) = term.strip_suffix(ending) {
+            if stem.chars().count() >= *keep {
+                return (stem, true);
+            }
+        }
+    }
+    if let Some(stem) = term.strip_suffix("es") {
+        if stem.len() >= 3 && ["x", "ch", "sh", "ss"].iter().any(|e| stem.ends_with(e)) {
+            return (stem, true);
+        }
+    }
+    if let Some(stem) = term.strip_suffix('s') {
+        if stem.chars().count() >= 4 && !stem.ends_with(['s', 'u', 'i']) {
+            return (stem, true);
+        }
+    }
+    (term, false)
+}
+
+/// Looser expressions for `words` (a query without its glue words), best
+/// first: every word in any form ("melting" also finds "melt"), then any of
+/// the words. The second is left out when it would be the same.
+pub fn relaxed_exprs(words: &str) -> Vec<String> {
+    let mut parts: Vec<String> = Vec::new();
+    for term in query_terms(words) {
+        let (stem, _) = light_stem(&term);
+        let part = if stem.chars().count() > MIN_PREFIX_CHARS {
+            format!("{} *", quote_term(stem))
+        } else {
+            quote_term(&term)
+        };
+        if !parts.contains(&part) {
+            parts.push(part);
+        }
+    }
+    match parts.len() {
+        0 => Vec::new(),
+        1 => parts,
+        _ => vec![parts.join(" "), parts.join(" OR ")],
+    }
+}
+
 /// Expression matching documents that contain any of `keywords`; BM25 then
 /// ranks documents matching more (and rarer) keywords higher.
 pub fn any_terms_expr(keywords: &[String]) -> Option<String> {

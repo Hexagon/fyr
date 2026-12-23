@@ -270,7 +270,9 @@ Use the **Search…** box in the header (or press <kbd>/</kbd> anywhere outside 
 | **Places on maps** | Names of towns, villages, lakes, peaks, parks and other labelled places inside indexed vector maps (see [Place search on maps](#place-search-on-maps)) | Opens that map centred on the place, with a labelled marker |
 | **Points of interest** | `name` / `title` / `description` of features in GeoJSON files in `poi/` | Opens Maps centred on the point |
 
-- Results are grouped by kind with the most relevant group first; exact and "starts with" matches rank above matches in the middle of a word. Matching ignores upper/lower case and accents (`zurich` finds `Zürich`, `malmo` finds `Malmö`).
+- Results are grouped by kind with the most relevant group first; exact matches rank first, then titles with your words as whole words ("sea" finds "Sea ice" before "Seaweed"), then other matches. Matching ignores upper/lower case and accents (`zurich` finds `Zürich`, `malmo` finds `Malmö`).
+- You can type a question, such as "how do glaciers melt". When no article contains every word, Fyr ignores filler words, accepts other endings ("glacier", "melting") and shows the closest articles below any exact matches. This needs a full-text index for article text; the text of Markdown and EPUB books is still searched for exactly what you type.
+- If a word looks misspelled, **Did you mean …?** offers a spelling that your library contains. Click it to search for that instead. It covers one mistake per word, and book, article and place names as well as indexed article text.
 - Use the filter chips (All, Books, Articles, Article text, Book text, Maps, Map places, POIs) to narrow the search.
 - Keyboard: <kbd>↓</kbd>/<kbd>↑</kbd> select a result, <kbd>Enter</kbd> opens it, <kbd>Esc</kbd> clears the selection, then the query.
 - Search is read-only and available in every access mode, including `FYR_READONLY`.
