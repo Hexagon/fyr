@@ -221,7 +221,7 @@
           "name": "wikipedia_sv_all",
           "file": "wikipedia_sv_all_maxi"
         },
-        "approx_size_gb": 17,
+        "approx_size_gb": 15.6,
         "notes": "The whole Swedish Wikipedia with pictures.",
         "notes_i18n": {
           "sv": "Hela svenska Wikipedia med bilder."
@@ -240,7 +240,7 @@
           "name": "wikipedia_sv_all",
           "file": "wikipedia_sv_all_nopic"
         },
-        "approx_size_gb": 7.6,
+        "approx_size_gb": 7.1,
         "notes": "The whole Swedish Wikipedia, text only.",
         "notes_i18n": {
           "sv": "Hela svenska Wikipedia, bara text."
@@ -259,7 +259,7 @@
           "name": "wikipedia_en_medicine",
           "file": "wikipedia_en_medicine_maxi"
         },
-        "approx_size_gb": 1.8,
+        "approx_size_gb": 1.7,
         "notes": "Wikipedia's articles on health, diseases and medicines, in English.",
         "notes_i18n": {
           "sv": "Wikipedias artiklar om hälsa, sjukdomar och läkemedel, på engelska."
@@ -297,7 +297,7 @@
           "name": "wikipedia_en_top",
           "file": "wikipedia_en_top_nopic"
         },
-        "approx_size_gb": 2.2,
+        "approx_size_gb": 3.2,
         "notes": "A selection that fits small devices, text only.",
         "notes_i18n": {
           "sv": "Ett urval som ryms på små enheter, bara text."
@@ -316,7 +316,7 @@
           "name": "wikipedia_en_all",
           "file": "wikipedia_en_all_nopic"
         },
-        "approx_size_gb": 53,
+        "approx_size_gb": 49,
         "notes": "The whole English Wikipedia, text only.",
         "notes_i18n": {
           "sv": "Hela engelska Wikipedia, bara text."
@@ -335,7 +335,7 @@
           "name": "wikipedia_en_all",
           "file": "wikipedia_en_all_maxi"
         },
-        "approx_size_gb": 124,
+        "approx_size_gb": 119,
         "notes": "The whole English Wikipedia with pictures. Needs a large disk.",
         "notes_i18n": {
           "sv": "Hela engelska Wikipedia med bilder. Kräver en stor disk."
@@ -397,7 +397,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 2.7
       },
       {
         "id": "map-norway",
@@ -416,7 +417,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 4.2
       },
       {
         "id": "map-denmark",
@@ -435,7 +437,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 0.45
       },
       {
         "id": "map-finland",
@@ -454,7 +457,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 1.6
       },
       {
         "id": "map-iceland",
@@ -473,7 +477,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 0.14
       },
       {
         "id": "map-baltics",
@@ -492,7 +497,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 0.6
       },
       {
         "id": "map-germany",
@@ -511,7 +517,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 3.3
       },
       {
         "id": "map-netherlands-belgium",
@@ -530,7 +537,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 1.1
       },
       {
         "id": "map-uk-ireland",
@@ -549,7 +557,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 1.5
       },
       {
         "id": "map-france",
@@ -568,7 +577,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 4.3
       },
       {
         "id": "map-spain-portugal",
@@ -587,7 +597,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 1.6
       },
       {
         "id": "map-italy",
@@ -606,7 +617,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 2.2
       },
       {
         "id": "map-poland",
@@ -625,7 +637,8 @@
         "notes": "Streets, buildings, place names and nature, from OpenStreetMap.",
         "notes_i18n": {
           "sv": "Gator, byggnader, ortnamn och natur, från OpenStreetMap."
-        }
+        },
+        "approx_size_gb": 1.9
       },
       {
         "id": "map-world",
@@ -644,7 +657,8 @@
         "notes": "Countries, seas and large cities. A small companion to a detailed map.",
         "notes_i18n": {
           "sv": "Länder, hav och större städer. Ett litet komplement till en detaljerad karta."
-        }
+        },
+        "approx_size_gb": 0.04
       },
       {
         "id": "bbbike-osm-pmtiles",
