@@ -113,7 +113,7 @@ pub enum DownloadStatus {
 }
 
 /// Download task representing a content ingestion job
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DownloadTask {
     pub id: String,
     pub source: DownloadSource,
@@ -178,7 +178,7 @@ pub enum DownloadErrorCode {
 }
 
 /// Source of content being downloaded
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
 pub enum DownloadSource {
     Url { url: String },

@@ -79,15 +79,7 @@ impl SettingsManager {
             fs::create_dir_all(parent)?;
         }
 
-        let tmp_path = self.path.with_extension("json.tmp");
-        let json = serde_json::to_vec_pretty(settings)?;
-        fs::write(&tmp_path, json)?;
-
-        if self.path.exists() {
-            let _ = fs::remove_file(&self.path);
-        }
-
-        fs::rename(&tmp_path, &self.path)?;
+        types::write_atomic(&self.path, &serde_json::to_vec_pretty(settings)?)?;
         info!("Saved settings to {}", self.path.display());
         Ok(())
     }

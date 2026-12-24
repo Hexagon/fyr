@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{Notify, RwLock};
+use tokio::sync::{Mutex, Notify, RwLock};
 use uuid::Uuid;
 use tracing::{error, info, warn};
 
@@ -123,11 +123,36 @@ impl ShutdownSignal {
     }
 }
 
+/// `download_tasks.json`, shared by the manager and every worker.
+struct TaskFile {
+    path: PathBuf,
+    /// Held from reading the task list until it is on disk, so that workers
+    /// saving at the same time cannot replace a newer list with an older one.
+    saving: Mutex<()>,
+}
+
+impl TaskFile {
+    fn new(path: PathBuf) -> Self {
+        Self { path, saving: Mutex::new(()) }
+    }
+
+    /// Save the current task list.
+    async fn save(&self, tasks: &RwLock<HashMap<String, DownloadTask>>) -> anyhow::Result<()> {
+        let _saving = self.saving.lock().await;
+        let snapshot = tasks.read().await.clone();
+        self.write(&snapshot)
+    }
+
+    fn write(&self, tasks: &HashMap<String, DownloadTask>) -> anyhow::Result<()> {
+        types::write_atomic(&self.path, &serde_json::to_vec_pretty(tasks)?)
+    }
+}
+
 /// Manages active and completed download tasks
 pub struct DownloadManager {
     tasks: Arc<RwLock<HashMap<String, DownloadTask>>>,
     cancel_flags: Arc<RwLock<HashMap<String, Arc<AtomicBool>>>>,
-    persistence_path: PathBuf,
+    task_file: Arc<TaskFile>,
     data_dir: PathBuf,
     client: Arc<RwLock<reqwest::Client>>,
     shutdown: Arc<ShutdownSignal>,
@@ -137,7 +162,7 @@ pub struct DownloadManager {
 struct DownloadRuntime {
     tasks: Arc<RwLock<HashMap<String, DownloadTask>>>,
     cancel_flags: Arc<RwLock<HashMap<String, Arc<AtomicBool>>>>,
-    persistence_path: PathBuf,
+    task_file: Arc<TaskFile>,
     data_dir: PathBuf,
     client: reqwest::Client,
     shutdown: Arc<ShutdownSignal>,
@@ -215,18 +240,18 @@ enum StreamEnd {
 impl DownloadManager {
     pub fn new(data_dir: impl AsRef<Path>) -> Self {
         let root = data_dir.as_ref().to_path_buf();
-        let persistence_path = data_dir.as_ref().join("download_tasks.json");
-        let mut tasks = Self::load_tasks(&persistence_path).unwrap_or_else(|error| {
+        let task_file = TaskFile::new(data_dir.as_ref().join("download_tasks.json"));
+        let mut tasks = Self::load_tasks(&task_file.path).unwrap_or_else(|error| {
             warn!(
                 "Failed to load download tasks from {}: {}",
-                persistence_path.display(),
+                task_file.path.display(),
                 error
             );
             HashMap::new()
         });
 
         if Self::recover_interrupted_tasks(&mut tasks, &root) > 0 {
-            if let Err(error) = Self::persist_tasks_at(&persistence_path, &tasks) {
+            if let Err(error) = task_file.write(&tasks) {
                 error!("Failed to persist recovered download tasks: {}", error);
             }
         }
@@ -239,7 +264,7 @@ impl DownloadManager {
         Self {
             tasks: Arc::new(RwLock::new(tasks)),
             cancel_flags: Arc::new(RwLock::new(HashMap::new())),
-            persistence_path,
+            task_file: Arc::new(task_file),
             data_dir: root,
             client: Arc::new(RwLock::new(client)),
             shutdown: Arc::new(ShutdownSignal::default()),
@@ -297,17 +322,13 @@ impl DownloadManager {
         };
 
         let cancel_flag = Arc::new(AtomicBool::new(false));
-        let snapshot = {
-            let mut tasks = self.tasks.write().await;
-            tasks.insert(task_id.clone(), task);
-            tasks.clone()
-        };
+        self.tasks.write().await.insert(task_id.clone(), task);
         {
             let mut flags = self.cancel_flags.write().await;
             flags.insert(task_id.clone(), Arc::clone(&cancel_flag));
         }
 
-        if let Err(error) = self.persist_tasks(&snapshot) {
+        if let Err(error) = self.persist_tasks().await {
             error!("Failed to persist download tasks after create: {}", error);
         }
 
@@ -342,7 +363,7 @@ impl DownloadManager {
         }
 
         let cancel_flag = Arc::new(AtomicBool::new(false));
-        let (source, retried, snapshot) = {
+        let (source, retried) = {
             // Lock order: cancel_flags, then tasks. Nothing else holds `tasks`
             // while waiting for `cancel_flags`, so this cannot deadlock. Holding
             // both makes the "no worker running" check and the re-queue atomic.
@@ -376,10 +397,10 @@ impl DownloadManager {
             let retried = task.clone();
 
             flags.insert(task_id.to_string(), Arc::clone(&cancel_flag));
-            (source, retried, tasks.clone())
+            (source, retried)
         };
 
-        if let Err(error) = self.persist_tasks(&snapshot) {
+        if let Err(error) = self.persist_tasks().await {
             // Roll back so the task does not look queued without a worker.
             let mut flags = self.cancel_flags.write().await;
             let mut tasks = self.tasks.write().await;
@@ -435,7 +456,7 @@ impl DownloadManager {
             tokio::time::sleep(Duration::from_millis(25)).await;
         }
 
-        let snapshot = {
+        {
             let mut tasks = self.tasks.write().await;
             for task in tasks.values_mut() {
                 if Self::is_terminal(task.status) && !task.resumable {
@@ -448,11 +469,10 @@ impl DownloadManager {
                     }
                 }
             }
-            tasks.clone()
-        };
+        }
 
-        match self.persist_tasks(&snapshot) {
-            Ok(()) => info!("Persisted {} download task(s) for shutdown", snapshot.len()),
+        match self.persist_tasks().await {
+            Ok(()) => info!("Persisted download tasks for shutdown"),
             Err(error) => error!("Failed to persist download tasks during shutdown: {}", error),
         }
     }
@@ -461,7 +481,7 @@ impl DownloadManager {
         DownloadRuntime {
             tasks: self.tasks.clone(),
             cancel_flags: self.cancel_flags.clone(),
-            persistence_path: self.persistence_path.clone(),
+            task_file: Arc::clone(&self.task_file),
             data_dir: self.data_dir.clone(),
             client: {
                 let guard = self.client.read().await;
@@ -479,16 +499,15 @@ impl DownloadManager {
 
     /// Update task status
     pub async fn update_status(&self, task_id: &str, status: DownloadStatus) -> anyhow::Result<()> {
-        let snapshot = {
+        {
             let mut tasks = self.tasks.write().await;
             if let Some(task) = tasks.get_mut(task_id) {
                 task.status = status;
                 task.updated_at = chrono::Local::now().to_rfc3339();
             }
-            tasks.clone()
-        };
+        }
 
-        self.persist_tasks(&snapshot)?;
+        self.persist_tasks().await?;
         Ok(())
     }
 
@@ -506,7 +525,7 @@ impl DownloadManager {
             cancel_flag.store(true, Ordering::Relaxed);
         }
 
-        let snapshot = {
+        {
             let mut tasks = self.tasks.write().await;
             let Some(task) = tasks.get_mut(task_id) else {
                 return Ok(false);
@@ -518,11 +537,9 @@ impl DownloadManager {
                 task.resumable = false;
                 task.updated_at = chrono::Local::now().to_rfc3339();
             }
+        }
 
-            tasks.clone()
-        };
-
-        self.persist_tasks(&snapshot)?;
+        self.persist_tasks().await?;
         Ok(true)
     }
 
@@ -549,16 +566,16 @@ impl DownloadManager {
         }
 
         // Remove the task from the map
-        let (removed, snapshot) = {
+        let removed = {
             let mut tasks = self.tasks.write().await;
             let Some(removed) = tasks.remove(task_id) else {
                 return Ok(false);
             };
-            (removed, tasks.clone())
+            removed
         };
 
         // Persist first; only clean up the cancel flag on success
-        self.persist_tasks(&snapshot)?;
+        self.persist_tasks().await?;
 
         {
             let mut flags = self.cancel_flags.write().await;
@@ -1805,20 +1822,30 @@ impl DownloadManager {
         .await
     }
 
+    /// Change a task and save the list.
+    ///
+    /// Plain progress is kept in memory only: after a restart it is read from
+    /// the size of the partial file, and saving it for every megabyte would
+    /// slow down the download and wear out an SD card.
     async fn update_task<F>(runtime: &DownloadRuntime, task_id: &str, updater: F) -> anyhow::Result<()>
     where
         F: FnOnce(&mut DownloadTask),
     {
-        let snapshot = {
+        {
             let mut tasks = runtime.tasks.write().await;
-            if let Some(task) = tasks.get_mut(task_id) {
-                updater(task);
-                task.updated_at = chrono::Local::now().to_rfc3339();
+            let Some(task) = tasks.get_mut(task_id) else { return Ok(()) };
+            let mut before = task.clone();
+            updater(task);
+            before.bytes_downloaded = task.bytes_downloaded;
+            before.progress = task.progress;
+            let only_progress = before == *task;
+            task.updated_at = chrono::Local::now().to_rfc3339();
+            if only_progress {
+                return Ok(());
             }
-            tasks.clone()
-        };
+        }
 
-        Self::persist_tasks_at(&runtime.persistence_path, &snapshot)
+        runtime.task_file.save(&runtime.tasks).await
     }
 
     async fn is_cancelled(runtime: &DownloadRuntime, task_id: &str) -> bool {
@@ -1863,25 +1890,8 @@ impl DownloadManager {
         Ok(tasks)
     }
 
-    fn persist_tasks(&self, tasks: &HashMap<String, DownloadTask>) -> anyhow::Result<()> {
-        Self::persist_tasks_at(&self.persistence_path, tasks)
-    }
-
-    fn persist_tasks_at(path: &Path, tasks: &HashMap<String, DownloadTask>) -> anyhow::Result<()> {
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-
-        let tmp_path = path.with_extension("json.tmp");
-        let json = serde_json::to_vec_pretty(tasks)?;
-        std::fs::write(&tmp_path, json)?;
-
-        if path.exists() {
-            let _ = std::fs::remove_file(path);
-        }
-
-        std::fs::rename(&tmp_path, path)?;
-        Ok(())
+    async fn persist_tasks(&self) -> anyhow::Result<()> {
+        self.task_file.save(&self.tasks).await
     }
 
     /// Mark tasks that were still in flight when the server stopped as failed.
@@ -2206,6 +2216,44 @@ mod tests {
             http_status: None,
             filename: None,
         }
+    }
+
+    /// Workers save the list at the same time. The saved list must stay
+    /// readable and end up with the newest state of every task.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn concurrent_updates_keep_the_saved_task_list_intact() {
+        let data_dir = test_data_dir();
+        let manager = DownloadManager::new(&data_dir);
+        let ids: Vec<String> = (0..8).map(|n| format!("task-{n}")).collect();
+        for id in &ids {
+            let source = DownloadSource::Url { url: "https://example.com/atlas.pmtiles".to_string() };
+            manager.tasks.write().await.insert(id.clone(), persisted_task(id, source, DownloadStatus::Queued));
+        }
+
+        let workers: Vec<_> = ids
+            .iter()
+            .map(|id| {
+                let (manager, id) = (manager.runtime(), id.clone());
+                async move {
+                    let runtime = manager.await;
+                    tokio::spawn(async move {
+                        for n in 1..=50 {
+                            DownloadManager::update_task(&runtime, &id, |task| task.etag = Some(n.to_string()))
+                                .await
+                                .expect("save task");
+                        }
+                    })
+                }
+            })
+            .collect();
+        for worker in futures::future::join_all(workers).await {
+            worker.await.expect("worker");
+        }
+
+        let saved = DownloadManager::load_tasks(&data_dir.join("download_tasks.json")).expect("readable task list");
+        assert_eq!(saved.len(), ids.len());
+        assert!(saved.values().all(|task| task.etag.as_deref() == Some("50")));
+        let _ = std::fs::remove_dir_all(data_dir);
     }
 
     #[tokio::test]
