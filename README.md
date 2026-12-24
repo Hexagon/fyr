@@ -44,7 +44,7 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- --legacy
 ```
 
 ```powershell
-irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Legacy
+& ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Legacy
 ```
 
 To try the newest pre-release (beta/rc), pass `next` (or an exact tag such as `v1.0.0-beta.0`); later `update` runs stay on it until you switch back with `latest`:

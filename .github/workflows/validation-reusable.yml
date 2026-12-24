@@ -17,6 +17,9 @@ jobs:
       - name: Release Script Tests
         run: sh .github/scripts/release-meta.test.sh
 
+      - name: Installer Tests
+        run: sh .github/scripts/install.test.sh
+
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 

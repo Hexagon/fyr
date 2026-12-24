@@ -41,6 +41,13 @@ Your maps, books, models and settings are used as they are. Take a backup first 
 
 The changes are listed under each release candidate and beta below.
 
+### Fixed
+- Installers: `update` keeps the admin password. Before, it was dropped unless given again, which left Fyr open to everyone on the network. If you have updated with the script, check that Fyr still asks for a login. `--no-admin-password` (`-NoAdminPassword`) removes the password on purpose.
+- Installers: an update downloads the new image before it removes the old container, so Fyr keeps running when the download fails.
+- Installers: admin passwords with spaces, quotes, `$` and other special characters work.
+- Windows installer: the documented update command works, saved settings are read in Windows PowerShell 5.1 (a custom data folder was forgotten), and read-only mode is kept.
+- Linux/macOS installer: `--data-dir` and `--data-volume` can replace the saved data location.
+
 ## [1.0.0-rc.0] - 2026-12-23
 
 ### Added
