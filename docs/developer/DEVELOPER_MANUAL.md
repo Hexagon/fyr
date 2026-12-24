@@ -3,7 +3,7 @@
 ## 1. Overview
 Fyr is a Rust workspace with a Vue frontend.
 
-> **Project status:** Fyr 1.0 is a **release candidate** (`1.0.0-rc.0`); prefer additive and backward-compatible changes where practical.
+> **Project status:** Fyr 1.0 is a **release candidate** (`1.0.0-rc.1`); prefer additive and backward-compatible changes where practical.
 
 Documentation map:
 - Product overview and quick navigation: [README.md](../../README.md)
