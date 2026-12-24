@@ -2,6 +2,7 @@
 
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use crate::fsutil::write_atomic;
 use std::path::{Path, PathBuf};
 
 const CURATED_CONTENT_FILENAME: &str = "curated-content.json";
@@ -45,19 +46,6 @@ pub enum CuratedSync {
 fn catalog_sha256(content: &[u8]) -> String {
     let normalized: Vec<u8> = content.iter().copied().filter(|b| *b != b'\r').collect();
     hex::encode(ring::digest::digest(&ring::digest::SHA256, &normalized).as_ref())
-}
-
-fn write_atomic(path: &Path, content: &[u8]) -> Result<()> {
-    let file_name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{file_name}.tmp"));
-    std::fs::write(&tmp, content)
-        .with_context(|| format!("Failed to write {}", tmp.display()))?;
-    std::fs::rename(&tmp, path)
-        .with_context(|| format!("Failed to replace {}", path.display()))?;
-    Ok(())
 }
 
 /// Application configuration

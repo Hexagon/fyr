@@ -442,6 +442,7 @@ import { loadMapSource } from '../modules/maps/mapSources'
 import {
   emptyGeoJSON,
   normalizePoiData,
+  isPoiFilenameTaken,
   normalizePoiFilename,
   uniquePoiFilename,
   slugifyFilename,
@@ -1134,6 +1135,13 @@ const downloadTrackGpx = () => {
   downloadText(`${slugifyFilename(feature.properties.name, 'track')}.gpx`, xml, 'application/gpx+xml')
 }
 
+/** Read a POI file, or throw: never an empty stand-in that could be saved over it. */
+const readPoiData = async (filename) => {
+  const data = normalizePoiData(await apiService.readPoi(filename))
+  if (!data) throw new Error(t('maps.poi.notReadable'))
+  return data
+}
+
 const isNotFound = (err) => err?.response?.status === 404
 
 const saveTrack = async () => {
@@ -1155,7 +1163,7 @@ const saveTrack = async () => {
     } else {
       let data = emptyGeoJSON()
       try {
-        data = normalizePoiData(await apiService.readPoi(target))
+        data = await readPoiData(target)
       } catch (err) {
         if (!isNotFound(err)) throw err
       }
@@ -1233,13 +1241,23 @@ const onPoiFileChange = async () => {
   }
   const requestedFile = selectedPoiFile.value
   try {
-    const data = await apiService.readPoi(requestedFile)
+    const data = await readPoiData(requestedFile)
     if (selectedPoiFile.value !== requestedFile) return
-    poiData.value = normalizePoiData(data)
+    poiData.value = data
   } catch (err) {
     if (selectedPoiFile.value !== requestedFile) return
     console.error('Error loading POI file:', err)
-    poiData.value = emptyGeoJSON()
+    selectedPoiFile.value = ''
+    loadedPoiFile = ''
+    poiData.value = null
+    poiDirty.value = false
+    removePoiLayersFromMap()
+    updateCursor()
+    poiMessage.value = {
+      type: 'error',
+      text: t('maps.poi.openFailed', { file: requestedFile, error: err?.isAxiosError ? apiService.handleError(err) : err.message })
+    }
+    return
   }
   loadedPoiFile = requestedFile
   poiDirty.value = false
@@ -1250,8 +1268,16 @@ const onPoiFileChange = async () => {
 const createPoiFile = async () => {
   const filename = normalizePoiFilename(newPoiFileName.value)
   if (!filename) return
+  if (poiDirty.value && loadedPoiFile && !window.confirm(t('maps.poi.confirmDiscard', { file: loadedPoiFile }))) return
   const newData = emptyGeoJSON()
   try {
+    // Ask the server: someone else may have added files since the list loaded.
+    const response = await apiService.getPOIs()
+    const existing = [...(response.data || []).map((f) => f.filename), ...localPoiFiles.value]
+    if (isPoiFilenameTaken(filename, existing)) {
+      poiMessage.value = { type: 'error', text: t('maps.poi.fileExists', { file: filename }) }
+      return
+    }
     await apiService.savePoi(filename, newData)
     await loadPoiFiles()
     selectedPoiFile.value = filename

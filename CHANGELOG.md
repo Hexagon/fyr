@@ -47,6 +47,12 @@ The changes are listed under each release candidate and beta below.
 - Installers: admin passwords with spaces, quotes, `$` and other special characters work.
 - Windows installer: the documented update command works, saved settings are read in Windows PowerShell 5.1 (a custom data folder was forgotten), and read-only mode is kept.
 - Linux/macOS installer: `--data-dir` and `--data-volume` can replace the saved data location.
+- Maps: a power cut or a full disk while saving points of interest or a track no longer destroys the file.
+- Maps: creating a points-of-interest file with a name that is already in use overwrote the existing file with an empty one. Fyr now says that the name is taken.
+- Maps: a points-of-interest file that could not be read was shown as empty and could be saved that way, losing its content. Fyr now shows an error instead.
+- Settings and the download list survive a power cut while they are being saved.
+- Downloads: starting or running several downloads at once could leave one stuck as "queued" or save an outdated list.
+- Downloads: progress is no longer written to disk for every megabyte, which spares SD cards.
 
 ## [1.0.0-rc.0] - 2026-12-23
 

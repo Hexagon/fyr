@@ -573,7 +573,8 @@ Licensing and distribution notes:
 - Native ZIM support is implemented directly in server code using Rust dependencies in `crates/server/Cargo.toml`.
 
 Download lifecycle notes:
-- Download tasks are persisted to `DATA_DIR/download_tasks.json` using atomic write/rename.
+- Download tasks are persisted to `DATA_DIR/download_tasks.json`. `TaskFile::save` reads the list and writes it under one lock, so concurrent workers never save an outdated list. Changes to byte progress alone are not saved; after a restart the size of the partial file is used.
+- Small state files (settings, POI files, download tasks, catalog) are written with `types::write_atomic` (temporary file, fsync, rename). Use it for new ones too.
 - Persisted tasks are loaded on startup and immediately available through `GET /api/downloads`.
 - URL downloads and local file imports both run in background workers with bounded retry/copy status updates.
 - Cancellation is cooperative: `DELETE /api/download/:task_id` marks the task as cancelled and worker state transitions preserve that terminal status.

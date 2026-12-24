@@ -627,10 +627,15 @@ pub async fn save_poi_file(
         }
     }
 
-    tokio::fs::write(&file_path, content).await.map_err(|e| {
-        error!("Failed to write POI file {}: {}", file_path.display(), e);
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    // Never truncate the old file first: a full disk or power cut would lose
+    // the user's points and tracks.
+    run_blocking(move || {
+        types::write_atomic(&file_path, &content).map_err(|e| {
+            error!("Failed to write POI file: {:#}", e);
+            StatusCode::INTERNAL_SERVER_ERROR
+        })
+    })
+    .await?;
 
     Ok(StatusCode::NO_CONTENT)
 }

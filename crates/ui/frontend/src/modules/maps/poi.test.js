@@ -5,6 +5,7 @@ import {
   normalizePoiFilename,
   slugifyFilename,
   uniquePoiFilename,
+  isPoiFilenameTaken,
   makePointFeature,
   buildMeasureGeoJSON
 } from './poi.js'
@@ -18,12 +19,21 @@ describe('POI helpers', () => {
   it('normalizes loaded POI data', () => {
     const fc = { type: 'FeatureCollection', features: [makePointFeature([1, 2], 'a')] }
     expect(normalizePoiData(fc)).toBe(fc)
-    expect(normalizePoiData({}).features).toEqual([])
-    expect(normalizePoiData(null).features).toEqual([])
-    expect(normalizePoiData('garbage').features).toEqual([])
+    expect(normalizePoiData({ type: 'FeatureCollection', features: [] }).features).toEqual([])
     const single = makePointFeature([1, 2], 'a')
     expect(normalizePoiData(single).features).toEqual([single])
     expect(normalizePoiData({ features: [] }).type).toBe('FeatureCollection')
+  })
+
+  it('does not pass off unreadable data as an empty file', () => {
+    expect(normalizePoiData({})).toBeNull()
+    expect(normalizePoiData(null)).toBeNull()
+    expect(normalizePoiData('{"type":"FeatureColl')).toBeNull()
+  })
+
+  it('finds names that are taken', () => {
+    expect(isPoiFilenameTaken('Tracks.geojson', ['camps.json', 'tracks.geojson'])).toBe(true)
+    expect(isPoiFilenameTaken('camps.geojson', ['camps.json'])).toBe(false)
   })
 
   it('normalizes filenames', () => {
