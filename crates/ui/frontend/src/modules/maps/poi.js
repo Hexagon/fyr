@@ -2,7 +2,11 @@
 
 export const emptyGeoJSON = () => ({ type: 'FeatureCollection', features: [] })
 
-/** Coerce whatever /data/poi returned into a FeatureCollection with a features array. */
+/**
+ * Coerce whatever /data/poi returned into a FeatureCollection with a features
+ * array. Returns `null` when it is not one: the file must then not be opened
+ * as an empty one, because saving would overwrite what is in it.
+ */
 export const normalizePoiData = (data) => {
   if (data && Array.isArray(data.features)) {
     return data.type === 'FeatureCollection' ? data : { ...data, type: 'FeatureCollection' }
@@ -10,7 +14,7 @@ export const normalizePoiData = (data) => {
   if (data && data.type === 'Feature' && data.geometry) {
     return { type: 'FeatureCollection', features: [data] }
   }
-  return emptyGeoJSON()
+  return null
 }
 
 /** Append `.geojson` unless the name already ends with .geojson/.json. */
@@ -43,6 +47,10 @@ export const uniquePoiFilename = (base, existing = []) => {
   }
   return candidate
 }
+
+/** True when `filename` is already in `existing`, whatever the letter case. */
+export const isPoiFilenameTaken = (filename, existing) =>
+  existing.some((name) => String(name).toLowerCase() === String(filename).toLowerCase())
 
 export const makePointFeature = (coords, name, extraProps = {}) => ({
   type: 'Feature',

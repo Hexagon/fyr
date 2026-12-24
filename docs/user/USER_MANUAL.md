@@ -407,6 +407,7 @@ The **Maps** page is built to be usable for navigation without network access.
 - **Read-only/guest users** can view POI files, tracks and imported GPX data, measure distances, record and download tracks, and export GPX/GeoJSON. Creating files, placing or removing POIs and saving require admin access (the server rejects saves in read-only mode regardless).
 
 ### POI
+- A new file must have a name that is not in use. If a file cannot be read (no connection, or damaged GeoJSON), Fyr shows an error and does not open it for editing, so its content is not overwritten.
 - Put `.geojson`, `.fgb`, or `.json` POI datasets in `public/data/poi/`.
 - If using `.json`, make sure it follows a valid geo dataset structure used by your workflow.
 - FlatGeobuf (`.fgb`) files are read in the browser and drawn like GeoJSON, but they are **read-only**: you cannot place or remove POIs in them, and an imported GPX goes into a new GeoJSON file instead. Use **GeoJSON** to get an editable copy. Long files list their first 500 entries in the panel; all are drawn on the map.

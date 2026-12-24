@@ -117,6 +117,9 @@
       "moreFeatures": "…och {count} till (listas inte)",
       "unnamed": "(namnlös)",
       "confirmDiscard": "Kasta osparade ändringar i {file}?",
+      "openFailed": "Det gick inte att öppna {file}: {error}",
+      "notReadable": "filen är inte giltig GeoJSON",
+      "fileExists": "{file} finns redan. Välj den i listan eller använd ett annat namn.",
       "createFailed": "Det gick inte att skapa filen: {error}",
       "saveFailed": "Det gick inte att spara: {error}"
     },

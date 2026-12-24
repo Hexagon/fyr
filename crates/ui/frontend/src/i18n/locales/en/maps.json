@@ -117,6 +117,9 @@
       "moreFeatures": "…and {count} more (not listed)",
       "unnamed": "(unnamed)",
       "confirmDiscard": "Discard unsaved changes to {file}?",
+      "openFailed": "Could not open {file}: {error}",
+      "notReadable": "the file is not valid GeoJSON",
+      "fileExists": "{file} already exists. Choose it in the list, or use another name.",
       "createFailed": "Could not create file: {error}",
       "saveFailed": "Could not save: {error}"
     },
