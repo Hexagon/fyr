@@ -11,7 +11,7 @@ Fyr 1.0 turns one computer into an offline knowledge server for a household, cam
 - **Search that understands questions.** Ask "how do glaciers melt" and get the closest articles, even when none contains every word. Misspelled words get a **Did you mean …?** suggestion.
 - **A better assistant.** It runs the Qwen3, LFM2 and Gemma 3 model families and answers English and Swedish questions in the same language. The catalog lists models by how much memory your computer has, from 4 GB. The last model loads again after a restart.
 - **Full Wikipedia opens.** Very large archives, which 0.9 could not show, now open as quickly as small ones.
-- **Maps that are easier to use.** Maps have names instead of file names, place names follow your language, and more map formats work: MapLibre Tiles, older MBTiles files and FlatGeobuf points of interest.
+- **Maps that are easier to use.** Maps have names instead of file names, place names follow your language, and more map formats work: MapLibre Tiles, older MBTiles files and FlatGeobuf points of interest. Saved places and tracks are better protected against power cuts and accidental overwriting.
 - **A new look, made for phones too.** The Overview page shows what is still missing before you go offline. Phones get a bottom menu and a reader that fills the screen.
 
 ### Also new if you come from 0.5
@@ -27,6 +27,7 @@ Your maps, books, models and settings are used as they are. Take a backup first 
 
 - **Raspberry Pi 4 and older, and PCs without AVX2, need the legacy image.** Since 0.9 the standard image is built for newer processors and stops with an *illegal instruction* error on older ones. Add `--legacy` to the install command (`-Legacy` on Windows). The Raspberry Pi 5 uses the standard image.
 - **AI models need more memory than in 0.9**, about three times the size of the model file, in exchange for faster answers. The former default, Qwen2.5 3B, now needs about 7 GB instead of 4 GB. With 8 GB of memory, choose Qwen3 1.7B; with 4 GB, LFM2.5 1.2B.
+- **Check that Fyr still asks for a login.** Earlier versions of the install script dropped the admin password on `update`, which left Fyr open to everyone on the network. If yours is open, run the update once more with `--admin-password <password>` (`-AdminPassword` on Windows). From now on, updates keep it.
 - **The first start after 0.5 is busier than usual.** Fyr indexes your maps and smaller archives for search in the background.
 - **Messages is on by default.** Without an admin password, anyone on your network can post, also alerts that show on the Overview page. Set `FYR_ADMIN_PASSWORD` to control who can post, or turn it off with `FYR_MESSAGING=false`.
 
@@ -40,6 +41,8 @@ Your maps, books, models and settings are used as they are. Take a backup first 
 - Memory figures are measured on ordinary PCs; there are none for Raspberry Pi yet.
 
 The changes are listed under each release candidate and beta below.
+
+## [1.0.0-rc.1] - 2026-12-24
 
 ### Fixed
 - Installers: `update` keeps the admin password. Before, it was dropped unless given again, which left Fyr open to everyone on the network. If you have updated with the script, check that Fyr still asks for a login. `--no-admin-password` (`-NoAdminPassword`) removes the password on purpose.
