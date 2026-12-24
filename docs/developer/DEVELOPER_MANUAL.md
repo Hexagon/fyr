@@ -694,7 +694,7 @@ The release notes are the text at the top of the version's section in [CHANGELOG
     | Legacy multi-arch | `<tag>-legacy`, `legacy` | `<tag>-legacy`, `next-legacy` |
     | Per legacy variant | `pc-legacy`, `rpi-legacy` | `next-pc-legacy`, `next-rpi-legacy` |
 
-    Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`. The installers (`docs/site/install.sh`, `install.ps1`) accept `next`, `dev` and exact tags; their legacy mapping (`apply_legacy_tag` / `Resolve-LegacyTag`) turns `next` into `next-legacy`/`next-pc-legacy`/`next-rpi-legacy` and `vX.Y.Z[-pre]` into `<tag>-legacy`/`-pc-legacy`/`-rpi-legacy`, so keep it in step with these tag names.
+    Pre-releases never move `latest`/`legacy`/`pc-legacy`/`rpi-legacy`. The installers (`docs/site/install.sh`, `install.ps1`) accept `next`, `dev` and exact tags; their legacy mapping (`apply_legacy_tag` / `Resolve-LegacyTag`) turns `next` into `next-legacy`/`next-pc-legacy`/`next-rpi-legacy` and `vX.Y.Z[-pre]` into `<tag>-legacy`/`-pc-legacy`/`-rpi-legacy`, so keep it in step with these tag names. `sh .github/scripts/install.test.sh` tests both installers against a fake `docker` (CI runs it; `install.ps1` needs `pwsh`).
   - Creates the GitHub release with generated notes. Pre-releases are marked *pre-release* and never *Latest*; `v0.*` stable tags are also marked pre-release (pre-1.0), as before.
 - `.github/workflows/pr-validation.yml` (**PR Validation**)
   - Trigger: every pull request. Runs the tests and builds, and builds and smoke-tests the same four images without pushing them.

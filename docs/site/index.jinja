@@ -393,10 +393,10 @@ faq:
                     <div class="bg-gray-800/50 border border-gray-700 p-4 rounded-lg mt-6 not-prose">
                         <p class="text-sm text-white font-semibold mb-2">🚀 Upgrade to a new version</p>
                         <p class="text-sm text-gray-300 leading-relaxed">
-                            The installer persists your settings (port, data directory, admin password) in <code class="text-brand-400">~/.config/fyr/install.conf</code> (Linux/macOS) or <code class="text-brand-400">%APPDATA%\fyr\install.conf</code> (Windows). To upgrade, just add <code class="text-brand-400">update</code>:
+                            The installer remembers your settings (port, data directory and more) in <code class="text-brand-400">~/.config/fyr/install.conf</code> (Linux/macOS) or <code class="text-brand-400">%APPDATA%\fyr\install.conf</code> (Windows), and keeps the admin password of the existing container. To upgrade, just add <code class="text-brand-400">update</code>:
                         </p>
                         <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">curl -fsSL https://fyr.guide/install.sh | sh -s -- update</pre>
-                        <pre class="mt-1 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update</pre>
+                        <pre class="mt-1 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">&amp; ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Update</pre>
                     </div>
 
                     <!-- Arguments Table -->
@@ -451,15 +451,15 @@ faq:
                                     </tr>
                                     <tr class="border-b border-gray-700/50">
                                         <td class="py-2 pr-4 font-mono text-brand-400">Admin password</td>
-                                        <td class="py-2 pr-4"><code class="text-brand-400">--admin-password</code></td>
-                                        <td class="py-2 pr-4"><code class="text-brand-400">-AdminPassword</code></td>
+                                        <td class="py-2 pr-4"><code class="text-brand-400">--admin-password</code> / <code class="text-brand-400">--no-admin-password</code></td>
+                                        <td class="py-2 pr-4"><code class="text-brand-400">-AdminPassword</code> / <code class="text-brand-400">-NoAdminPassword</code></td>
                                         <td class="py-2 pr-4"><code class="text-gray-500">—</code></td>
-                                        <td class="py-2">Enable admin mode</td>
+                                        <td class="py-2">Enable admin mode, or turn it off again</td>
                                     </tr>
                                     <tr>
                                         <td class="py-2 pr-4 font-mono text-brand-400">Read-only</td>
-                                        <td class="py-2 pr-4"><code class="text-brand-400">--readonly</code></td>
-                                        <td class="py-2 pr-4"><code class="text-brand-400">-ReadOnly</code></td>
+                                        <td class="py-2 pr-4"><code class="text-brand-400">--readonly</code> / <code class="text-brand-400">--no-readonly</code></td>
+                                        <td class="py-2 pr-4"><code class="text-brand-400">-ReadOnly</code> / <code class="text-brand-400">-NoReadOnly</code></td>
                                         <td class="py-2 pr-4"><code class="text-gray-500">—</code></td>
                                         <td class="py-2">Strict read-only mode</td>
                                     </tr>
@@ -514,14 +514,14 @@ faq:
                     <div class="bg-gray-800/50 border border-gray-700 p-4 rounded-lg mt-4 not-prose">
                         <p class="text-sm text-white font-semibold mb-2">🧯 Legacy hardware shortcuts</p>
                         <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">curl -fsSL https://fyr.guide/install.sh | sh -s -- --legacy</pre>
-                        <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Legacy</pre>
+                        <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">&amp; ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Legacy</pre>
                         <p class="text-sm text-gray-300 mt-3">Use <code class="text-brand-400">--pc-legacy</code> / <code class="text-brand-400">-PcLegacy</code> or <code class="text-brand-400">--rpi-legacy</code> / <code class="text-brand-400">-RpiLegacy</code> when you want to force a specific legacy image family.</p>
                     </div>
 
                     <div class="bg-gray-800/50 border border-gray-700 p-4 rounded-lg mt-4 not-prose">
                         <p class="text-sm text-white font-semibold mb-2">🧪 Try a pre-release</p>
                         <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">curl -fsSL https://fyr.guide/install.sh | sh -s -- next</pre>
-                        <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Tag next</pre>
+                        <pre class="mt-2 p-2 bg-gray-950 rounded text-xs font-mono text-brand-400 border border-gray-700 overflow-x-auto">&amp; ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Tag next</pre>
                         <p class="text-sm text-gray-300 mt-3"><code class="text-brand-400">next</code> follows the newest beta or release candidate; name an exact version such as <code class="text-brand-400">v1.0.0-beta.0</code> to pin one. Later <code class="text-brand-400">update</code> runs stay on the chosen tag, and the legacy shortcuts work with it (<code class="text-brand-400">next-legacy</code>). Switch back to stable with <code class="text-brand-400">latest</code> / <code class="text-brand-400">-Tag latest</code>.</p>
                     </div>
                 </div>

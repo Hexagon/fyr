@@ -16,8 +16,12 @@
     Host port to expose (default: 8080).
 .PARAMETER AdminPassword
     Enable admin mode with the given password.
+.PARAMETER NoAdminPassword
+    Remove the admin password. Without this, updates keep it.
 .PARAMETER ReadOnly
     Enable strict read-only mode (no mutations).
+.PARAMETER NoReadOnly
+    Turn read-only mode off again. Without this, updates keep it.
 .PARAMETER Https
     Serve HTTPS with a self-signed certificate (enables GPS / My Location in
     browsers on the LAN).
@@ -36,16 +40,17 @@
 .EXAMPLE
     irm https://fyr.guide/install.ps1 | iex
 .EXAMPLE
-    irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update
+    & ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Update
 .EXAMPLE
-    irm https://fyr.guide/install.ps1 | iex; Install-Fyr -DataDir C:\fyr-data -Port 9090
+    & ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -DataDir C:\fyr-data -Port 9090
 .EXAMPLE
-    irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Legacy
+    & ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Legacy
 .EXAMPLE
-    irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Https
+    & ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Https
 #>
 
 
+function Install-Fyr {
 param(
     [string]$Tag = "",
     [switch]$Update,
@@ -57,7 +62,9 @@ param(
     [string]$Port = "",
     [Alias('AdminPassword')]
     [string]$AdminSecret = "",
+    [switch]$NoAdminPassword,
     [switch]$ReadOnly,
+    [switch]$NoReadOnly,
     [switch]$Https,
     [string]$TlsCert = "",
     [string]$TlsKey = "",
@@ -87,7 +94,7 @@ Fyr installer for Windows — https://fyr.guide/install.ps1
 
 Usage:
   irm https://fyr.guide/install.ps1 | iex
-  irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update
+  & ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Update
 
 Parameters:
     -Tag <tag>             Docker image tag (default: latest, optimized).
@@ -101,7 +108,10 @@ Parameters:
   -DataVolume <name>     Use a named Docker volume (default: fyr-data)
   -Port <number>         Host port to expose (default: 8080)
   -AdminPassword <pw>    Enable admin mode with the given password
+  -NoAdminPassword       Remove the admin password: anyone on the network can
+                         then change settings and content
   -ReadOnly              Enable strict read-only mode (no mutations)
+  -NoReadOnly            Turn read-only mode off again
   -Https                 Serve HTTPS with a self-signed certificate
   -TlsCert <path>        Serve HTTPS with your own certificate (PEM) ...
   -TlsKey <path>         ... and its private key (PEM)
@@ -163,9 +173,11 @@ function Resolve-LegacyTag {
 $Config = @{}
 if (Test-Path $ConfigFile) {
     try {
-        $Config = Get-Content $ConfigFile -Raw | ConvertFrom-Json -AsHashtable
+        # Not -AsHashtable: Windows PowerShell 5.1 does not have it.
+        $saved = Get-Content $ConfigFile -Raw | ConvertFrom-Json
+        foreach ($property in $saved.PSObject.Properties) { $Config[$property.Name] = $property.Value }
     } catch {
-        # Silently use defaults if config file is unreadable; not critical.
+        Write-Host "==> WARNING: Could not read saved settings in ${ConfigFile}; using defaults."
     }
 }
 
@@ -177,10 +189,9 @@ if (-not $DataVolume -and -not $DataDir) {
         $DataVolume = $Config['data_volume']
     } elseif ($Config.ContainsKey('data_dir') -and $Config['data_dir']) {
         $DataDir = $Config['data_dir']
-    } else {
-        $DataVolume = $DefaultDataVolume
     }
 }
+if ($Config['readonly']) { $ReadOnly = $true }
 
 # HTTPS settings: CLI overrides saved settings; -NoHttps clears them.
 $TlsMode = ""
@@ -236,29 +247,15 @@ if ($DataDir -and $DataVolume) {
     return
 }
 
+if ($AdminSecret -and $NoAdminPassword) {
+    Write-Error "-AdminPassword and -NoAdminPassword are mutually exclusive."
+    return
+}
+
 if ($Legacy -or $PcLegacy -or $RpiLegacy) {
     $legacyMode = if ($PcLegacy) { 'pc' } elseif ($RpiLegacy) { 'rpi' } else { 'auto' }
     $Tag = Resolve-LegacyTag -CurrentTag $Tag -Mode $legacyMode
 }
-
-# Write config for next run
-if (-not (Test-Path $ConfigDir)) {
-    New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null
-}
-$ConfigData = @{
-    data_dir            = $DataDir
-    data_volume         = $DataVolume
-    port                = $Port
-    tag                 = $Tag
-    admin_password_set  = [bool]$AdminSecret
-    readonly            = [bool]$ReadOnly
-    tls                 = $(if ($TlsMode) { $TlsMode } else { 'off' })
-    tls_cert            = $TlsCert
-    tls_key             = $TlsKey
-    tls_sans            = $TlsSans
-    http_redirect_port  = $HttpRedirectPort
-}
-$ConfigData | ConvertTo-Json | Set-Content $ConfigFile -Encoding UTF8
 
 $Image = "${ImageRepo}:${Tag}"
 
@@ -279,7 +276,49 @@ try {
 }
 
 # ---------------------------------------------------------------------------
-# 2. Prepare data storage
+# 2. Check for an existing container
+# ---------------------------------------------------------------------------
+# Nothing is changed (saved settings included) before the checks have passed.
+$existingContainer = docker ps -a -q -f "name=^/${ContainerName}$" 2>$null
+if ($existingContainer -and -not $Update) {
+    Write-Host "==> WARNING: Container '${ContainerName}' is already installed!"
+    Write-Host "==> If you want to update/recreate it, run this script with the -Update parameter:"
+    Write-Host "==>   & ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Update"
+    return
+}
+if ($existingContainer) {
+    $containerEnv = @{}
+    foreach ($line in @(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' $ContainerName 2>$null)) {
+        $name, $value = "$line" -split '=', 2
+        if ($name) { $containerEnv[$name] = $value }
+    }
+    if (-not $AdminSecret -and -not $NoAdminPassword -and $containerEnv['FYR_ADMIN_PASSWORD']) {
+        $AdminSecret = $containerEnv['FYR_ADMIN_PASSWORD']
+        Write-Host "==> Keeping the admin password of the existing container."
+    }
+    # Earlier installers did not remember -ReadOnly between updates.
+    if ($containerEnv['FYR_READONLY'] -match '^(1|true|yes|on)$') {
+        $ReadOnly = $true
+    }
+    if (-not $DataDir -and -not $DataVolume) {
+        # No saved data location: use the one the container has.
+        $bind = @(docker inspect -f '{{range .HostConfig.Binds}}{{println .}}{{end}}' $ContainerName 2>$null) -match ':/data(:.*)?$' |
+            Select-Object -First 1
+        $source = $bind -replace ':/data(:.*)?$', ''
+        if ($source -match '[\\/]') { $DataDir = $source } else { $DataVolume = $source }
+    }
+}
+if ($NoReadOnly) { $ReadOnly = $false }
+if ($Config['admin_password_set'] -and -not $AdminSecret -and -not $NoAdminPassword) {
+    Write-Host "==> ERROR: Fyr was installed with an admin password, but it can no longer be read"
+    Write-Host "==> from the container. Without it, anyone on the network could change Fyr."
+    Write-Host "==> Run again with -AdminPassword <pw>, or with -NoAdminPassword to go without."
+    return
+}
+if (-not $DataDir -and -not $DataVolume) { $DataVolume = $DefaultDataVolume }
+
+# ---------------------------------------------------------------------------
+# 3. Prepare data storage
 # ---------------------------------------------------------------------------
 $VolumeArg = ""
 if ($DataDir) {
@@ -302,27 +341,41 @@ if ($DataDir) {
 }
 
 # ---------------------------------------------------------------------------
-# 3. Check if container already exists
-# ---------------------------------------------------------------------------
-$existingContainer = docker ps -a -q -f "name=^/${ContainerName}$" 2>&1
-if ($existingContainer) {
-    if ($Update) {
-        Write-Host "==> Update flag detected. Stopping and removing old container..."
-        docker stop $ContainerName 2>$null | Out-Null
-        docker rm $ContainerName 2>$null | Out-Null
-    } else {
-        Write-Host "==> WARNING: Container '${ContainerName}' is already installed!"
-        Write-Host "==> If you want to update/recreate it, run this script with the -Update parameter:"
-        Write-Host "==>   irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update"
-        return
-    }
-}
-
-# ---------------------------------------------------------------------------
 # 4. Pre-pull the image
 # ---------------------------------------------------------------------------
 Write-Host "==> Pre-pulling image ${Image}..."
 docker pull $Image
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "==> ERROR: Could not download ${Image}. Nothing was changed."
+    return
+}
+
+# The new image is here, so the old container can go. (Pulling first keeps
+# Fyr running when the download fails, for example without internet.)
+if ($existingContainer) {
+    Write-Host "==> Update flag detected. Stopping and removing old container..."
+    docker stop $ContainerName 2>$null | Out-Null
+    docker rm $ContainerName 2>$null | Out-Null
+}
+
+# Write config for next run
+if (-not (Test-Path $ConfigDir)) {
+    New-Item -ItemType Directory -Path $ConfigDir -Force | Out-Null
+}
+$ConfigData = @{
+    data_dir            = $DataDir
+    data_volume         = $DataVolume
+    port                = $Port
+    tag                 = $Tag
+    admin_password_set  = [bool]$AdminSecret
+    readonly            = [bool]$ReadOnly
+    tls                 = $(if ($TlsMode) { $TlsMode } else { 'off' })
+    tls_cert            = $TlsCert
+    tls_key             = $TlsKey
+    tls_sans            = $TlsSans
+    http_redirect_port  = $HttpRedirectPort
+}
+$ConfigData | ConvertTo-Json | Set-Content $ConfigFile -Encoding UTF8
 
 # ---------------------------------------------------------------------------
 # 5. Build environment variables
@@ -404,3 +457,7 @@ if ($LASTEXITCODE -eq 0) {
     Write-Host "==> ERROR: Failed to start container. Check Docker logs for details."
     return
 }
+}
+
+# Works for `irm ... | iex` (no arguments), a script block and a saved file.
+Install-Fyr @args

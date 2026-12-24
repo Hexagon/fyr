@@ -21,15 +21,19 @@ Official hosted scripts are available for a guided Docker setup:
 | Linux / macOS | `curl -fsSL https://fyr.guide/install.sh \| sh` |
 | Windows PowerShell | `irm https://fyr.guide/install.ps1 \| iex` |
 
-The scripts persist settings (port, data volume, admin password) in `~/.config/fyr/install.conf` (Linux/macOS) or `%APPDATA%\fyr\install.conf` (Windows). To upgrade to a newer image, add `update`:
+The scripts remember settings (port, data volume, image tag, read-only mode, HTTPS) in `~/.config/fyr/install.conf` (Linux/macOS) or `%APPDATA%\fyr\install.conf` (Windows). To upgrade to a newer image, add `update`:
 
 ```bash
 curl -fsSL https://fyr.guide/install.sh | sh -s -- update
 ```
 
 ```powershell
-irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Update
+& ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Update
 ```
+
+An update keeps the admin password: it is read from the existing container and never written to `install.conf`. If the container is gone, the script stops and asks for `--admin-password <pw>` (`-AdminPassword`) rather than starting Fyr open to everyone. Use `--no-admin-password` (`-NoAdminPassword`) to remove the password on purpose. The new image is downloaded before the old container is removed, so a failed download leaves Fyr running.
+
+> **Check after an earlier update:** up to 1.0.0-rc.0 the scripts dropped the admin password on `update` when it was not given again. If Fyr no longer asks for a login, run the update once more with `--admin-password <pw>`.
 
 **Trying a pre-release.** `next` follows the newest beta or release candidate (for example `v1.0.0-beta.0`); you can also name an exact version. The choice is remembered, so later `update` runs stay on it until you switch back with `latest`. `--legacy` works with all of these.
 
@@ -40,7 +44,7 @@ curl -fsSL https://fyr.guide/install.sh | sh -s -- latest          # back to sta
 ```
 
 ```powershell
-irm https://fyr.guide/install.ps1 | iex; Install-Fyr -Tag next
+& ([scriptblock]::Create((irm https://fyr.guide/install.ps1))) -Tag next
 ```
 
 All arguments are documented inline via `--help` (Linux/macOS) or `-Help` (Windows), and the full reference table is available at [fyr.guide/#installation](https://fyr.guide/#installation).

@@ -47,7 +47,11 @@ Options:
   --data-volume <name>   Use a named Docker volume (default: fyr-data)
   --port <number>        Host port to expose (default: 8080)
   --admin-password <pw>  Enable admin mode with the given password
+                         (kept by later updates)
+  --no-admin-password    Remove the admin password: anyone on the network can
+                         then change settings and content
   --readonly             Enable strict read-only mode (no mutations)
+  --no-readonly          Turn read-only mode off again
   --https                Serve HTTPS with a self-signed certificate (enables
                          GPS/My Location in browsers on the LAN)
   --tls-cert <path>      Serve HTTPS with your own certificate chain (PEM);
@@ -79,7 +83,10 @@ DATA_DIR=""
 DATA_VOLUME=""
 PORT=""
 ADMIN_PASSWORD=""
+NO_ADMIN_PASSWORD=false
+PASSWORD_EXPECTED=false
 READONLY=false
+NO_READONLY=false
 LEGACY_MODE=""
 TLS_MODE=""
 TLS_CERT=""
@@ -102,6 +109,17 @@ absolute_path() {
         /*) echo "$1" ;;
         *) echo "$(pwd)/$1" ;;
     esac
+}
+
+# Quote a value for the `eval docker run` below.
+shell_quote() {
+    printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"
+}
+
+# Value of an environment variable in the existing container, if any.
+container_env() {
+    docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$CONTAINER_NAME" 2>/dev/null |
+        sed -n "s/^$1=//p"
 }
 
 # Host names and LAN addresses clients may use to reach this machine. The
@@ -250,8 +268,16 @@ while [ $# -gt 0 ]; do
             ADMIN_PASSWORD="$2"
             shift 2
             ;;
+        --no-admin-password)
+            NO_ADMIN_PASSWORD=true
+            shift
+            ;;
         --readonly)
             READONLY=true
+            shift
+            ;;
+        --no-readonly)
+            NO_READONLY=true
             shift
             ;;
         --https)
@@ -294,7 +320,12 @@ done
 # Config file management
 # ---------------------------------------------------------------------------
 # Read existing config if present
+HAS_CONFIG=false
+# A data location given on the command line replaces the saved one, whichever
+# kind it was.
+DATA_GIVEN="${DATA_DIR}${DATA_VOLUME}"
 if [ -f "$CONFIG_FILE" ]; then
+    HAS_CONFIG=true
     while IFS='=' read -r key value; do
         # Skip comments and blank lines
         case "$key" in
@@ -303,10 +334,10 @@ if [ -f "$CONFIG_FILE" ]; then
         esac
         case "$key" in
             data_dir)
-                [ -z "$DATA_DIR" ] && DATA_DIR="$value"
+                [ -z "$DATA_GIVEN" ] && DATA_DIR="$value"
                 ;;
             data_volume)
-                [ -z "$DATA_VOLUME" ] && DATA_VOLUME="$value"
+                [ -z "$DATA_GIVEN" ] && DATA_VOLUME="$value"
                 ;;
             port)
                 [ -z "$PORT" ] && PORT="$value"
@@ -315,9 +346,9 @@ if [ -f "$CONFIG_FILE" ]; then
                 [ -z "$TAG" ] && TAG="$value"
                 ;;
             admin_password_set)
-                if [ "$value" = "true" ] && [ -z "$ADMIN_PASSWORD" ]; then
-                    ADMIN_PASSWORD="<saved>"
-                fi
+                # Only the fact is saved, not the password itself; an update
+                # reads it from the existing container.
+                [ "$value" = "true" ] && PASSWORD_EXPECTED=true
                 ;;
             readonly)
                 if [ "$value" = "true" ] && [ "$READONLY" = false ]; then
@@ -351,9 +382,6 @@ fi
 # Apply defaults for anything still unset
 [ -z "$TAG" ]  && TAG="$DEFAULT_TAG"
 [ -z "$PORT" ] && PORT="$DEFAULT_PORT"
-if [ -z "$DATA_VOLUME" ] && [ -z "$DATA_DIR" ]; then
-    DATA_VOLUME="$DEFAULT_DATA_VOLUME"
-fi
 
 if [ -n "$LEGACY_MODE" ]; then
     TAG=$(apply_legacy_tag "$TAG" "$LEGACY_MODE")
@@ -363,6 +391,11 @@ fi
 if [ -n "$DATA_DIR" ] && [ -n "$DATA_VOLUME" ]; then
     echo "==> ERROR: --data-dir and --data-volume are mutually exclusive."
     echo "==> Use one or the other, not both."
+    exit 1
+fi
+
+if [ "$NO_ADMIN_PASSWORD" = true ] && [ -n "$ADMIN_PASSWORD" ]; then
+    echo "==> ERROR: --admin-password and --no-admin-password are mutually exclusive."
     exit 1
 fi
 
@@ -425,23 +458,6 @@ if [ -n "$REDIRECT_PORT" ]; then
     fi
 fi
 
-# Write config for next run
-mkdir -p "$CONFIG_DIR"
-cat > "$CONFIG_FILE" <<CONFEOF
-# Fyr installer config — auto-generated, edit to persist settings
-data_dir=${DATA_DIR}
-data_volume=${DATA_VOLUME}
-port=${PORT}
-tag=${TAG}
-admin_password_set=$( [ -n "$ADMIN_PASSWORD" ] && echo "true" || echo "false" )
-readonly=$( [ "$READONLY" = true ] && echo "true" || echo "false" )
-tls=${TLS_MODE:-off}
-tls_cert=${TLS_CERT}
-tls_key=${TLS_KEY}
-tls_sans=${TLS_SANS}
-http_redirect_port=${REDIRECT_PORT}
-CONFEOF
-
 # ---------------------------------------------------------------------------
 # 1. Check if Docker is installed
 # ---------------------------------------------------------------------------
@@ -468,6 +484,50 @@ if ! docker ps >/dev/null 2>&1; then
     exit 1
 fi
 
+# ---------------------------------------------------------------------------
+# 2. Check for an existing container
+# ---------------------------------------------------------------------------
+# Nothing is changed (saved settings included) before the checks have passed.
+EXISTING=$(docker ps -a -q -f name="^/${CONTAINER_NAME}$" 2>/dev/null)
+if [ -n "$EXISTING" ] && [ "$IS_UPDATE" != true ]; then
+    echo "==> WARNING: Container '${CONTAINER_NAME}' is already installed!"
+    echo "==> If you want to update/recreate it, run this script with the 'update' argument:"
+    echo "==>   curl -fsSL https://fyr.guide/install.sh | sh -s -- update"
+    exit 1
+fi
+
+if [ -n "$EXISTING" ]; then
+    if [ -z "$ADMIN_PASSWORD" ] && [ "$NO_ADMIN_PASSWORD" = false ]; then
+        ADMIN_PASSWORD=$(container_env FYR_ADMIN_PASSWORD)
+        [ -n "$ADMIN_PASSWORD" ] && echo "==> Keeping the admin password of the existing container."
+    fi
+    # Without saved settings (for example when an earlier run used sudo and
+    # this one does not), the container itself says how it was set up.
+    if [ "$HAS_CONFIG" = false ]; then
+        case "$(container_env FYR_READONLY)" in
+            1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn]) READONLY=true ;;
+        esac
+        if [ -z "$DATA_DIR" ] && [ -z "$DATA_VOLUME" ]; then
+            bind=$(docker inspect -f '{{range .HostConfig.Binds}}{{println .}}{{end}}' "$CONTAINER_NAME" 2>/dev/null |
+                sed -n 's|:/data\(:.*\)\{0,1\}$||p')
+            case "$bind" in
+                /*) DATA_DIR="$bind" ;;
+                *) DATA_VOLUME="$bind" ;;
+            esac
+        fi
+    fi
+fi
+[ "$NO_READONLY" = true ] && READONLY=false
+if [ "$PASSWORD_EXPECTED" = true ] && [ -z "$ADMIN_PASSWORD" ] && [ "$NO_ADMIN_PASSWORD" = false ]; then
+    echo "==> ERROR: Fyr was installed with an admin password, but it can no longer be read"
+    echo "==> from the container. Without it, anyone on the network could change Fyr."
+    echo "==> Run again with --admin-password <pw>, or with --no-admin-password to go without."
+    exit 1
+fi
+if [ -z "$DATA_VOLUME" ] && [ -z "$DATA_DIR" ]; then
+    DATA_VOLUME="$DEFAULT_DATA_VOLUME"
+fi
+
 IMAGE="${IMAGE_REPO}:${TAG}"
 
 echo "==> Using Docker image: ${IMAGE}"
@@ -477,7 +537,7 @@ if [ -n "$TLS_MODE" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 2. Prepare data storage
+# 3. Prepare data storage
 # ---------------------------------------------------------------------------
 VOLUME_FLAG=""
 if [ -n "$DATA_DIR" ]; then
@@ -507,34 +567,45 @@ elif [ -n "$DATA_VOLUME" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Check if container already exists
-# ---------------------------------------------------------------------------
-EXISTING=$(docker ps -a -q -f name="^/${CONTAINER_NAME}$" 2>/dev/null)
-if [ -n "$EXISTING" ]; then
-    if [ "$IS_UPDATE" = true ]; then
-        echo "==> Update flag detected. Stopping and removing old container..."
-        docker stop "$CONTAINER_NAME" 2>/dev/null || true
-        docker rm "$CONTAINER_NAME" 2>/dev/null || true
-    else
-        echo "==> WARNING: Container '${CONTAINER_NAME}' is already installed!"
-        echo "==> If you want to update/recreate it, run this script with the 'update' argument:"
-        echo "==>   curl -fsSL https://fyr.guide/install.sh | sh -s -- update"
-        exit 1
-    fi
-fi
-
-# ---------------------------------------------------------------------------
 # 4. Pre-pull the image
 # ---------------------------------------------------------------------------
 echo "==> Pre-pulling image ${IMAGE}..."
-docker pull "$IMAGE"
+if ! docker pull "$IMAGE"; then
+    echo "==> ERROR: Could not download ${IMAGE}. Nothing was changed."
+    exit 1
+fi
+
+# The new image is here, so the old container can go. (Pulling first keeps
+# Fyr running when the download fails, for example without internet.)
+if [ -n "$EXISTING" ]; then
+    echo "==> Update flag detected. Stopping and removing old container..."
+    docker stop "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    docker rm "$CONTAINER_NAME" >/dev/null 2>&1 || true
+fi
+
+# Write config for next run
+mkdir -p "$CONFIG_DIR"
+cat > "$CONFIG_FILE" <<CONFEOF
+# Fyr installer config — auto-generated, edit to persist settings
+data_dir=${DATA_DIR}
+data_volume=${DATA_VOLUME}
+port=${PORT}
+tag=${TAG}
+admin_password_set=$( [ -n "$ADMIN_PASSWORD" ] && echo "true" || echo "false" )
+readonly=$( [ "$READONLY" = true ] && echo "true" || echo "false" )
+tls=${TLS_MODE:-off}
+tls_cert=${TLS_CERT}
+tls_key=${TLS_KEY}
+tls_sans=${TLS_SANS}
+http_redirect_port=${REDIRECT_PORT}
+CONFEOF
 
 # ---------------------------------------------------------------------------
 # 5. Build environment variables
 # ---------------------------------------------------------------------------
 ENV_FLAGS="-e FYR_HOST=0.0.0.0 -e DATA_DIR=/data"
-if [ -n "$ADMIN_PASSWORD" ] && [ "$ADMIN_PASSWORD" != "<saved>" ]; then
-    ENV_FLAGS="${ENV_FLAGS} -e FYR_ADMIN_PASSWORD=${ADMIN_PASSWORD}"
+if [ -n "$ADMIN_PASSWORD" ]; then
+    ENV_FLAGS="${ENV_FLAGS} -e FYR_ADMIN_PASSWORD=$(shell_quote "$ADMIN_PASSWORD")"
 fi
 if [ "$READONLY" = true ]; then
     ENV_FLAGS="${ENV_FLAGS} -e FYR_READONLY=true"
@@ -572,13 +643,7 @@ fi
 # 6. Run the container
 # ---------------------------------------------------------------------------
 echo "==> Starting container ${CONTAINER_NAME}..."
-eval docker run -d \
-    --restart unless-stopped \
-    ${PORT_FLAGS} \
-    --name "$CONTAINER_NAME" \
-    ${ENV_FLAGS} \
-    ${VOLUME_FLAG} \
-    "$IMAGE"
+eval "docker run -d --restart unless-stopped ${PORT_FLAGS} --name ${CONTAINER_NAME} ${ENV_FLAGS} ${VOLUME_FLAG} \"\$IMAGE\""
 
 echo "==> Success! Container '${CONTAINER_NAME}' is up and running."
 echo "==> Access Fyr at ${SCHEME}://localhost:${PORT} (replace localhost with the server's IP if connecting remotely)."
