@@ -42,6 +42,10 @@ Your maps, books, models and settings are used as they are. Take a backup first 
 
 The changes are listed under each release candidate and beta below.
 
+### Changed
+- Updated third-party libraries in the server, among them those that read EPUB books, backup files and JSON. Backups made with earlier versions can still be restored.
+- Single EPUB chapters over 32 MB are skipped when you search in a book.
+
 ## [1.0.0-rc.1] - 2026-12-24
 
 ### Fixed

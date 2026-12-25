@@ -21,7 +21,7 @@ fn markdown_hits(markdown: &str, query: &str) -> Vec<(String, Tier)> {
 /// `(file name, body)` per chapter; the chapter title is the file name.
 fn write_epub(path: &Path, chapters: &[(&str, &str)]) {
     let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
-    let options = zip::write::FileOptions::default();
+    let options = zip::write::SimpleFileOptions::default();
     let mut add = |name: &str, text: &str| {
         zip.start_file(name, options).unwrap();
         zip.write_all(text.as_bytes()).unwrap();
@@ -45,6 +45,14 @@ fn epub_matches(chapters: &[(&str, &str)], query: &str) -> Vec<BookMatch> {
     let found = search_epub(&path, &q(query), 20, &|| false).unwrap();
     let _ = std::fs::remove_file(&path);
     found.matches
+}
+
+#[test]
+fn oversized_epub_chapters_are_skipped() {
+    let huge = format!("<p>needle</p>{}", " ".repeat(crate::library::MAX_EPUB_ENTRY_BYTES as usize));
+    let found = epub_matches(&[("huge.xhtml", &huge), ("small.xhtml", "<p>needle</p>")], "needle");
+    let paths: Vec<_> = found.iter().map(|m| m.result.path.as_str()).collect();
+    assert_eq!(paths, ["small.xhtml"]);
 }
 
 #[test]

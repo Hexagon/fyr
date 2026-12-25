@@ -1381,7 +1381,7 @@ mod tests {
     fn write_epub(path: &Path, title: &str, chapters: &[(&str, &str)]) {
         let file = std::fs::File::create(path).expect("create epub");
         let mut zip = zip::ZipWriter::new(file);
-        let options = zip::write::FileOptions::default();
+        let options = zip::write::SimpleFileOptions::default();
         zip.start_file("mimetype", options).unwrap();
         zip.write_all(b"application/epub+zip").unwrap();
         zip.start_file("META-INF/container.xml", options).unwrap();

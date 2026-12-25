@@ -192,49 +192,23 @@ pub fn extract_author(path: &Path, format: &str) -> Option<String> {
 // ---------------------------------------------------------------------------
 
 pub(crate) fn extract_epub_title(path: &Path) -> Option<String> {
-    use std::io::Read;
-
     let file = std::fs::File::open(path).ok()?;
     let mut archive = zip::ZipArchive::new(file).ok()?;
 
-    let container_xml = {
-        let mut entry = archive.by_name("META-INF/container.xml").ok()?;
-        let mut content = String::new();
-        entry.read_to_string(&mut content).ok()?;
-        content
-    };
+    let container_xml = read_zip_entry(&mut archive, "META-INF/container.xml").ok()?;
     let opf_path = extract_xml_attr(&container_xml, "full-path")?;
-
-    let opf_content = {
-        let mut entry = archive.by_name(&opf_path).ok()?;
-        let mut content = String::new();
-        entry.read_to_string(&mut content).ok()?;
-        content
-    };
+    let opf_content = read_zip_entry(&mut archive, &opf_path).ok()?;
 
     extract_xml_text_content(&opf_content, "dc:title")
 }
 
 fn extract_epub_author(path: &Path) -> Option<String> {
-    use std::io::Read;
-
     let file = std::fs::File::open(path).ok()?;
     let mut archive = zip::ZipArchive::new(file).ok()?;
 
-    let container_xml = {
-        let mut entry = archive.by_name("META-INF/container.xml").ok()?;
-        let mut content = String::new();
-        entry.read_to_string(&mut content).ok()?;
-        content
-    };
+    let container_xml = read_zip_entry(&mut archive, "META-INF/container.xml").ok()?;
     let opf_path = extract_xml_attr(&container_xml, "full-path")?;
-
-    let opf_content = {
-        let mut entry = archive.by_name(&opf_path).ok()?;
-        let mut content = String::new();
-        entry.read_to_string(&mut content).ok()?;
-        content
-    };
+    let opf_content = read_zip_entry(&mut archive, &opf_path).ok()?;
 
     extract_xml_text_content(&opf_content, "dc:creator")
 }
@@ -772,19 +746,27 @@ fn find_matching_tag(xml: &str, tag: &str) -> Option<usize> {
     None
 }
 
+/// Largest EPUB document (chapter, OPF, table of contents) read into memory.
+pub(crate) const MAX_EPUB_ENTRY_BYTES: u64 = 32 * 1024 * 1024;
+
+/// Read a text document inside an EPUB, up to [`MAX_EPUB_ENTRY_BYTES`].
 pub(crate) fn read_zip_entry(
     archive: &mut zip::ZipArchive<std::fs::File>,
     path: &str,
 ) -> Result<String, String> {
     use std::io::Read;
 
-    let mut entry = archive
+    let entry = archive
         .by_name(path)
         .map_err(|e| format!("cannot read '{}' from zip: {}", path, e))?;
     let mut content = String::new();
     entry
+        .take(MAX_EPUB_ENTRY_BYTES + 1)
         .read_to_string(&mut content)
         .map_err(|e| format!("cannot read '{}' content: {}", path, e))?;
+    if content.len() as u64 > MAX_EPUB_ENTRY_BYTES {
+        return Err(format!("'{}' is too large", path));
+    }
     Ok(content)
 }
 

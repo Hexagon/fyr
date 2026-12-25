@@ -339,7 +339,7 @@ Backup (blocking work in `spawn_blocking`, temp files in `DATA_DIR/.backup-tmp/`
 
 Restore (`prepare_restore` validates everything before `apply_files` touches the data directory):
 - Upload: multipart field `file`, streamed to disk, capped at 512 MiB (`MAX_UPLOAD_BYTES`; `DefaultBodyLimit` slightly above) → 413.
-- Entry names: fixed allow-list (`manifest.json`, `settings.json`, `curated-content.json`, `download_tasks.json`, `messages.sqlite`, `poi/<name>` with a POI extension). Absolute paths, `..`/`.`/empty segments, backslashes, `:`, hidden files, directories, symlinks/special files (Unix mode bits), and duplicate names (case-insensitive) are rejected. Files are written to fixed names inside a private staging dir, never to archive-supplied paths.
+- Entry names: fixed allow-list (`manifest.json`, `settings.json`, `curated-content.json`, `download_tasks.json`, `messages.sqlite`, `poi/<name>` with a POI extension). Absolute paths, `..`/`.`/empty segments, backslashes, `:`, hidden files, directories, symlinks/special files (Unix mode bits), and duplicate names (case-insensitive) are rejected. The `zip` reader keeps only one of several entries with the same name, so exact duplicates are checked with `has_duplicate_names`. Files are written to fixed names inside a private staging dir, never to archive-supplied paths.
 - Zip bombs: ≤ 1000 entries, per-entry caps (64 MiB JSON, 64 MiB fgb, 1 MiB manifest, 1 GiB messages DB) and 1 GiB total. Caps are enforced on the bytes actually decompressed (`copy_capped` reads at most cap + 1), so lying headers do not help; each entry is also capped at its manifest size.
 - Manifest: format/version check; the manifest and archive must list exactly the same files; size and SHA-256 must match.
 - Content: settings must deserialize as `AppSettings`, catalog/POI JSON must parse, `.fgb` must start with `fgb`. `download_tasks.json` is sanitized: only URL tasks (http/https) whose id is `[A-Za-z0-9_-]{1,64}` and equals its key are kept (ids name partial files), everything becomes terminal and non-resumable, local-import tasks are dropped.
@@ -512,7 +512,7 @@ Unified Library API endpoints (read-only, always public):
 
 Handlers that do synchronous disk or archive work — content listings (including EPUB/ZIM title extraction), `/api/status` file counts, `/api/storage` directory walks, the assistant's content catalog summary, library metadata/TOC/search and all native ZIM article/content/search endpoints — run that work through `handlers::run_blocking` (a `spawn_blocking` wrapper). New handlers that walk directories, parse archives or scan ZIM indexes must do the same so tiles and UI requests keep flowing on low-core devices such as a Raspberry Pi.
 
-The library module (`crates/server/src/library.rs`) implements format-agnostic extraction for metadata, TOC, and search. Each format handler (EPUB, ZIM, PDF, Markdown) is isolated in its own helper section within the module.
+The library module (`crates/server/src/library.rs`) implements format-agnostic extraction for metadata, TOC, and search. Each format handler (EPUB, ZIM, PDF, Markdown) is isolated in its own helper section within the module. EPUB documents (OPF, table of contents, chapters) are read through `read_zip_entry`, which returns an error above 32 MiB unpacked (`MAX_EPUB_ENTRY_BYTES`); the search then skips that chapter.
 
 Reader and ZIM endpoints:
 - `GET /api/reader/capabilities`

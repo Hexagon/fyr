@@ -106,7 +106,7 @@ fn manifest_for(entries: &[(&str, Vec<u8>)]) -> Manifest {
 fn make_zip(entries: &[(&str, Vec<u8>)], manifest: Option<Manifest>) -> Vec<u8> {
     let manifest = manifest.unwrap_or_else(|| manifest_for(entries));
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    let options = zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for (name, bytes) in entries {
         zip.start_file(*name, options).unwrap();
         zip.write_all(bytes).unwrap();
@@ -123,7 +123,7 @@ fn read_zip(bytes: &[u8]) -> BTreeMap<String, Vec<u8>> {
         let mut entry = archive.by_index(i).unwrap();
         let mut data = Vec::new();
         entry.read_to_end(&mut data).unwrap();
-        out.insert(entry.name().to_string(), data);
+        out.insert(entry.name().unwrap().into_owned(), data);
     }
     out
 }
@@ -392,7 +392,7 @@ fn manifest_hash_and_size_mismatches_are_rejected() {
     assert!(prepare(config, &make_zip(&entries, Some(manifest)), &Limits::default()).is_err());
 
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    zip.start_file("settings.json", zip::write::FileOptions::default()).unwrap();
+    zip.start_file("settings.json", zip::write::SimpleFileOptions::default()).unwrap();
     zip.write_all(&settings).unwrap();
     let no_manifest = zip.finish().unwrap().into_inner();
     let err = prepare(config, &no_manifest, &Limits::default()).err().unwrap();
@@ -455,8 +455,8 @@ fn unsafe_entry_names_and_symlinks_are_rejected() {
     // Symlink entry (even one listed in the manifest with matching hash).
     let target = b"/etc/passwd".to_vec();
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    zip.add_symlink("poi/link.geojson", "/etc/passwd", zip::write::FileOptions::default()).unwrap();
-    zip.start_file(MANIFEST, zip::write::FileOptions::default()).unwrap();
+    zip.add_symlink("poi/link.geojson", "/etc/passwd", zip::write::SimpleFileOptions::default()).unwrap();
+    zip.start_file(MANIFEST, zip::write::SimpleFileOptions::default()).unwrap();
     zip.write_all(&serde_json::to_vec(&manifest_for(&[("poi/link.geojson", target)])).unwrap()).unwrap();
     let bytes = zip.finish().unwrap().into_inner();
     let err = prepare(config, &bytes, &Limits::default()).err().expect("symlink accepted");
@@ -465,14 +465,25 @@ fn unsafe_entry_names_and_symlinks_are_rejected() {
 
     // Directory entry.
     let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    zip.add_directory("poi/", zip::write::FileOptions::default()).unwrap();
-    zip.start_file(MANIFEST, zip::write::FileOptions::default()).unwrap();
+    zip.add_directory("poi/", zip::write::SimpleFileOptions::default()).unwrap();
+    zip.start_file(MANIFEST, zip::write::SimpleFileOptions::default()).unwrap();
     zip.write_all(&serde_json::to_vec(&manifest_for(&[])).unwrap()).unwrap();
     assert!(prepare(config, &zip.finish().unwrap().into_inner(), &Limits::default()).is_err());
 
     // Duplicate names (also case-insensitively).
     let entries = [("poi/a.json", json.clone()), ("poi/A.json", json.clone())];
     assert!(prepare(config, &make_zip(&entries, None), &Limits::default()).is_err());
+
+    // Two entries with exactly the same name (the writer refuses to make them).
+    let entries = [("poi/a.json", json.clone()), ("poi/b.json", json.clone())];
+    let mut bytes = make_zip(&entries, Some(manifest_for(&entries[..1])));
+    for i in 0..bytes.len() - 10 {
+        if &bytes[i..i + 10] == b"poi/b.json" {
+            bytes[i + 4] = b'a';
+        }
+    }
+    let err = prepare(config, &bytes, &Limits::default()).err().expect("duplicate accepted");
+    assert!(err.message.contains("same file name twice"), "{}", err.message);
 }
 
 /// Overwrite the uncompressed-size fields of `name` in both the local and
