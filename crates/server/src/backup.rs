@@ -445,7 +445,7 @@ fn build_backup_into(
             Source::Bytes(bytes) => bytes.len() as u64,
             Source::File(path) => fs::metadata(path).map(|m| m.len()).unwrap_or(0),
         };
-        let options = zip::write::FileOptions::default()
+        let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
             .unix_permissions(0o600)
             .large_file(size_hint >= u32::MAX as u64);
@@ -471,7 +471,7 @@ fn build_backup_into(
     };
     zip.start_file(
         MANIFEST,
-        zip::write::FileOptions::default()
+        zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
             .unix_permissions(0o600),
     )?;
@@ -671,6 +671,12 @@ pub fn prepare_restore(config: &Config, upload: &Path, limits: &Limits) -> Resul
         )));
     }
 
+    // The reader keeps only one of several entries with the same name, so the
+    // name check in pass 1 would not see them.
+    if archive.has_duplicate_names() {
+        return Err(RestoreError::invalid("The archive contains the same file name twice."));
+    }
+
     // Pass 1: names, types and duplicates — before decompressing anything.
     let mut kinds: HashMap<String, (usize, EntryKind)> = HashMap::new();
     let mut lowercase_names = HashSet::new();
@@ -679,7 +685,10 @@ pub fn prepare_restore(config: &Config, upload: &Path, limits: &Limits) -> Resul
         let entry = archive
             .by_index_raw(index)
             .map_err(|_| RestoreError::invalid("The zip archive is corrupt."))?;
-        let name = entry.name().to_string();
+        let name = entry
+            .name()
+            .map_err(|_| RestoreError::invalid("The zip archive is corrupt."))?
+            .into_owned();
         let kind = validate_entry_name(&name)?;
         if entry.is_dir() {
             return Err(RestoreError::invalid(format!("Unexpected directory entry \"{}\".", printable(&name))));
