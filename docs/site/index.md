@@ -1,6 +1,6 @@
 ---
-# The front page and installation guide. What is above the text is shown by docs/product/_includes/product.html, which
-# describes the fields.
+# The front page and installation guide. What is above the text is shown by ombryt's product theme, which has the
+# fields described on https://ombryt.56k.guru/guide/product-sites/.
 title: Fyr
 seo_title: "Fyr | Offline Maps, Books, and Local AI — Self-Hosted"
 description: "Fyr is a self-hosted offline knowledge server for maps, books, and local AI. Runs on a Raspberry Pi, a homelab, or any Linux box — no internet required once content is loaded."
