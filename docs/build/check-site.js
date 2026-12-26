@@ -84,8 +84,8 @@ for (const [f, { html, ids }] of pages) {
   if (!/<html[^>]*\slang="[a-z-]+"/i.test(html)) err(rel, 'missing <html lang>');
   if (!/<meta name="viewport"/i.test(html)) err(rel, 'missing viewport meta');
 
-  // headings
-  const headings = [...body.matchAll(/<h([1-6])\b/gi)].map((m) => Number(m[1]));
+  // headings, but for those that only sighted readers get ("On this page" in the theme)
+  const headings = [...body.matchAll(/<h([1-6])\b(?![^>]*aria-hidden="true")/gi)].map((m) => Number(m[1]));
   const h1s = headings.filter((h) => h === 1).length;
   if (h1s !== 1) err(rel, `expected exactly one <h1>, found ${h1s}`);
   if (headings[0] !== 1) err(rel, 'first heading is not <h1>');

@@ -1,9 +1,9 @@
 ---
-order: 3
-title: "Offline Local AI Assistant on CPU (Raspberry Pi, No GPU) | Fyr"
+title: "Run a local AI assistant offline — no GPU required"
+nav_order: 3
+seo_title: "Offline Local AI Assistant on CPU (Raspberry Pi, No GPU) | Fyr"
 description: "Run a private, offline AI chat assistant on a Raspberry Pi or any PC without a GPU: which GGUF models to pick for 4, 8 and 16 GB of RAM, where to download them, and how to load them in Fyr."
-h1: "Run a local AI assistant offline — no GPU required"
-crumb: "Local AI assistant"
+nav_title: "Local AI assistant"
 lead: "Chat with Qwen3, LFM2, Gemma 3, Qwen2.5, Llama 3.2, or Phi-3.5 language models entirely on your own CPU — on a Raspberry Pi 5, a mini PC, or a desktop — with prompts that never leave your network."
 published: 2026-10-26
 totalTime: "PT30M"

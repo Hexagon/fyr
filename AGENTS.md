@@ -7,7 +7,7 @@ This file coordinates code ownership, documentation rules, and delivery expectat
 Authoritative documentation is limited to these files:
 
 - [README.md](README.md)
-- [docs/site/index.jinja](docs/site/index.jinja)
+- [docs/site/index.md](docs/site/index.md)
 - [AGENTS.md](AGENTS.md)
 - [docs/user/USER_MANUAL.md](docs/user/USER_MANUAL.md)
 - [docs/developer/DEVELOPER_MANUAL.md](docs/developer/DEVELOPER_MANUAL.md)
@@ -19,7 +19,7 @@ Do not add new standalone docs unless explicitly requested.
 
 Audience guidance:
 - [README.md](README.md): quick orientation and navigation hub.
-- [docs/site/index.jinja](docs/site/index.jinja): install/deploy landing page.
+- [docs/site/index.md](docs/site/index.md): install/deploy landing page.
 - [docs/user/USER_MANUAL.md](docs/user/USER_MANUAL.md): operator and end-user workflows.
 - [docs/developer/DEVELOPER_MANUAL.md](docs/developer/DEVELOPER_MANUAL.md): implementation and architecture.
 
@@ -113,11 +113,11 @@ Responsibilities:
 When adding or changing behavior:
 
 1. Implement code changes in the relevant crate.
-2. Update user-facing behavior in [docs/user/USER_MANUAL.md](docs/user/USER_MANUAL.md) and/or [docs/site/index.jinja](docs/site/index.jinja).
+2. Update user-facing behavior in [docs/user/USER_MANUAL.md](docs/user/USER_MANUAL.md) and/or [docs/site/index.md](docs/site/index.md).
 3. Update technical behavior in [docs/developer/DEVELOPER_MANUAL.md](docs/developer/DEVELOPER_MANUAL.md).
 4. Add user-visible changes to [CHANGELOG.md](CHANGELOG.md) under `## [Unreleased]`.
-5. If onboarding/quickstart changes, update [README.md](README.md) and/or [docs/site/index.jinja](docs/site/index.jinja).
-6. If installation paths, platform setup, or deployment bootstrap steps change, update [docs/site/index.jinja](docs/site/index.jinja).
+5. If onboarding/quickstart changes, update [README.md](README.md) and/or [docs/site/index.md](docs/site/index.md).
+6. If installation paths, platform setup, or deployment bootstrap steps change, update [docs/site/index.md](docs/site/index.md).
 7. Run validation (`cargo test --workspace --all-targets`, `cargo check -p server`, frontend build, docs build when relevant).
 
 ### Installer Scripts Constraint
@@ -144,7 +144,7 @@ Forbidden bashisms:
 
 These steps are in addition to the per-PR validation in the Development Workflow section above.
 
-- bump `version` in the workspace `Cargo.toml` and `crates/ui/frontend/package.json` to exactly the tag without `v` (the release workflow refuses to publish otherwise); update any version references in [docs/site/index.jinja](docs/site/index.jinja)
+- bump `version` in the workspace `Cargo.toml` and `crates/ui/frontend/package.json` to exactly the tag without `v` (the release workflow refuses to publish otherwise); update any version references in [docs/site/index.md](docs/site/index.md)
 - pre-releases: commit the bump on `dev` and tag it `vX.Y.Z-<pre>` (for example `v1.0.0-beta.0`); stable: merge `dev` → `main`, then tag the `main` commit `vX.Y.Z`. See `docs/developer/DEVELOPER_MANUAL.md § 5`
 - manual docs reviewed
 - docker build succeeds

@@ -1,9 +1,9 @@
 ---
-order: 4
-title: "Off-Grid Emergency Knowledge Server on a Raspberry Pi | Fyr"
+title: "Build an off-grid emergency knowledge server"
+nav_order: 4
+seo_title: "Off-Grid Emergency Knowledge Server on a Raspberry Pi | Fyr"
 description: "Build an off-grid emergency knowledge server: a Raspberry Pi running Fyr as its own Wi-Fi hotspot, preloaded with offline maps, Wikipedia, medical and repair references, ebooks and a local AI assistant."
-h1: "Build an off-grid emergency knowledge server"
-crumb: "Off-grid knowledge server"
+nav_title: "Off-grid knowledge server"
 lead: "A low-power Raspberry Pi that broadcasts its own Wi-Fi network and serves maps, encyclopedias, manuals, and a local AI assistant to any phone — when the internet, the cell network, or the grid is down."
 published: 2026-10-26
 totalTime: "PT2H"

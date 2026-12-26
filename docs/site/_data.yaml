@@ -1,0 +1,19 @@
+# For every page. `version` is in _data.json, which docs/build/build-assets.js writes.
+favicon: /img/favicon.svg
+github: Hexagon/fyr
+top_links:
+  - { title: Features, url: /#features }
+  - { title: Installation, url: /#installation }
+  - { title: Guides, url: /guides/ }
+  - { title: Documentation, url: /docs/ }
+  - { title: Compare, url: /compare/ }
+  - { title: GitHub, url: https://github.com/Hexagon/fyr }
+nav_links:
+  - { title: Installation, url: /#installation }
+  - { title: Releases, url: https://github.com/Hexagon/fyr/releases }
+cta:
+  title: Run Fyr on your own hardware
+  text: Free and open source (MIT). One container or one binary, on a Raspberry Pi, homelab, or any Linux, macOS, or Windows machine with Docker.
+  actions:
+    - { title: Install Fyr, url: /#installation }
+    - { title: ★ Star on GitHub, url: https://github.com/Hexagon/fyr, stars: true }

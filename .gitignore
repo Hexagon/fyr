@@ -32,7 +32,6 @@ docs/build/node_modules/
 # fyr.guide: the built site, and what docs/build/build-assets.js makes for it
 /docs/_site/
 /docs/site/_data.json
-/docs/site/css/
 /docs/site/docs/*-manual.md
 
 # Environment

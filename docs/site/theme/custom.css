@@ -1,4 +1,4 @@
-/* Source stylesheet for docs/site/css/site.css (built by build-assets.js). */
+/* fyr.guide's own look, after the themes' stylesheets: its colour and fonts. */
 
 /* Self-hosted Inter + Fira Code (SIL OFL 1.1, see /fonts/LICENSE-OFL.txt).
    Same files and unicode ranges Google Fonts served before, minus the
@@ -36,14 +36,11 @@
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
-/* Heading anchors on generated guide/manual pages */
-.anchor { margin-left: 0.35em; opacity: 0; text-decoration: none; font-weight: 400; }
-:is(h2, h3, h4):hover > .anchor, .anchor:focus { opacity: 0.6; }
-.doc-content [id] { scroll-margin-top: 5rem; }
-
-/* Long inline code tokens in the rendered manuals must not widen the page on phones */
-.doc-content :not(pre) > code { overflow-wrap: anywhere; background-color: #e5e7eb; padding: 0.1em 0.3em; border-radius: 0.25rem; font-weight: 500; }
+:root {
+  --accent: #c2410c; --bg: #f9fafb; --bg-alt: #f3f4f6; --line: #e1e4e8; --code-bg: #f1f2f4; --muted: #59616d;
+  --font: Inter, ui-sans-serif, system-ui, sans-serif;
+  --mono: "Fira Code", ui-monospace, "SFMono-Regular", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --accent: #fb923c; --bg: #111827; --bg-alt: #1a2231; --card: #1f2937; --line: #323d4e; --code-bg: #0c121e; --muted: #a3acba; }
+}

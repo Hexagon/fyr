@@ -1,0 +1,13 @@
+{#- The front page for search engines: the site, the software and the questions. -#}
+{%- set graph = namespace(nodes=[{"@type": "WebSite", "@id": site.url ~ "/#website", "name": site.title, "url": site.url ~ "/"}]) -%}
+{%- if software -%}
+  {%- set graph.nodes = graph.nodes + [dict({"@type": "SoftwareApplication", "@id": site.url ~ "/#software", "name": site.title, "url": site.url ~ "/", "description": description, "softwareVersion": version or ""}, **software)] -%}
+{%- endif -%}
+{%- for s in sections if s.type == "faq" -%}
+  {%- set faq = namespace(items=[]) -%}
+  {%- for q in s.items -%}
+    {%- set faq.items = faq.items + [{"@type": "Question", "name": q.question, "acceptedAnswer": {"@type": "Answer", "text": q.answer | md | plaintext | one_line}}] -%}
+  {%- endfor -%}
+  {%- set graph.nodes = graph.nodes + [{"@type": "FAQPage", "@id": site.url ~ "/#" ~ (s.id or "faq"), "mainEntity": faq.items}] -%}
+{%- endfor %}
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@graph": graph.nodes} | tojson }}</script>

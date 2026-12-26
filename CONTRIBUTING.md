@@ -32,7 +32,7 @@ Run from repo root:
 cargo test --workspace --all-targets
 cargo check -p server
 (cd crates/ui/frontend && npm ci && npm test && npm run build)
-(cd docs/build && npm ci && npm run build)
+(cd docs/build && npm run build)
 ```
 
 The docs build needs [ombryt](https://ombryt.56k.guru) 0.6.0 on the `PATH`: download a [release](https://github.com/Hexagon/ombryt/releases/tag/v0.6.0).
@@ -44,7 +44,7 @@ When behavior changes, update docs in the same PR:
 - Technical behavior: [docs/developer/DEVELOPER_MANUAL.md](docs/developer/DEVELOPER_MANUAL.md)
 - Onboarding/quickstart changes: [README.md](README.md)
 - Governance/policy updates: [AGENTS.md](AGENTS.md)
-- Website install flow updates: [docs/site/index.jinja](docs/site/index.jinja)
+- Website install flow updates: [docs/site/index.md](docs/site/index.md)
 
 ## 5. Scope and Licensing Notes
 

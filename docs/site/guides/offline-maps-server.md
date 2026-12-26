@@ -1,9 +1,9 @@
 ---
-order: 2
-title: "Self-Hosted Offline Maps Server with PMTiles and MBTiles | Fyr"
+title: "Build a self-hosted offline maps server"
+nav_order: 2
+seo_title: "Self-Hosted Offline Maps Server with PMTiles and MBTiles | Fyr"
 description: "Run your own offline OpenStreetMap server: where to download PMTiles maps, how to extract a region with the pmtiles CLI, and how to serve PMTiles and MBTiles to any browser with Fyr — no tile server or API key."
-h1: "Build a self-hosted offline maps server"
-crumb: "Offline maps server"
+nav_title: "Offline maps server"
 lead: "Serve OpenStreetMap vector and raster maps from PMTiles or MBTiles files on your own hardware, and browse them from any device — without a tile server, map API key, or internet connection."
 published: 2026-10-26
 totalTime: "PT45M"

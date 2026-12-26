@@ -3,14 +3,12 @@
 //
 //   - site/docs/user-manual.md,       pages from the canonical docs/user/USER_MANUAL.md
 //     site/docs/developer-manual.md   and docs/developer/DEVELOPER_MANUAL.md
-//   - site/css/site.css               minified Tailwind stylesheet for the classes the site uses
-//   - site/_data.json                 the version from Cargo.toml and the stylesheet's hash, for the templates
+//   - site/_data.json                 the version from Cargo.toml
 //
 // The files are not committed. `npm run build:site` runs this and then ombryt.
 
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -41,22 +39,24 @@ const MANUALS = [
     src: 'docs/user/USER_MANUAL.md',
     out: 'user-manual.md',
     data: {
-      title: 'Fyr User Manual: Setup, Maps, ZIM, Local AI and Troubleshooting',
+      seo_title: 'Fyr User Manual: Setup, Maps, ZIM, Local AI and Troubleshooting',
       description: 'The Fyr User Manual: access control, the offline AI assistant and model tiers, adding maps, books, ZIM archives and POIs, data layout, platform notes and troubleshooting.',
-      h1: 'User Manual',
+      title: 'User Manual',
+      nav_order: 1,
       headline: 'Fyr User Manual',
-      lead: 'Operator and end-user workflows for Fyr — generated from the canonical <code class="text-brand-400">docs/user/USER_MANUAL.md</code>.',
+      lead: 'Operator and end-user workflows for Fyr — generated from the canonical `docs/user/USER_MANUAL.md`.',
     },
   },
   {
     src: 'docs/developer/DEVELOPER_MANUAL.md',
     out: 'developer-manual.md',
     data: {
-      title: 'Fyr Developer Manual: Architecture, API, AI Runtime and Releases',
+      seo_title: 'Fyr Developer Manual: Architecture, API, AI Runtime and Releases',
       description: 'The Fyr Developer Manual: Rust workspace layout, Candle GGUF inference, access-control architecture, API endpoints, Docker multi-arch builds and the release process.',
-      h1: 'Developer Manual',
+      title: 'Developer Manual',
+      nav_order: 2,
       headline: 'Fyr Developer Manual',
-      lead: 'Implementation and architecture notes for contributors — generated from the canonical <code class="text-brand-400">docs/developer/DEVELOPER_MANUAL.md</code>.',
+      lead: 'Implementation and architecture notes for contributors — generated from the canonical `docs/developer/DEVELOPER_MANUAL.md`.',
     },
   },
 ];
@@ -70,7 +70,7 @@ function siteHref(href, src) {
   const frag = hash ? `#${hash}` : '';
   const manual = MANUALS.find((m) => m.src === file);
   if (manual) return `/docs/${manual.out.replace(/\.md$/, '')}/${frag}`;
-  if (file === 'docs/site/index.jinja') return `/${frag}`;
+  if (file === 'docs/site/index.md') return `/${frag}`;
   return `${REPO_URL}/blob/main/${file}${frag}`;
 }
 
@@ -92,16 +92,14 @@ function manualPage({ src, data }) {
         .join('');
     })
     .join('\n');
-  const link = 'class="text-brand-600 underline"';
   const front = {
     ...data,
     published: '2026-01-01',
     updated: lastChanged(src),
-    wide: true,
-    toc_depth: 3,
-    notice: `<p class="not-prose text-sm text-gray-600 bg-gray-200/70 border border-gray-300 rounded-lg px-4 py-3 mb-8">This page is generated from <a ${link} href="${REPO_URL}/blob/main/${src}">${src}</a> on GitHub, the canonical source. Installation steps live on the <a ${link} href="/#installation">installation section</a>.</p>`,
+    edit_url: `${REPO_URL}/edit/dev/${src}`, // not this copy
   };
-  return `---\n${Object.entries(front).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n---\n${body}`;
+  const notice = `> [!NOTE]\n> This page is generated from [${src}](${REPO_URL}/blob/main/${src}) on GitHub, the canonical source. Installation steps live on the [installation section](/#installation).\n`;
+  return `---\n${Object.entries(front).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join('\n')}\n---\n${notice}\n${body}`;
 }
 
 function write(rel, content) {
@@ -113,12 +111,4 @@ function write(rel, content) {
 
 for (const manual of MANUALS) write(`docs/${manual.out}`, manualPage(manual));
 
-const css = execFileSync(
-  process.execPath,
-  [require.resolve('tailwindcss/lib/cli.js'), '-c', 'tailwind.config.js', '-i', 'input.css', '--minify'],
-  { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-);
-write('css/site.css', css);
-
-const hash = crypto.createHash('sha256').update(css).digest('hex').slice(0, 10);
-write('_data.json', `${JSON.stringify({ version: readVersion(), css_hash: hash }, null, 2)}\n`);
+write('_data.json', `${JSON.stringify({ version: readVersion() }, null, 2)}\n`);
