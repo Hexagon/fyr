@@ -13,7 +13,7 @@ repo = "https://github.com/Hexagon/fyr"
 [build]
 src = "site"
 out = "_site"
-theme = "product"     # in this directory; it may move to ombryt itself
+theme = "product"     # built into ombryt
 infer = true          # the navigation from the directories, and heading ids as on GitHub, so links to #sections of the manuals work in both places
 strict_links = true
 git_dates = false     # the pages have `updated`
