@@ -729,7 +729,7 @@ Runtime note:
 Run `npm run build:manuals` in `docs/build`. (`npm run build` also builds the website.)
 
 ### Website (fyr.guide)
-The site is built with [ombryt](https://ombryt.56k.guru) 0.3.0 from `docs/ombryt.toml` and `docs/site/` into `docs/_site/`. The built site is not committed. ombryt is a single binary that must be on the `PATH` ([release archives](https://github.com/Hexagon/ombryt/releases/tag/v0.3.0)); the workflows install it with the `Hexagon/ombryt` action. The version is set in `docs-site.yml` and `validation-reusable.yml`: change both, and this section, together.
+The site is built with [ombryt](https://ombryt.56k.guru) 0.6.0 from `docs/ombryt.toml` and `docs/site/` into `docs/_site/`. The built site is not committed. ombryt is a single binary that must be on the `PATH` ([release archives](https://github.com/Hexagon/ombryt/releases/tag/v0.6.0)); the workflows install it with the `Hexagon/ombryt` action. The version is set in `docs-site.yml` and `validation-reusable.yml`: change both, and this section, together.
 
 In `docs/build`, after `npm ci`:
 - `npm run serve` serves the site on `http://localhost:8000` and rebuilds when a file in `docs/site/` changes. Restart it for new Tailwind classes or changes in the manuals.

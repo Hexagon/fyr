@@ -101,7 +101,7 @@ jobs:
       - name: Install ombryt
         uses: Hexagon/ombryt@v0
         with:
-          version: 0.3.0
+          version: 0.6.0
 
       # Builds fyr.guide and validates links, headings, meta tags and JSON-LD.
       - name: Build and Check Site

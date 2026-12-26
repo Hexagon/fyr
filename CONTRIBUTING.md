@@ -35,7 +35,7 @@ cargo check -p server
 (cd docs/build && npm ci && npm run build)
 ```
 
-The docs build needs [ombryt](https://ombryt.56k.guru) 0.3.0 on the `PATH`: download a [release](https://github.com/Hexagon/ombryt/releases/tag/v0.3.0).
+The docs build needs [ombryt](https://ombryt.56k.guru) 0.6.0 on the `PATH`: download a [release](https://github.com/Hexagon/ombryt/releases/tag/v0.6.0).
 
 ## 4. Documentation Update Rules
 
