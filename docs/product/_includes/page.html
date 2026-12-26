@@ -1,0 +1,4 @@
+{#- The docs theme's page, with the page's `lead` below its title. -#}
+{% extends "theme/page.html" %}
+{%- block heading %}{{ super() }}{% if lead %}
+      <p class="lead">{{ lead | md_inline }}</p>{% endif %}{% endblock %}

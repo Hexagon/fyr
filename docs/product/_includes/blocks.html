@@ -1,0 +1,32 @@
+{#- What product.html and base.html are made of. A page can use them too: {% from "blocks.html" import cards %}. -#}
+
+{%- macro release(version) %}<span data-release>v{{ version }}</span>{% endmacro -%}
+
+{%- macro actions(items, version) %}
+  <p class="actions">
+    {%- for a in items %}<a class="button" href="{{ a.url }}">{{ a.title }}{% if a.stars %} <span data-stars hidden></span>{% endif %}{% if a.version %} {{ release(version) }}{% endif %}</a>{% endfor -%}
+  </p>
+{%- endmacro -%}
+
+{#- `level` is the level of the cards' headings. #}
+{%- macro cards(items, level=3, columns=none) %}
+{%- from "icons.html" import icon %}
+  <div class="cards"{% if columns %} style="--columns: {{ columns }}"{% endif %}>
+    {%- for c in items %}
+    <div class="card">
+      {%- if c.icon %}{{ icon(c.icon) }}{% endif %}
+      {%- if c.label %}<p class="label">{{ c.label }}</p>{% endif %}
+      <h{{ level }}>{% if c.url %}<a href="{{ c.url }}">{{ c.title }}</a>{% else %}{{ c.title }}{% endif %}</h{{ level }}>
+      <p>{{ c.text | md_inline }}</p>
+    </div>
+    {%- endfor %}
+  </div>
+{%- endmacro -%}
+
+{%- macro picture(i, class="", first=false) %}
+{%- set base = i.src | split(".") | first -%}
+<picture{% if class %} class="{{ class }}"{% endif %}>
+  {%- for f in i.formats or [] %}<source type="image/{{ f }}" srcset="{% for w in i.widths %}{{ base }}-{{ w }}.{{ f }} {{ w }}w{{ ", " if not loop.last }}{% endfor %}"{% if i.sizes %} sizes="{{ i.sizes }}"{% endif %}>{% endfor -%}
+  <img src="{{ i.src }}" alt="{{ i.alt }}" width="{{ i.width }}" height="{{ i.height }}" {% if first %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
+</picture>
+{%- endmacro -%}

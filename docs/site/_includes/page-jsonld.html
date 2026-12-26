@@ -3,8 +3,8 @@
 {%- set root = site.url -%}
 {%- set address = url | url(true) -%}
 {%- set crumbs = [{"name": "Home", "url": "/"}] -%}
-{%- if section and section.url != url %}{% set crumbs = crumbs + [{"name": section.title, "url": section.url}] %}{% endif -%}
-{%- set crumbs = crumbs + [{"name": crumb | default(h1), "url": url}] -%}
+{%- if parent_url and parent_url != "/" %}{% set crumbs = crumbs + [{"name": parent, "url": parent_url}] %}{% endif -%}
+{%- set crumbs = crumbs + [{"name": nav_title | default(title), "url": url}] -%}
     <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -12,7 +12,7 @@
     {%- if published %}
     {
       "@type": {{ schemaType | default("TechArticle") | tojson }},
-      "headline": {{ headline | default(h1) | tojson }},
+      "headline": {{ headline | default(title) | tojson }},
       "description": {{ description | tojson }},
       "url": {{ address | tojson }},
       "mainEntityOfPage": {{ address | tojson }},
@@ -27,11 +27,11 @@
     {%- else %}
     {
       "@type": "CollectionPage",
-      "name": {{ headline | tojson }},
-      {%- if collection %}
+      "name": {{ (site.title ~ " " ~ title) | tojson }},
+      {%- if url == "/guides/" %}
       "hasPart": [
-        {%- for p in search.pages(collection, "order") %}
-        { "@type": "TechArticle", "headline": {{ p.h1 | tojson }}, "url": {{ p.url | url(true) | tojson }} }{{ "," if not loop.last }}
+        {%- for p in search.pages('parent_url="/guides/"', "nav_order") %}
+        { "@type": "TechArticle", "headline": {{ p.title | tojson }}, "url": {{ p.url | url(true) | tojson }} }{{ "," if not loop.last }}
         {%- endfor %}
       ],
       {%- endif %}
@@ -41,7 +41,7 @@
     {%- if totalTime %}
     {
       "@type": "HowTo",
-      "name": {{ h1 | tojson }},
+      "name": {{ title | tojson }},
       "description": {{ description | tojson }},
       "totalTime": {{ totalTime | tojson }},
       "step": [

@@ -1,12 +1,9 @@
 ---
-layout: page.html
-active: compare
-guide: true
-order: 99
-title: "Fyr vs Kiwix-serve, Internet-in-a-Box, Organic Maps, OsmAnd and Ollama"
+title: "Fyr compared with the alternatives"
+nav_order: 3
+seo_title: "Fyr vs Kiwix-serve, Internet-in-a-Box, Organic Maps, OsmAnd and Ollama"
 description: "An honest comparison of Fyr with Kiwix-serve, Internet-in-a-Box, Organic Maps / OsmAnd and Ollama / Open WebUI for offline Wikipedia, offline maps and local AI — including where each alternative is the better choice."
-h1: "Fyr compared with the alternatives"
-crumb: "Compare"
+nav_title: "Compare"
 schemaType: "Article"
 lead: "Fyr overlaps with several excellent open-source projects. Here is how they differ, and when you should pick something else."
 published: 2026-10-26
@@ -15,7 +12,7 @@ updated: 2026-12-17
 
 Fyr's angle is **one server for the whole offline kit**: ZIM archives (such as Wikipedia), EPUB, PDF and Markdown books, PMTiles/MBTiles maps, and a CPU-only AI assistant, in a single binary with one web interface that any browser on the network can use. The projects below are each excellent at their own focus — often better than Fyr in that area — and several of them combine well with Fyr.
 
-<p class="text-sm">This comparison is based on each project's public documentation as of October 2026. Projects move quickly; if something here is out of date, please <a href="https://github.com/Hexagon/fyr/issues">open an issue</a>.</p>
+<p>This comparison is based on each project's public documentation as of October 2026. Projects move quickly; if something here is out of date, please <a href="https://github.com/Hexagon/fyr/issues">open an issue</a>.</p>
 
 ## At a glance
 

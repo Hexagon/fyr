@@ -1,0 +1,88 @@
+---
+layout: base.html
+---
+{#- A front page, from the page's front matter. The page's own text is a section too.
+
+    layout: product.html
+    hero:
+      title, tagline, text
+      badge: { title, url, version }        version: true adds `version`, see below
+      image: an image, behind the text
+      actions: [{ title, url }]             buttons; the first one stands out
+    sections, in the order they are shown, each with `type`, `title`, `text` and `id`:
+      - type: cards                         features, audiences, links
+        items: [{ title, text, url, icon, label }]     icon: a name in icons.html
+        columns: 3                          at most, on wide screens
+        after: text below the cards
+      - type: screenshots                   one at a time, with a tab for each
+        address: http://example.local       in the browser frame's address field
+        image, phone                        what the images below have in common, such as width and height
+        items: [{ title, image, phone }]    two images; `phone` can be left out
+      - type: content                       the page's text goes here
+      - type: faq
+        items: [{ question, answer }]       also in the page's JSON-LD
+    software: { … }                         schema.org's SoftwareApplication, as it is
+
+    An image is { src, alt, width, height }. With widths: [800, 1600] and formats: [avif, webp], shot.png is also
+    offered as shot-800.avif and so on; `sizes` is the attribute.
+
+    For every page, in _data.yaml:
+      cta: { title, text, actions }         above the footer; `cta: false` in a page leaves it out
+      version                               the current version, for the badge and actions with `version: true`
+      github: owner/repository              replaces that version with the newest release, and fills in the stars in
+                                            actions with `stars: true`, from GitHub's API in the reader's browser
+    Texts are markdown.
+-#}
+{%- from "blocks.html" import actions, cards, picture, release -%}
+<section class="hero{% if hero.image %} has-image{% endif %}">
+  {%- if hero.image %}
+  {{ picture(hero.image, "hero-image", true) }}
+  {%- endif %}
+  {%- if hero.badge %}
+  <a class="badge" href="{{ hero.badge.url }}">{{ hero.badge.title }}{% if hero.badge.version %} · {{ release(version) }}{% endif %}</a>
+  {%- endif %}
+  <h1>{{ hero.title }}{% if hero.tagline %} <span>{{ hero.tagline }}</span>{% endif %}</h1>
+  <p class="lead">{{ hero.text | md_inline }}</p>
+  {{ actions(hero.actions, version) }}
+</section>
+{%- for s in sections %}
+<section class="section"{% if s.id %} id="{{ s.id }}"{% endif %}>
+  <div class="intro">
+    <h2>{{ s.title }}</h2>
+    {%- if s.text %}
+    <p class="lead">{{ s.text | md_inline }}</p>
+    {%- endif %}
+  </div>
+  {%- if s.type == "cards" %}
+  {{ cards(s.items, 3, s.columns) }}
+  {%- if s.after %}
+  <div class="after">{{ s.after | md }}</div>
+  {%- endif %}
+  {%- elif s.type == "screenshots" %}
+  <div class="shots">
+    {%- for item in s.items %}
+    <figure data-label="{{ item.title }}"{% if item.phone %} class="with-phone"{% endif %}>
+      <div class="browser">
+        <div class="bar" aria-hidden="true"><i></i><i></i><i></i>{% if s.address %}<span>{{ s.address }}</span>{% endif %}</div>
+        {{ picture(dict(s.image or {}, **item.image)) }}
+      </div>
+      {%- if item.phone %}
+      <div class="phone">{{ picture(dict(s.phone or {}, **item.phone)) }}</div>
+      {%- endif %}
+    </figure>
+    {%- endfor %}
+  </div>
+  {%- elif s.type == "content" %}
+  <div class="text">
+{{ content }}
+  </div>
+  {%- elif s.type == "faq" %}
+  <div class="questions">
+    {%- for item in s.items %}
+    <div><h3>{{ item.question }}</h3>{{ item.answer | md }}</div>
+    {%- endfor %}
+  </div>
+  {%- endif %}
+</section>
+{%- endfor %}
+{%- include "product-jsonld.html" %}

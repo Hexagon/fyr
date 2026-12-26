@@ -9,7 +9,7 @@
 //   npm install --no-save sharp@0.34.5
 //   node optimize-images.js
 //
-// Then update width/height/srcset in docs/site/index.jinja if dimensions changed.
+// Then update width/height/widths in docs/site/index.md if dimensions changed.
 
 const path = require('path');
 const fs = require('fs');

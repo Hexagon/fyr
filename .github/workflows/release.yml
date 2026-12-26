@@ -95,12 +95,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: docs/build/package-lock.json
-
-      - name: Install Docs Dependencies
-        working-directory: docs/build
-        run: npm ci
 
       - name: Build Manuals
         working-directory: docs/build

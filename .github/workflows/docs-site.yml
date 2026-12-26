@@ -7,6 +7,7 @@ on:
     paths:
       - "docs/ombryt.toml"
       - "docs/site/**"
+      - "docs/product/**"
       - "docs/build/**"
       - "docs/user/USER_MANUAL.md"
       - "docs/developer/DEVELOPER_MANUAL.md"
@@ -41,12 +42,6 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "24"
-          cache: npm
-          cache-dependency-path: docs/build/package-lock.json
-
-      - name: Install Site Build Dependencies
-        working-directory: docs/build
-        run: npm ci
 
       - name: Install ombryt
         uses: Hexagon/ombryt@v0

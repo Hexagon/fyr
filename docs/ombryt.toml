@@ -13,13 +13,12 @@ repo = "https://github.com/Hexagon/fyr"
 [build]
 src = "site"
 out = "_site"
-infer = true          # heading ids as on GitHub, so links to #sections of the manuals work in both places
+theme = "product"     # in this directory; it may move to ombryt itself
+infer = true          # the navigation from the directories, and heading ids as on GitHub, so links to #sections of the manuals work in both places
 strict_links = true
+git_dates = false     # the pages have `updated`
+repo_url = "https://github.com/Hexagon/fyr/blob/dev"
 words_per_minute = 220
 
-[markdown]
-heading_anchors = true
-
-[highlight]
-enabled = false
-css = ""
+[metas]
+image = "/img/og-image.jpg"

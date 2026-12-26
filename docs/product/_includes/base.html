@@ -1,0 +1,19 @@
+{% extends "theme/base.html" %}
+{%- block body_attrs %}{% if github %} data-github="{{ github }}"{% endif %}{% endblock %}
+{%- block brand %}<a class="brand" href="/">{% if favicon %}<img src="{{ favicon }}" alt="" width="28" height="28">{% endif %}{{ site.title }}</a>{% endblock %}
+{%- block head %}
+  {%- if hero.image %}{% set i = hero.image %}
+  <link rel="preload" href="{% if i.formats %}{{ i.src | split(".") | first }}-{{ i.widths | last }}.{{ i.formats | first }}{% else %}{{ i.src }}{% endif %}" as="image" fetchpriority="high">
+  {%- endif %}
+  <script src="/theme/product.js" defer></script>
+  {{- super() }}
+{%- endblock %}
+{%- block before_footer %}
+  {%- if cta %}{% from "blocks.html" import actions %}
+  <section class="cta" aria-labelledby="cta">
+    <h2 id="cta">{{ cta.title }}</h2>
+    {% if cta.text %}<p class="lead">{{ cta.text | md_inline }}</p>{% endif %}
+    {{ actions(cta.actions, version) }}
+  </section>
+  {%- endif %}
+{%- endblock %}

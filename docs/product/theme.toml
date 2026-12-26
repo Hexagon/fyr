@@ -1,0 +1,6 @@
+# A theme for product sites, on top of ombryt's docs theme: a front page made from data, and guides and manuals with
+# the docs theme's navigation and search. Nothing in this directory is about Fyr. The fields are described in
+# _includes/product.html.
+
+description = "A product site: a front page with a hero, features, screenshots and questions, and documentation"
+extends = "docs"

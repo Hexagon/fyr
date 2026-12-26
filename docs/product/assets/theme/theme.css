@@ -1,0 +1,84 @@
+/* The product theme, after the docs theme's own styles. A site sets the variables in its theme/custom.css. */
+:root { --bg-alt: #f1eee6; --card: #fff; --on-accent: #fff; --product-width: 72rem; }
+@media (prefers-color-scheme: dark) { :root { --bg-alt: #1d1f23; --card: #212328; --on-accent: #17181b; } }
+
+.brand { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--font); font-size: 1.25rem; }
+.lead { font-size: 1.2rem; color: var(--muted); }
+
+/* The front page: full width, with the text in a column. */
+.section, .hero, .cta { padding: 4.5rem max(1.5rem, (100% - var(--product-width)) / 2); }
+html { scroll-padding-top: 5rem; } /* below the sticky header */
+#_main { scroll-margin-top: 0; }
+.section:nth-of-type(odd), .cta { background: var(--bg-alt); }
+.section h2, .cta h2 { font-size: 2rem; line-height: 1.2; margin: 0; }
+.section h3 { font-size: 1.15rem; line-height: 1.35; }
+.intro { max-width: 46rem; margin: 0 auto 2.5rem; text-align: center; }
+.intro .lead, .cta .lead { margin: 0.8rem 0 0; }
+.after { text-align: center; margin-top: 2rem; }
+
+.hero { position: relative; max-width: none; margin: 0; padding-top: 6rem; padding-bottom: 6rem; text-align: center; isolation: isolate; overflow: hidden; }
+.hero h1 { font-size: clamp(2.2rem, 6vw, 3.9rem); line-height: 1.1; letter-spacing: -0.02em; margin: 0 0 1.5rem; }
+.hero h1 span { display: block; margin-top: 0.6rem; opacity: 0.85; }
+.hero .lead { max-width: 48rem; margin: 0 auto 2.2rem; }
+/* On an image the text is white, and the image is darkened to give it contrast, whatever it shows. */
+.has-image, .has-image .lead { color: #fff; }
+.has-image::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #0009; }
+.hero-image img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.badge { display: inline-block; margin-bottom: 1.5rem; padding: 0.2rem 0.9rem; border: 1px solid var(--line); border-radius: 99px; color: inherit; font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+.has-image .badge { border-color: #fff8; background: #fff2; }
+
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin: 0; }
+.button { padding: 0.7rem 1.8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--fg); font-weight: 600; text-decoration: none; }
+.button:first-child { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.has-image .button:not(:first-child) { background: #0006; border-color: #fff8; color: #fff; }
+.button:hover { filter: brightness(1.1); }
+.cta { text-align: center; }
+.cta .actions { margin-top: 2rem; }
+
+/* At most --columns in a row, and fewer when they would be narrower than 14rem. */
+.cards { --gap: 1.25rem; --columns: 3; display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(max(min(14rem, 100%), (100% - (var(--columns) - 1) * var(--gap)) / var(--columns)), 1fr)); }
+.card { position: relative; padding: 1.4rem 1.5rem; background: var(--card); border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); }
+.card :is(h2, h3) { margin: 0 0 0.4rem; padding: 0; border: 0; font-size: 1.15rem; line-height: 1.35; }
+.card p { margin: 0; color: var(--muted); }
+.card .label { margin-bottom: 0.4rem; color: var(--accent); font-size: 0.85rem; font-weight: 600; }
+.card a { color: inherit; text-decoration: none; }
+.card :is(h2, h3) a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; } /* the whole card is the link */
+.card:has(a):hover { border-color: var(--accent); }
+.icon { display: block; width: 2.8rem; height: 2.8rem; margin-bottom: 0.9rem; padding: 0.6rem; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 14%, transparent); fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.switch { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem; width: fit-content; margin: 0 auto 2.5rem; padding: 0.35rem; border-radius: calc(var(--radius) * 1.5); background: var(--line); }
+.switch button { padding: 0.5rem 1.2rem; border: 0; border-radius: var(--radius); background: none; color: var(--fg); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
+.switch [aria-selected="true"] { background: var(--card); box-shadow: 0 1px 3px #0003; }
+.panels > [hidden], .shots > [hidden] { display: none; }
+
+.shots figure { position: relative; max-width: 62rem; margin: 0 auto; }
+.shots figure + figure { margin-top: 2rem; }
+.shots .switch ~ figure { margin-top: 0; }
+.with-phone { padding: 0 7rem 3rem 0; }
+.shots img { display: block; width: 100%; height: auto; }
+.browser { overflow: hidden; border: 1px solid var(--line); border-radius: calc(var(--radius) * 1.5); background: var(--card); box-shadow: 0 20px 50px #0003; }
+.bar { display: flex; align-items: center; gap: 0.45rem; padding: 0.6rem 0.9rem; }
+.bar i { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--line); }
+.bar span { margin: 0 auto; padding: 0 3rem 0 0; color: var(--muted); font: 0.78rem var(--mono); }
+.phone { position: absolute; right: 0; bottom: 0; width: 14.5rem; overflow: hidden; border: 0.55rem solid #17181b; border-radius: 2rem; background: #17181b; box-shadow: 0 20px 50px #0005; }
+.phone img { border-radius: 1.4rem; }
+
+.text { max-width: 50rem; margin: 0 auto; }
+.text h3 { margin: 3rem 0 0.8rem; font-size: 1.5rem; }
+.text h4 { margin: 2.2rem 0 0.6rem; font-size: 1.1rem; }
+.text .panels h3:first-child { margin-top: 0; }
+.questions { max-width: 50rem; margin: 0 auto; }
+.questions > div { padding: 1.2rem 0; border-top: 1px solid var(--line); }
+.questions h3 { margin: 0; }
+.questions p { margin: 0.4rem 0 0; color: var(--muted); }
+
+@media (max-width: 1000px) { .with-phone { padding: 0; } .phone { display: none; } }
+@media (max-width: 760px) {
+  html { scroll-padding-top: 1rem; }
+  .section, .hero, .cta { padding: 3rem 1rem; }
+  .section h2, .cta h2 { font-size: 1.6rem; }
+  .switch button { padding: 0.45rem 0.8rem; }
+  /* A phone's screenshot on a phone. */
+  .with-phone .browser { display: none; }
+  .with-phone .phone { display: block; position: static; margin: 0 auto; }
+}

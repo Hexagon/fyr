@@ -1,9 +1,9 @@
 ---
-order: 1
-title: "Offline Wikipedia on a Raspberry Pi (Kiwix ZIM) with Fyr"
+title: "Offline Wikipedia on a Raspberry Pi"
+nav_order: 1
+seo_title: "Offline Wikipedia on a Raspberry Pi (Kiwix ZIM) with Fyr"
 description: "How to run a full offline copy of Wikipedia on a Raspberry Pi: pick the right Kiwix ZIM file, install Fyr, load the archive, and read and search it from any browser on your network."
-h1: "Offline Wikipedia on a Raspberry Pi"
-crumb: "Offline Wikipedia on a Raspberry Pi"
+nav_title: "Offline Wikipedia on a Raspberry Pi"
 lead: "Put all of Wikipedia — and other Kiwix ZIM archives like Wiktionary or Stack Exchange — on a Raspberry Pi and read it from any phone, tablet, or laptop, with no internet connection."
 published: 2026-10-26
 totalTime: "PT1H"
